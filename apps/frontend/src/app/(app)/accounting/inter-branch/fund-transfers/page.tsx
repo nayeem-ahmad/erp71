@@ -307,6 +307,20 @@ export default function FundTransfersPage() {
             meta: { hideOnMobile: true },
             size: 120,
         }),
+        columnHelper.accessor((row) => row.description ?? '', {
+            id: 'description',
+            header: m.description,
+            cell: (info) => {
+                const description = String(info.getValue() || '');
+                return description ? (
+                    <span className="line-clamp-2 text-sm text-gray-600" title={description}>{description}</span>
+                ) : (
+                    <span className="text-sm text-gray-400">—</span>
+                );
+            },
+            meta: { hideOnMobile: true },
+            size: 220,
+        }),
         columnHelper.accessor('status', {
             header: m.status,
             cell: (info) => (

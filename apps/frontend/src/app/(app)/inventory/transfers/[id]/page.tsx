@@ -194,6 +194,13 @@ export default function InventoryTransferDetailPage() {
                     </div>
                 ) : null}
 
+                {transfer.notes ? (
+                    <div className="rounded-lg border border-gray-100 bg-white px-4 py-3">
+                        <div className="text-xs font-medium text-gray-500">{t.common.notes}</div>
+                        <p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{transfer.notes}</p>
+                    </div>
+                ) : null}
+
                 <div className="grid lg:grid-cols-[1.4fr_0.8fr] gap-6">
                     <div className="bg-white border border-gray-100 rounded-lg p-6 space-y-4">
                         <h2 className="font-bold text-lg">{t.inventoryTransferDetail.transferLines}</h2>
@@ -204,6 +211,9 @@ export default function InventoryTransferDetailPage() {
                                     <div key={item.id} className="grid md:grid-cols-[1fr_120px_120px_160px] gap-4 items-center rounded-xl bg-gray-50 px-4 py-3">
                                         <div>
                                             <div className="text-sm font-bold text-gray-900">{item.product?.name}</div>
+                                            {item.note ? (
+                                                <div className="text-xs text-gray-500 whitespace-pre-wrap">{item.note}</div>
+                                            ) : null}
                                             <div className="text-xs text-gray-500">
                                                 {formatMessage(t.inventoryTransferDetail.sentReceived, {
                                                     sent: item.quantity_sent,

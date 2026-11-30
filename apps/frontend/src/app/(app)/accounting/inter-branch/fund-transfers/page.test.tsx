@@ -36,8 +36,8 @@ type MockFilter = { id: string; more?: boolean; onChange: (next: unknown) => voi
 // actions, and keeps the props so a test can set a chip and read the strip.
 let lastTableProps: {
     filterLayout?: string;
-    data?: Array<{ id: string }>;
-    columns?: Array<{ id?: string; cell?: (ctx: { row: { original: unknown } }) => React.ReactNode }>;
+    data?: Array<{ id: string; description?: string | null }>;
+    columns?: Array<{ id?: string; cell?: (ctx: { getValue?: () => unknown; row: { original: unknown } }) => React.ReactNode }>;
     filters?: MockFilter[];
     stats?: { items: { id: string; value: string; hint?: string }[] };
 } | null = null;
@@ -47,10 +47,17 @@ jest.mock('@/components/data-table', () => ({
     DataTable: (props: NonNullable<typeof lastTableProps>) => {
         lastTableProps = props;
         const actions = props.columns?.find((column) => column.id === 'actions');
+        const description = props.columns?.find((column) => column.id === 'description');
         return (
             <div data-testid="data-table">
                 {(props.data ?? []).map((row) => (
                     <div key={row.id} data-testid={`row-${row.id}`}>
+                        <div data-testid={`description-${row.id}`}>
+                            {description?.cell?.({
+                                getValue: () => (row as { description?: string | null }).description ?? '',
+                                row: { original: row },
+                            })}
+                        </div>
                         {actions?.cell?.({ row: { original: row } })}
                     </div>
                 ))}
@@ -74,8 +81,8 @@ const DHAKA = { id: 'store-a', name: 'Dhaka' };
 const CTG = { id: 'store-b', name: 'Chattogram' };
 
 const TRANSFERS = [
-    { id: 't1', amount: '5000', method: 'CASH', status: 'IN_TRANSIT', created_at: '2026-10-01T05:00:00Z', sourceStore: DHAKA, destinationStore: CTG },
-    { id: 't2', amount: '12000', method: 'BANK_TRANSFER', status: 'RECEIVED', created_at: '2026-10-02T05:00:00Z', sourceStore: CTG, destinationStore: DHAKA },
+    { id: 't1', amount: '5000', method: 'CASH', status: 'IN_TRANSIT', created_at: '2026-10-01T05:00:00Z', sourceStore: DHAKA, destinationStore: CTG, description: 'Cash for the Chattogram till' },
+    { id: 't2', amount: '12000', method: 'BANK_TRANSFER', status: 'RECEIVED', created_at: '2026-10-02T05:00:00Z', sourceStore: CTG, destinationStore: DHAKA, description: null },
     { id: 't3', amount: '3000', method: 'CASH', status: 'CANCELLED', created_at: '2026-10-03T05:00:00Z', sourceStore: DHAKA, destinationStore: CTG },
 ];
 
@@ -124,6 +131,14 @@ describe('FundTransfersPage', () => {
         expect(stat('cancelled')).toBe(money(3_000));
         // Status and branch narrow the loaded rows; only the date goes to the server.
         expect(api.listFundTransfers).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a fund transfer’s description, and a dash when it has none', async () => {
+        render(<FundTransfersPage />);
+        await waitFor(() => expect(screen.getByTestId('description-t1')).toBeInTheDocument());
+
+        expect(screen.getByTestId('description-t1')).toHaveTextContent('Cash for the Chattogram till');
+        expect(screen.getByTestId('description-t2')).toHaveTextContent('—');
     });
 
     it('marks an in-transit transfer received from its row', async () => {

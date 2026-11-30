@@ -29,6 +29,7 @@ jest.mock('@/components/data-table', () => ({
             {(data ?? []).map((row: any) => {
                 const actionsCol = (columns ?? []).find((column: any) => column.id === 'actions');
                 const productsCol = (columns ?? []).find((column: any) => column.id === 'products');
+                const notesCol = (columns ?? []).find((column: any) => column.id === 'notes');
                 const productsValue = (row.items ?? [])
                     .map((item: any) => item.product?.name)
                     .filter(Boolean)
@@ -37,6 +38,12 @@ jest.mock('@/components/data-table', () => ({
                     <div key={row.id}>
                         <div data-testid={`row-actions-${row.id}`}>
                             {actionsCol?.cell?.({ row: { original: row } })}
+                        </div>
+                        <div data-testid={`notes-cell-${row.id}`}>
+                            {notesCol?.cell?.({
+                                getValue: () => row.notes ?? '',
+                                row: { original: row },
+                            })}
                         </div>
                         <div data-testid={`products-cell-${row.id}`}>
                             {productsCol?.cell
@@ -158,6 +165,7 @@ const sampleTransfers = [
         items: [{ id: 'i1', product_id: 'p1', quantity_sent: 10, quantity_received: 0, product: { name: 'Widget A' } }],
         posting_status: 'POSTED',
         voucher_number: 'V-001',
+        notes: 'Send with the afternoon van',
     },
     {
         id: 't2',
@@ -603,6 +611,41 @@ describe('InventoryTransfersPage', () => {
         expect(notesInput.value).toBe('Test notes');
     });
 
+    it('shows each transfer’s note in the list, and a dash when there is none', async () => {
+        mockApi.getWarehouseTransfers.mockResolvedValue([
+            ...sampleTransfers,
+            { ...sampleTransfers[0], id: 't3', transfer_number: 'TRF-003', notes: null },
+        ]);
+        render(<InventoryTransfersPage />);
+        await waitFor(() => expect(screen.getByTestId('notes-cell-t1')).toBeInTheDocument());
+
+        expect(screen.getByTestId('notes-cell-t1')).toHaveTextContent('Send with the afternoon van');
+        expect(screen.getByTestId('notes-cell-t2')).toHaveTextContent('Draft notes');
+        expect(screen.getByTestId('notes-cell-t3')).toHaveTextContent('—');
+    });
+
+    it('sends the trimmed note when creating a transfer, and null when it is blank', async () => {
+        mockApi.createWarehouseTransfer.mockResolvedValue({ id: 'tnew' });
+        render(<InventoryTransfersPage />);
+        await openNewTransferForm();
+
+        fireEvent.change(screen.getByLabelText(/Source Warehouse/), { target: { value: 'w1' } });
+        fireEvent.change(screen.getByLabelText(/Destination Warehouse/), { target: { value: 'w2' } });
+        await waitFor(() => expect(screen.getByTestId('transfer-number-preview')).toHaveTextContent('TRF-003'));
+        pickSearchOption('Product', 'Widget A');
+        fireEvent.change(screen.getByLabelText(/^Notes/), { target: { value: '  Send with the afternoon van  ' } });
+
+        await act(async () => {
+            fireEvent.submit(screen.getByRole('button', { name: /Create Transfer/ }).closest('form')!);
+        });
+
+        await waitFor(() => {
+            expect(mockApi.createWarehouseTransfer).toHaveBeenCalledWith(
+                expect.objectContaining({ notes: 'Send with the afternoon van' }),
+            );
+        });
+    });
+
     it('offers Edit and Delete on a draft, but not Edit on a sent transfer', async () => {
         render(<InventoryTransfersPage />);
         await waitFor(() => expect(screen.getByTestId('row-actions-t2')).toBeInTheDocument());
@@ -646,6 +689,7 @@ describe('InventoryTransfersPage', () => {
                     sourceWarehouseId: 'w2',
                     destinationWarehouseId: 'w1',
                     status: 'DRAFT',
+                    notes: 'Draft notes',
                 }),
             );
             expect(mockToast.success).toHaveBeenCalledWith('Transfer updated.');

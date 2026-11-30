@@ -253,7 +253,8 @@ export default function InventoryTransfersPage() {
                 sourceWarehouseId: form.sourceWarehouseId,
                 destinationWarehouseId: form.destinationWarehouseId,
                 status: form.status,
-                notes: form.notes || undefined,
+                // `null` clears a note. Omitting it would leave the previous one.
+                notes: form.notes.trim() || null,
                 // Prefills to now. A back-dated pick is sent; empty/invalid
                 // leaves the server to stamp the moment it is saved.
                 ...(transferDate && !Number.isNaN(transferDate.getTime())
@@ -445,6 +446,20 @@ export default function InventoryTransfersPage() {
                 cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
                 size: 110,
                 meta: { align: 'end' },
+            }),
+            columnHelper.accessor((row) => row.notes ?? '', {
+                id: 'notes',
+                header: t.common.notes,
+                cell: (info) => {
+                    const note = String(info.getValue() || '');
+                    return note ? (
+                        <span className="line-clamp-2 text-sm text-gray-600" title={note}>{note}</span>
+                    ) : (
+                        <span className="text-sm text-gray-400">—</span>
+                    );
+                },
+                size: 200,
+                meta: { hideOnMobile: true },
             }),
             columnHelper.accessor((row) => row.transfer_date ?? row.created_at, {
                 id: 'transfer_date',

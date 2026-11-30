@@ -78,14 +78,14 @@ export class WarehouseTransfersService {
                     ...branch,
                     requires_approval: requiresApproval,
                     status,
-                    notes: dto.notes,
+                    notes: storedNote(dto.notes),
                     transfer_date: transferDate,
                     sent_at: status === 'SENT' ? new Date() : null,
                     items: {
                         create: dto.items.map((item) => ({
                             product_id: item.productId,
                             quantity_sent: item.quantity,
-                            note: item.note,
+                            note: storedNote(item.note),
                         })),
                     },
                 },
@@ -104,7 +104,7 @@ export class WarehouseTransfersService {
                         movementType: 'TRANSFER_OUT',
                         referenceType: 'WAREHOUSE_TRANSFER',
                         referenceId: transfer.id,
-                        note: item.note,
+                        note: movementNote(item.note, dto.notes),
                         occurredAt: transferDate,
                     });
                 }
@@ -236,7 +236,7 @@ export class WarehouseTransfersService {
                     transfer_id: id,
                     product_id: item.productId,
                     quantity_sent: item.quantity,
-                    note: item.note,
+                    note: storedNote(item.note),
                 })),
             });
 
@@ -248,7 +248,9 @@ export class WarehouseTransfersService {
                     ...branch,
                     requires_approval: requiresApproval,
                     status,
-                    notes: dto.notes,
+                    // `null` clears a note the editor blanked. Omitting the field
+                    // (`undefined`) leaves the stored note alone.
+                    notes: dto.notes === undefined ? undefined : storedNote(dto.notes),
                     ...(transferDate ? { transfer_date: transferDate } : {}),
                     sent_at: status === 'SENT' ? new Date() : null,
                 },
@@ -266,7 +268,7 @@ export class WarehouseTransfersService {
                         movementType: 'TRANSFER_OUT',
                         referenceType: 'WAREHOUSE_TRANSFER',
                         referenceId: id,
-                        note: item.note,
+                        note: movementNote(item.note, dto.notes !== undefined ? dto.notes : existing.notes),
                         occurredAt: transferDate ?? existing.transfer_date,
                     });
                 }
@@ -415,7 +417,7 @@ export class WarehouseTransfersService {
                 movementType: 'TRANSFER_OUT',
                 referenceType: 'WAREHOUSE_TRANSFER',
                 referenceId: transfer.id,
-                note: item.note || undefined,
+                note: movementNote(item.note, transfer.notes),
                 // The movement happened on the transfer's own date, not the day
                 // an approver happened to release it.
                 occurredAt: transfer.transfer_date ?? undefined,
@@ -553,14 +555,16 @@ export class WarehouseTransfersService {
                     movementType: 'TRANSFER_IN',
                     referenceType: 'WAREHOUSE_TRANSFER',
                     referenceId: transfer.id,
-                    note: line.note,
+                    // A receipt note wins; otherwise the transfer's own note
+                    // travels with the stock, the same way the outbound leg does.
+                    note: movementNote(line.note, transfer.notes),
                 });
 
                 await tx.warehouseTransferItem.update({
                     where: { id: transferItem.id },
                     data: {
                         quantity_received: { increment: line.quantityReceived },
-                        ...(line.note !== undefined ? { note: line.note } : {}),
+                        ...(line.note !== undefined ? { note: storedNote(line.note) } : {}),
                     },
                 });
             }
@@ -720,6 +724,24 @@ function branchColumns(
 function buildTransferDateRange(from: string | undefined, to: string | undefined, timezone: string | undefined) {
     const created = createdAtRange(from, to, timezone);
     return created ? { created_at: created } : {};
+}
+
+/**
+ * A note as it is stored. Blank and whitespace-only become null so a cleared
+ * field actually clears, and the detail page does not render an empty block.
+ */
+function storedNote(raw?: string | null): string | null {
+    const trimmed = raw?.trim();
+    return trimmed ? trimmed : null;
+}
+
+/**
+ * What the stock card shows for one leg. The line's own note wins; otherwise
+ * the note written on the transfer itself travels with the movement. Without
+ * the fallback the form's only note field never reaches the ledger.
+ */
+function movementNote(lineNote?: string | null, transferNote?: string | null): string | undefined {
+    return storedNote(lineNote) ?? storedNote(transferNote) ?? undefined;
 }
 
 /**

@@ -168,6 +168,33 @@ describe('InventoryTransferDetailPage — cross-branch approval', () => {
         expect(screen.queryByRole('button', { name: /Submit for Approval/ })).not.toBeInTheDocument();
     });
 
+    it('shows the transfer note and a line note', async () => {
+        mockApi.getWarehouseTransfer.mockResolvedValue(transfer({
+            notes: 'Send with the afternoon van',
+            items: [
+                {
+                    id: 'i1',
+                    product_id: 'p1',
+                    quantity_sent: 10,
+                    quantity_received: 0,
+                    note: 'Fragile — top of the van',
+                    product: { name: 'Widget A' },
+                },
+            ],
+        }));
+        await renderPage();
+
+        expect(screen.getByText('Notes')).toBeInTheDocument();
+        expect(screen.getByText('Send with the afternoon van')).toBeInTheDocument();
+        expect(screen.getByText('Fragile — top of the van')).toBeInTheDocument();
+    });
+
+    it('leaves the notes block out when the transfer has no note', async () => {
+        await renderPage();
+
+        expect(screen.queryByText('Notes')).not.toBeInTheDocument();
+    });
+
     it('records the scope in the audit snapshot', async () => {
         await renderPage();
 

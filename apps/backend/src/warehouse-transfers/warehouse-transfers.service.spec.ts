@@ -101,6 +101,74 @@ describe('WarehouseTransfersService', () => {
         ...overrides,
     });
 
+    it('saves a transfer note, returns it, and carries it onto the stock movement', async () => {
+        tx.product.count.mockResolvedValue(1);
+        const saved = createdTransfer({ notes: 'Send with the afternoon van' });
+        tx.warehouseTransfer.create.mockResolvedValue(saved);
+        tx.warehouseTransfer.findFirst.mockResolvedValue(saved);
+
+        const result = await service.create('tenant-1', {
+            sourceWarehouseId: 'wh-source',
+            destinationWarehouseId: 'wh-dest',
+            status: 'SENT',
+            notes: '  Send with the afternoon van  ',
+            items: [{ productId: 'prod-1', quantity: 3 }],
+        });
+
+        expect(tx.warehouseTransfer.create).toHaveBeenCalledWith({
+            data: expect.objectContaining({
+                notes: 'Send with the afternoon van',
+                items: {
+                    create: [expect.objectContaining({ product_id: 'prod-1', note: null })],
+                },
+            }),
+            include: expect.any(Object),
+        });
+        expect(applyInventoryMovement).toHaveBeenCalledWith(
+            tx,
+            expect.objectContaining({ movementType: 'TRANSFER_OUT', note: 'Send with the afternoon van' }),
+        );
+        expect(result.notes).toBe('Send with the afternoon van');
+    });
+
+    it('keeps a line note ahead of the transfer note, and stores a blank note as nothing', async () => {
+        tx.product.count.mockResolvedValue(1);
+        tx.warehouseTransfer.create.mockResolvedValue(createdTransfer({ notes: null }));
+        tx.warehouseTransfer.findFirst.mockResolvedValue(createdTransfer({ notes: null }));
+
+        await service.create('tenant-1', {
+            sourceWarehouseId: 'wh-source',
+            destinationWarehouseId: 'wh-dest',
+            status: 'SENT',
+            notes: '   ',
+            items: [{ productId: 'prod-1', quantity: 3, note: '  Fragile  ' }],
+        });
+
+        expect(tx.warehouseTransfer.create).toHaveBeenCalledWith({
+            data: expect.objectContaining({
+                notes: null,
+                items: { create: [expect.objectContaining({ note: 'Fragile' })] },
+            }),
+            include: expect.any(Object),
+        });
+        expect(applyInventoryMovement).toHaveBeenCalledWith(
+            tx,
+            expect.objectContaining({ note: 'Fragile' }),
+        );
+    });
+
+    it('returns the stored note when a transfer is read back', async () => {
+        db.warehouseTransfer.findFirst.mockResolvedValue(createdTransfer({ notes: 'Send with the afternoon van' }));
+
+        const result = await service.findOne('tenant-1', 'transfer-1');
+
+        expect(db.warehouseTransfer.findFirst).toHaveBeenCalledWith({
+            where: { id: 'transfer-1', tenant_id: 'tenant-1' },
+            include: expect.any(Object),
+        });
+        expect(result.notes).toBe('Send with the afternoon van');
+    });
+
     it('creates a sent transfer and records outbound inventory movements', async () => {
         tx.product.count.mockResolvedValue(1);
         tx.warehouseTransfer.count.mockResolvedValue(0);
@@ -385,6 +453,7 @@ describe('WarehouseTransfersService', () => {
         const transfer = {
             id: 'transfer-1',
             status: 'SENT',
+            notes: 'Send with the afternoon van',
             destination_warehouse_id: 'wh-dest',
             items: [{ id: 'item-1', product_id: 'prod-1', quantity_sent: 5, quantity_received: 1, note: null }],
         };
@@ -403,6 +472,7 @@ describe('WarehouseTransfersService', () => {
                 warehouseId: 'wh-dest',
                 quantityDelta: 2,
                 movementType: 'TRANSFER_IN',
+                note: 'Send with the afternoon van',
             }),
         );
         expect(tx.warehouseTransferItem.update).toHaveBeenCalledWith({
@@ -765,6 +835,55 @@ describe('WarehouseTransfersService', () => {
                 expect.objectContaining({
                     where: { id: 'transfer-1' },
                     data: expect.objectContaining({ status: 'DRAFT', sent_at: null }),
+                }),
+            );
+        });
+
+        it('rewrites the note, and clears it when the editor blanks the field', async () => {
+            tx.product.count.mockResolvedValue(1);
+            tx.warehouseTransfer.findFirst
+                .mockResolvedValueOnce(createdTransfer({ status: 'DRAFT', notes: 'Old note' }))
+                .mockResolvedValueOnce(createdTransfer({ status: 'DRAFT', notes: 'Recounted with Rahim' }))
+                .mockResolvedValueOnce(createdTransfer({ status: 'DRAFT', notes: 'Recounted with Rahim' }))
+                .mockResolvedValueOnce(createdTransfer({ status: 'DRAFT', notes: null }));
+            tx.warehouseTransfer.update.mockResolvedValue({});
+
+            await service.update('tenant-1', 'transfer-1', { ...draftDto, notes: '  Recounted with Rahim  ' });
+
+            expect(tx.warehouseTransfer.update).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({ notes: 'Recounted with Rahim' }),
+                }),
+            );
+
+            await service.update('tenant-1', 'transfer-1', { ...draftDto, notes: '   ' });
+
+            expect(tx.warehouseTransfer.update).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({ notes: null }),
+                }),
+            );
+        });
+
+        it('puts the transfer note on the outbound movement when a draft is sent', async () => {
+            tx.product.count.mockResolvedValue(1);
+            const sent = createdTransfer({ status: 'SENT', notes: 'Send with the afternoon van' });
+            tx.warehouseTransfer.findFirst
+                .mockResolvedValueOnce(createdTransfer({ status: 'DRAFT', notes: 'Old note' }))
+                .mockResolvedValueOnce(sent)
+                .mockResolvedValueOnce(sent);
+
+            await service.update('tenant-1', 'transfer-1', {
+                ...draftDto,
+                status: 'SENT',
+                notes: 'Send with the afternoon van',
+            });
+
+            expect(applyInventoryMovement).toHaveBeenCalledWith(
+                tx,
+                expect.objectContaining({
+                    movementType: 'TRANSFER_OUT',
+                    note: 'Send with the afternoon van',
                 }),
             );
         });
