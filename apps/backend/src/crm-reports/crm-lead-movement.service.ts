@@ -51,6 +51,10 @@ function toMeta(row: {
  * Distinct leads that changed stage in the window, counted once at the furthest
  * visible stage (Lost as its own outcome when it is the latest landing).
  *
+ * Creating a lead is the first landing. Leads filed in the window that have no
+ * `LeadStatusEvent` yet (open leads from before the log existed) still count,
+ * at their current stage.
+ *
  * Landings outside `[fromDate, toDate]` are not loaded, so last month's
  * Qualified does not outrank this month's Contacted. `mine` is the current
  * owner, resolved from the session, never a client-supplied id.
@@ -67,14 +71,17 @@ export class CrmLeadMovementService {
     ): Promise<LeadMovementReport> {
         const window = clampWindow(resolveDateWindow(query, timezone), REPORT_MAX_DAYS);
 
+        const leadScope = {
+            tenant_id: tenantId,
+            ...(ownerId ? { assigned_to: ownerId } : {}),
+        };
+        const windowAt = { gte: window.fromDate, lte: window.toDate };
+
         const events = await this.db.leadStatusEvent.findMany({
             where: {
                 tenant_id: tenantId,
-                created_at: { gte: window.fromDate, lte: window.toDate },
-                lead: {
-                    tenant_id: tenantId,
-                    ...(ownerId ? { assigned_to: ownerId } : {}),
-                },
+                created_at: windowAt,
+                lead: leadScope,
             },
             select: {
                 id: true,
@@ -85,10 +92,25 @@ export class CrmLeadMovementService {
             },
         });
 
+        // Creating a lead is the first landing. Open leads created before
+        // LeadStatusEvent existed have no row, so New (the typical create
+        // stage) stayed at 0 even when those leads were filed in the window.
+        const createdWithoutEvents = await this.db.lead.findMany({
+            where: {
+                ...leadScope,
+                created_at: windowAt,
+                statusEvents: {
+                    none: { tenant_id: tenantId, created_at: windowAt },
+                },
+            },
+            select: { id: true, status_id: true, status: true, created_at: true },
+        });
+
         const landedIds = [...new Set(
-            events
-                .map((event) => event.to_status_id)
-                .filter((id): id is string => id != null),
+            [
+                ...events.map((event) => event.to_status_id),
+                ...createdWithoutEvents.map((lead) => lead.status_id),
+            ].filter((id): id is string => id != null),
         )];
 
         const optionWhere: Prisma.LeadStatusOptionWhereInput = {
@@ -138,6 +160,16 @@ export class CrmLeadMovementService {
             const landings = byLead.get(landing.leadId) ?? [];
             landings.push(landing);
             byLead.set(landing.leadId, landings);
+        }
+        for (const lead of createdWithoutEvents) {
+            if (byLead.has(lead.id)) continue;
+            byLead.set(lead.id, [{
+                id: `created:${lead.id}`,
+                leadId: lead.id,
+                toStatusId: lead.status_id,
+                toLifecycle: lead.status,
+                createdAt: lead.created_at,
+            }]);
         }
 
         const counts = new Map<string, number>();

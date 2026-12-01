@@ -49,6 +49,7 @@ describe('CrmLeadMovementService', () => {
     let db: {
         leadStatusOption: { findMany: jest.Mock };
         leadStatusEvent: { findMany: jest.Mock };
+        lead: { findMany: jest.Mock };
     };
 
     beforeEach(() => {
@@ -57,6 +58,7 @@ describe('CrmLeadMovementService', () => {
         db = {
             leadStatusOption: { findMany: jest.fn().mockResolvedValue(ACTIVE_STAGES) },
             leadStatusEvent: { findMany: jest.fn().mockResolvedValue([]) },
+            lead: { findMany: jest.fn().mockResolvedValue([]) },
         };
         service = new CrmLeadMovementService(db as any);
     });
@@ -190,6 +192,14 @@ describe('CrmLeadMovementService', () => {
                 }),
             }),
         );
+        expect(db.lead.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: expect.objectContaining({
+                    tenant_id: 'tenant-1',
+                    assigned_to: 'user-1',
+                }),
+            }),
+        );
         expect(res.filters.mine).toBe(true);
     });
 
@@ -256,6 +266,70 @@ describe('CrmLeadMovementService', () => {
         expect(res.totals.converted).toBe(0);
         expect(res.totals.lost).toBe(0);
         expect(res.totals.conversion_pct).toBeNull();
+    });
+
+    it('counts a lead created in the window with no status event as New', async () => {
+        db.lead.findMany.mockResolvedValue([
+            {
+                id: 'lead-new',
+                status_id: NEW.id,
+                status: 'NEW',
+                created_at: new Date('2026-11-02T00:00:00Z'),
+            },
+        ]);
+
+        const res = await service.report(
+            'tenant-1',
+            'UTC',
+            { from: '2026-11-01', to: '2026-11-15' },
+        );
+
+        expect(res.stages.find((s) => s.id === NEW.id)?.count).toBe(1);
+        expect(res.totals.moved).toBe(1);
+        expect(db.lead.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: expect.objectContaining({
+                    tenant_id: 'tenant-1',
+                    created_at: expect.objectContaining({
+                        gte: expect.any(Date),
+                        lte: expect.any(Date),
+                    }),
+                    statusEvents: {
+                        none: expect.objectContaining({
+                            tenant_id: 'tenant-1',
+                        }),
+                    },
+                }),
+            }),
+        );
+    });
+
+    it('does not double-count a created lead that already has a landing in the window', async () => {
+        db.leadStatusEvent.findMany.mockResolvedValue([
+            event({
+                id: 'e1', leadId: 'lead-1',
+                to: { id: CONTACTED.id, lifecycle: 'CONTACTED' },
+                at: '2026-11-03T00:00:00Z',
+            }),
+        ]);
+        db.lead.findMany.mockResolvedValue([
+            {
+                id: 'lead-1',
+                status_id: NEW.id,
+                status: 'NEW',
+                created_at: new Date('2026-11-02T00:00:00Z'),
+            },
+        ]);
+
+        const res = await service.report(
+            'tenant-1',
+            'UTC',
+            { from: '2026-11-01', to: '2026-11-15' },
+        );
+
+        expect(res.stages.find((s) => s.id === CONTACTED.id)?.count).toBe(1);
+        expect(res.stages.find((s) => s.id === NEW.id)?.count).toBe(0);
+        expect(res.totals.moved).toBe(1);
     });
 
     it('does not load landings before fromDate', async () => {
