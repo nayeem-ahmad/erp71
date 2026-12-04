@@ -465,7 +465,7 @@ Rule: an `Employee` is the person HR pays, a `User` is a login; each can exist w
 - [ ] **`lost_reason` is still free text.** The Lost leads report names the ten most common reasons and folds the rest into one row, which is a workaround, not a fix — a pick-list would make the grouping real.
 - [ ] **There is no lead deal value,** so no pipeline-value or forecast report is possible.
 - [ ] **There is no time-in-stage report.** Stage landings are in `LeadStatusEvent` as of the Lead movement report (2026-11-26); duration spent in a stage is still unbuilt.
-- [ ] **Lead movement — parked after the 2026-11-26 review.** Clearing the stages picker snaps back to all active; fold same-`createdAt` test input order; extra `parseStatusIds` cases; `hi`/`ur` `movedStat` and `es` `columns.leads` copy; demo closed-lead CONVERTED-only hops; `LeadStatusEvent.created_by` is null on `update()`/`convert()` (those methods have no `userId`); events-only hide of Contacted is untested.
+- [ ] **Lead movement — parked after the 2026-11-26 review.** Clearing the stages picker snaps back to all active; fold same-`createdAt` test input order; extra `parseStatusIds` cases; `hi`/`ur` `movedStat` and `es` `columns.leads` copy; demo closed-lead CONVERTED-only hops; `LeadStatusEvent.created_by` is null on `update()`/`convert()` (those methods have no `userId`); events-only hide of Contacted is untested. **New always 0** is fixed (2026-12-01): open leads with no event now count at create, and `sync:lead-status-events` backfills them.
 - [ ] **Lead and activity reports cannot filter by branch** until CRM `store_id` is enforced (Phase 5). Customers going cold does filter, because it is sales data.
 - [ ] **Scorecard revenue follows the current owner,** not the owner at the time of conversion — owner history is not recorded.
 
@@ -2293,6 +2293,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 - [ ] **Note counter: link to the cashier session.** "Should be in the drawer" is typed by hand. Opening the counter from a cashier session (or the day report) with the expected cash filled in would make the over/short check one tap.
 
 ## COMPLETED
+
+- [x] **Lead movement New was always 0** — open leads created before `LeadStatusEvent` had no create landing, and the won/lost-only backfill skipped them, so the first pipeline stage never counted. The report now treats an in-window create with no event as a landing at the current stage; `sync:lead-status-events` backfills those at `created_at`. Furthest-stage ranking is unchanged: a lead that also moved on still counts at the later stage. — done 2026-12-01
 
 - [x] **Lead movement report** — CRM › Reports counts distinct leads that changed stage in the period, once each at the furthest visible stage (Lost as its own outcome). Spec `docs/superpowers/specs/2026-11-26-lead-movement-report-design.md`. CRM Setup `usage()` now takes the larger of live leads and `LeadStatusEvent` hops so a custom stage with history but no live lead still opens the reassign picker. — done 2026-11-26
 

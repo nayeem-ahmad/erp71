@@ -416,8 +416,9 @@ step sync:document-sequences \
 step sync:lead-taxonomy \
     npm run sync:lead-taxonomy --workspace=@erp71/database
 
-# sync:lead-status-events backfills a closed-at landing for won/lost leads that
-# predate LeadStatusEvent, so the movement report is not empty for past periods.
+# sync:lead-status-events backfills a landing for leads that predate
+# LeadStatusEvent (closed at closed_at, still-open at created_at), so the
+# movement report is not empty for past periods and New is not stuck at 0.
 # After sync:lead-taxonomy because that script fills status_id. Idempotent: a
 # lead that already has any event is left alone. Guarded on information_schema
 # so a missing table is a no-op. See prisma/sync-lead-status-events.ts.
