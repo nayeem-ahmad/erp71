@@ -336,6 +336,10 @@ step sync:nav-tools-2026-11 \
 step sync:nav-tools-2026-11b \
     npm run sync:nav-layout --workspace=@erp71/database -- --nodes=tools.calculators,tools.unit-converter,tools.amount-words,tools.note-counter
 
+# Sign71 neighbor: Tools → Sign opens sign.erp71.com. New leaf. Idempotent.
+step sync:nav-sign71 \
+    npm run sync:nav-layout --workspace=@erp71/database -- --nodes=tools.sign71
+
 # The KPI scorecard: `account-settings.scorecard` under the tenant Admin module
 # (it started as a root `scorecard` module and moved there 2026-11-17) and
 # `admin.kpis` under the admin console's Overview. Same reason as Tools: a
@@ -416,8 +420,9 @@ step sync:document-sequences \
 step sync:lead-taxonomy \
     npm run sync:lead-taxonomy --workspace=@erp71/database
 
-# sync:lead-status-events backfills a closed-at landing for won/lost leads that
-# predate LeadStatusEvent, so the movement report is not empty for past periods.
+# sync:lead-status-events backfills a landing for leads that predate
+# LeadStatusEvent (closed at closed_at, still-open at created_at), so the
+# movement report is not empty for past periods and New is not stuck at 0.
 # After sync:lead-taxonomy because that script fills status_id. Idempotent: a
 # lead that already has any event is left alone. Guarded on information_schema
 # so a missing table is a no-op. See prisma/sync-lead-status-events.ts.

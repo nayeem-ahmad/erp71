@@ -150,7 +150,7 @@ Open-stage hops from before deploy cannot be rebuilt.
 **Backfill (idempotent `sync:lead-status-events`, run from `db-prepare.sh` after `sync:lead-taxonomy`):**
 
 - For every lead with `closed_at` and lifecycle CONVERTED or LOST and no event yet: insert one event at `closed_at`, `from_*` null, `to_*` the current stage. Past periods then show won/lost movement.
-- Do not insert events for open leads. Their first real move after deploy is the first row the report can trust.
+- For every still-open lead with no event yet: insert one event at `created_at`, `from_*` null, `to_*` the current stage. Creating a lead is the first landing; without this, New stays 0 for every lead filed before the writer existed. The report also counts those creates directly so it does not wait on the next boot sync.
 
 Re-running the sync is a no-op (skip a lead that already has any event).
 

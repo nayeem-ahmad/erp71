@@ -1,20 +1,23 @@
 /**
- * Backfills `LeadStatusEvent` for leads that were already won or lost before
- * the movement log existed, so past periods on the Lead movement report are
- * not empty.
+ * Backfills `LeadStatusEvent` for leads that predate the movement log, so past
+ * periods on the Lead movement report are not empty — including open New leads
+ * that never closed.
  *
  * Why this exists
  * ---------------
  * Production does not run `prisma migrate deploy`. The container boots with
  * `prisma db push` (see apps/backend/Dockerfile), which syncs the *shape* of the
  * schema and nothing else. `LeadStatusEvent` is additive, so the table appears,
- * but nothing writes a landing for deals that closed last month. Without this
- * script the movement report would show won/lost only from the day of deploy.
+ * but nothing writes a landing for deals that closed last month, or for open
+ * leads that were filed before the writer existed. Without this script the
+ * movement report would show won/lost only from the day of deploy, and New
+ * would stay 0 for every lead created before that day.
  *
- * Open-stage hops from before deploy cannot be rebuilt. Only a closed lead
- * (`closed_at` set, lifecycle CONVERTED or LOST) gets a synthetic landing,
- * dated at `closed_at`, `from_*` null, `to_*` the current stage, `created_by`
- * null.
+ * Open-stage hops from before deploy cannot be rebuilt. A lead with no event
+ * yet gets one synthetic landing, `from_*` null, `to_*` the current stage,
+ * `created_by` null:
+ *   - closed CONVERTED/LOST → dated at `closed_at` (when they left the pipeline)
+ *   - still-open leads → dated at `created_at` (creating a lead is the first landing)
  *
  * It runs on every container start, so it must be idempotent. It is: a lead
  * that already has any event is left alone, so a second run is a no-op and a
@@ -35,7 +38,7 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 export interface SyncResult {
-    /** Closed CONVERTED/LOST leads. */
+    /** Leads considered for a synthetic landing (closed, or open with no event). */
     scanned: number;
     /** Of those, the ones with zero events — inserted (or would be, on dry-run). */
     filled: number;
@@ -70,8 +73,11 @@ export async function syncLeadStatusEvents(dryRun = false): Promise<SyncResult> 
                    )
                ) AS fillable
         FROM "Lead" l
-        WHERE l."closed_at" IS NOT NULL
-          AND l."status" IN ('CONVERTED'::"LeadStatus", 'LOST'::"LeadStatus")
+        WHERE (
+                l."closed_at" IS NOT NULL
+                AND l."status" IN ('CONVERTED'::"LeadStatus", 'LOST'::"LeadStatus")
+              )
+           OR l."closed_at" IS NULL
     `);
 
     const result: SyncResult = {
@@ -101,12 +107,22 @@ export async function syncLeadStatusEvents(dryRun = false): Promise<SyncResult> 
                 NULL,
                 l."status",
                 NULL,
-                l."closed_at"
+                CASE
+                    WHEN l."closed_at" IS NOT NULL
+                     AND l."status" IN ('CONVERTED'::"LeadStatus", 'LOST'::"LeadStatus")
+                    THEN l."closed_at"
+                    ELSE l."created_at"
+                END
             FROM "Lead" l
-            WHERE l."closed_at" IS NOT NULL
-              AND l."status" IN ('CONVERTED'::"LeadStatus", 'LOST'::"LeadStatus")
-              AND NOT EXISTS (
+            WHERE NOT EXISTS (
                   SELECT 1 FROM "lead_status_events" e WHERE e."lead_id" = l."id"
+              )
+              AND (
+                    (
+                        l."closed_at" IS NOT NULL
+                        AND l."status" IN ('CONVERTED'::"LeadStatus", 'LOST'::"LeadStatus")
+                    )
+                    OR l."closed_at" IS NULL
               )
         `);
     }
@@ -124,7 +140,7 @@ async function main() {
         return;
     }
     console.log(
-        `${prefix}sync-lead-status-events: scanned ${result.scanned} closed lead(s), ` +
+        `${prefix}sync-lead-status-events: scanned ${result.scanned} lead(s), ` +
             `filled ${result.filled}, left ${result.skipped} that already had an event.`,
     );
 }
