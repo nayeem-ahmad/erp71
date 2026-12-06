@@ -96,6 +96,7 @@ jest.mock('lucide-react', () => {
         X: icon,
         Link2: icon,
         Video: icon,
+        FilePen: icon,
         History: icon,
     };
 });
@@ -661,6 +662,22 @@ describe('Sidebar — Meet71 under Tools', () => {
         expect(meet71).toHaveAttribute('href', 'https://meet.erp71.com/');
         expect(meet71).toHaveAttribute('target', '_blank');
         expect(meet71).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+});
+
+describe('Sidebar — Sign71 under Tools', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        setBranding();
+    });
+
+    it('opens the separate Sign71 app from Tools in a new tab', () => {
+        render(<Sidebar canAccessAccounting />);
+        fireEvent.click(screen.getByText('Tools'));
+        const sign71 = screen.getByRole('link', { name: 'Sign' });
+        expect(sign71).toHaveAttribute('href', 'https://sign.erp71.com/');
+        expect(sign71).toHaveAttribute('target', '_blank');
+        expect(sign71).toHaveAttribute('rel', 'noopener noreferrer');
     });
 });
 

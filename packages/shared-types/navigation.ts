@@ -356,6 +356,8 @@ export const NAV_REGISTRY: Record<string, NavRegistryEntry> = {
   // Meet71 is a separate product on its own origin, so this is the one nav
   // link whose href is absolute — the sidebar opens it in a new tab.
   'tools.meet71': { id: 'tools.meet71', kind: 'link', icon: 'Video', labelKey: 'sidebar.items.meet71', href: 'https://meet.erp71.com/' },
+  // Sign71 is a separate product on its own origin; the sidebar opens it in a new tab.
+  'tools.sign71': { id: 'tools.sign71', kind: 'link', icon: 'FilePen', labelKey: 'sidebar.items.sign71', href: 'https://sign.erp71.com/' },
   // The 2026-11-22 tools. Cheques and Documents keep a shared register, so
   // they carry permission tags below; the converter is a page of pure
   // browser code with nothing to gate.
@@ -712,6 +714,10 @@ export const NAV_PERMISSIONS: Record<string, readonly string[]> = {
  * `tools.calculators`, `tools.unit-converter`, `tools.amount-words` and
  * `tools.note-counter`. New leaves again, merged by db-prepare's
  * `sync:nav-tools-2026-11b`.
+ *
+ * The 2026-12-06 Sign71 link added `tools.sign71` under Tools, after Note
+ * counter (sortOrder 13). A saved layout takes it with
+ * `npx tsx prisma/sync-nav-layout.ts --nodes=tools.sign71` and needs no reset.
  */
 export const DEFAULT_TENANT_NAV_LAYOUT: NavLayoutNode[] = [
   layoutNode('dashboard', null, 0),
@@ -940,6 +946,7 @@ export const DEFAULT_TENANT_NAV_LAYOUT: NavLayoutNode[] = [
   layoutNode('tools.unit-converter', 'tools', 10),
   layoutNode('tools.amount-words', 'tools', 11),
   layoutNode('tools.note-counter', 'tools', 12),
+  layoutNode('tools.sign71', 'tools', 13),
   layoutNode('support', null, 17),
   layoutNode('admin', null, 18),
   layoutNode('admin.overview', 'admin', 0),
