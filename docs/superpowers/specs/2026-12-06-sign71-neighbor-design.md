@@ -1,7 +1,7 @@
 # Sign71 neighbor — self-hosted DocuSeal on the shared VPS
 
 **Date:** 2026-12-06
-**Status:** Approved in conversation 2026-12-06 (approach: neighbor DocuSeal); this document awaits spec review
+**Status:** Approved 2026-12-06. Implementation plan: `docs/superpowers/plans/2026-12-06-sign71-neighbor.md`
 **Asked as:** a digital signature tool so ERP71 users can sign any file and send it out for others to sign, preferring a self-hosted open-source neighbor over a module inside Nest.
 
 ---
