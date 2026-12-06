@@ -13,6 +13,11 @@ install -m 0755 scripts/vps-backup.sh /usr/local/bin/erp71-backup
 
 Backups are written to `/var/backups/erp71/` and pruned after 30 days.
 
+The same job also dumps the Sign71 neighbor database (`sign71`) to
+`sign71-YYYY-MM-DD_HH-MM-SS.dump` and tars Docker volume `sign71_data` to
+`sign71-data-YYYY-MM-DD_HH-MM-SS.tgz`. If the database or volume is missing
+(Sign71 not deployed yet), the script warns and still keeps the ERP71 dump.
+
 ## Manual backup
 
 ```bash
