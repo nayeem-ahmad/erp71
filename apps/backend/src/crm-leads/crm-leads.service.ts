@@ -332,6 +332,9 @@ export class CrmLeadsService {
             // pair by the caller, never written straight from the payload.
             status: _ignoredStatus,
             status_id: _ignoredStatusId,
+            // Named through namedContactLink so a foreign UUID cannot land on
+            // the row; update() writes contact_id only after that check.
+            contact_id: _ignoredContactId,
             ...rest
         } = dto as any;
         return { ...rest } as Record<string, unknown>;
@@ -911,7 +914,10 @@ export class CrmLeadsService {
         // Only the identity fields the patch actually names — an edit that never
         // mentions the email must not clear `email_norm`.
         const identity = leadIdentityPatch(dto);
-        const relink = this.contactIdentityChanged(existing, dto);
+        // An explicit contact_id is the person they picked; identity matching
+        // must not override it, including when they also changed the mobile.
+        const namedContact = dto.contact_id !== undefined;
+        const relink = !namedContact && this.contactIdentityChanged(existing, dto);
 
         const data = this.mapLeadData(dto);
         Object.assign(data, identity);
@@ -981,7 +987,17 @@ export class CrmLeadsService {
         );
 
         const updated = await this.db.$transaction(async (tx) => {
-            if (relink) {
+            if (namedContact) {
+                if (dto.contact_id) {
+                    if (dto.contact_id !== existing.contact_id) {
+                        const link = await this.namedContactLink(tx, tenantId, dto.contact_id);
+                        data.contact_id = link.contact_id;
+                        data.organization_id = link.organization_id;
+                    }
+                } else {
+                    data.contact_id = null;
+                }
+            } else if (relink) {
                 const link = await this.linkContact(
                     tx,
                     tenantId,

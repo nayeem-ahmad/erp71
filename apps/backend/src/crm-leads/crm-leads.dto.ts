@@ -222,7 +222,7 @@ export class CreateLeadDto {
     /**
      * The contact this lead is filed from ("Convert to lead"). When present the
      * lead is linked to exactly that contact instead of one matched by mobile or
-     * LinkedIn. Create-only: an existing lead's contact follows its identity.
+     * LinkedIn.
      */
     @IsOptional()
     @Transform(emptyToUndefined)
@@ -328,6 +328,15 @@ export class UpdateLeadDto {
     @Transform(emptyToNull)
     @IsUUID()
     assigned_to?: string | null;
+
+    /**
+     * Re-file this lead against a contact. `''`/`null` unlinks. Omitted, the
+     * contact still follows identity (a mobile or LinkedIn change).
+     */
+    @IsOptional()
+    @Transform(emptyToNull)
+    @IsUUID()
+    contact_id?: string | null;
 
     @IsOptional()
     @IsObject()

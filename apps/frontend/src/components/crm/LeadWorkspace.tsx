@@ -21,6 +21,7 @@ import {
     type LeadFormErrors,
     type LeadFormState,
 } from './lead-form-fields';
+import LeadContactPicker, { type PickedContact } from './LeadContactPicker';
 import { channelLabel, useLeadTaxonomy } from '@/lib/use-lead-taxonomy';
 import { leadStatusLabel, leadStatusTone } from '@/lib/lead-status';
 import { leadPriorityColor, leadScoreColor } from '@/lib/lead-badges';
@@ -97,6 +98,7 @@ export default function LeadWorkspace({
     const [draftPurpose, setDraftPurpose] = useState('follow_up');
     const [draftChannel, setDraftChannel] = useState('');
     const [editForm, setEditForm] = useState<LeadFormState | null>(null);
+    const [editContact, setEditContact] = useState<{ id: string; name: string } | null>(null);
     const [editFormErrors, setEditFormErrors] = useState<LeadFormErrors>({});
     const [savingLead, setSavingLead] = useState(false);
     const [saveLeadError, setSaveLeadError] = useState<string | null>(null);
@@ -193,8 +195,12 @@ export default function LeadWorkspace({
         }
     };
 
+    const contactRef = (contact: { id?: string; name?: string } | null | undefined) =>
+        contact?.id ? { id: contact.id, name: String(contact.name ?? '') } : null;
+
     const startEditing = () => {
         setEditForm(leadToFormState(lead));
+        setEditContact(contactRef(lead.contact));
         setEditFormErrors({});
         setSaveLeadError(null);
         setShowEditForm(true);
@@ -203,6 +209,11 @@ export default function LeadWorkspace({
     const closeEditing = () => {
         setShowEditForm(false);
         setEditForm(null);
+        setEditContact(null);
+    };
+
+    const pickEditContact = (contact: PickedContact | null) => {
+        setEditContact(contact ? { id: contact.id, name: contact.name } : null);
     };
 
     const saveLead = async () => {
@@ -213,10 +224,19 @@ export default function LeadWorkspace({
         setSaveLeadError(null);
         setSavingLead(true);
         try {
-            const updated = await api.updateLead(leadId, leadFormToPayload(editForm, { mode: 'update' }));
+            const payload = leadFormToPayload(editForm, { mode: 'update' });
+            const originalId = lead.contact?.id ?? null;
+            const selectedId = editContact?.id ?? null;
+            // Only when the picker moved: omitting it leaves identity-matching
+            // (a mobile/LinkedIn change still re-files the lead) as it was.
+            if (selectedId !== originalId) {
+                payload.contact_id = selectedId ?? '';
+            }
+            const updated = await api.updateLead(leadId, payload);
             setLead(updated);
             setShowEditForm(false);
             setEditForm(null);
+            setEditContact(null);
             onChanged?.();
         } catch (err: unknown) {
             setSaveLeadError(err instanceof Error ? err.message : m.detail.saveFailed);
@@ -474,6 +494,19 @@ export default function LeadWorkspace({
                 <ModalShell size="lg" onBackdropClick={closeEditing}>
                     <ModalHeader title={m.fields.editLead} onClose={closeEditing} closeLabel={t.common.close} />
                     <div className={`${compactDensity.modalPadding} space-y-4 overflow-y-auto`}>
+                        <LeadContactPicker
+                            selected={editContact}
+                            onPick={pickEditContact}
+                            hint={editContact && (
+                                <span>
+                                    {t.crm.contacts.convert.linkedTo.split('{name}')[0]}
+                                    <Link href={routes.crm.contactDetail(editContact.id)} className="text-blue-600 hover:underline">
+                                        {editContact.name}
+                                    </Link>
+                                    {t.crm.contacts.convert.linkedTo.split('{name}')[1] ?? ''}
+                                </span>
+                            )}
+                        />
                         <LeadFormFields
                             form={editForm}
                             onChange={setEditForm}
