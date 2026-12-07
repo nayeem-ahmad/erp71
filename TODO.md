@@ -2295,6 +2295,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **Edit Lead can select/change Contact** — Edit Lead modal reuses `LeadContactPicker`. `PATCH /crm/leads/:id` accepts `contact_id` (`''` unlinks); a named contact wins over identity matching. The lead's own name/phone/email are not overwritten. — done 2026-12-07
+
 - [x] **Tools → Sign opens `sign.erp71.com`** — nav id `tools.sign71`, icon FilePen, nine locales, `sync:nav-sign71` in db-prepare. Neighbor app is DocuSeal OSS in `nayeem-ahmad/sign71`. — done 2026-12-06
 
 - [x] **Lead movement New was always 0** — open leads created before `LeadStatusEvent` had no create landing, and the won/lost-only backfill skipped them, so the first pipeline stage never counted. The report now treats an in-window create with no event as a landing at the current stage; `sync:lead-status-events` backfills those at `created_at`. Furthest-stage ranking is unchanged: a lead that also moved on still counts at the later stage. — done 2026-12-01

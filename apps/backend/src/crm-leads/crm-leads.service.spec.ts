@@ -1019,6 +1019,82 @@ describe('CrmLeadsService', () => {
             expect(patched).not.toHaveProperty('organization_id');
             expect(patched.email_norm).toBe('karim@shop.com');
         });
+
+        it('links to the named contact on update when contact_id is given, without matching or creating one', async () => {
+            db.lead.findFirst.mockResolvedValueOnce(editable({
+                contact_id: 'contact-old',
+                organization_id: 'org-old',
+            }));
+            db.crmContact.findFirst.mockResolvedValueOnce({ id: 'contact-7', organization_id: 'org-7' });
+            db.lead.update.mockResolvedValueOnce({ id: 'lead-1' });
+
+            await service.update('tenant-1', 'lead-1', { contact_id: 'contact-7' } as any);
+
+            expect(db.crmContact.findFirst).toHaveBeenCalledWith({
+                where: { id: 'contact-7', tenant_id: 'tenant-1' },
+                select: { id: true, organization_id: true },
+            });
+            expect(db.crmContact.findMany).not.toHaveBeenCalled();
+            expect(db.crmContact.create).not.toHaveBeenCalled();
+            const patched = db.lead.update.mock.calls[0][0].data;
+            expect(patched.contact_id).toBe('contact-7');
+            expect(patched.organization_id).toBe('org-7');
+        });
+
+        it('refuses a contact_id on update that is not one of this tenant\'s contacts', async () => {
+            db.lead.findFirst.mockResolvedValueOnce(editable({ contact_id: 'contact-old' }));
+            db.crmContact.findFirst.mockResolvedValueOnce(null);
+
+            await expect(
+                service.update('tenant-1', 'lead-1', { contact_id: 'contact-elsewhere' } as any),
+            ).rejects.toThrow(NotFoundException);
+            expect(db.lead.update).not.toHaveBeenCalled();
+        });
+
+        it('clears the contact when the patch sends a null contact_id', async () => {
+            db.lead.findFirst.mockResolvedValueOnce(editable({ contact_id: 'contact-old' }));
+            db.lead.update.mockResolvedValueOnce({ id: 'lead-1' });
+
+            await service.update('tenant-1', 'lead-1', { contact_id: null } as any);
+
+            expect(db.crmContact.findFirst).not.toHaveBeenCalled();
+            const patched = db.lead.update.mock.calls[0][0].data;
+            expect(patched.contact_id).toBeNull();
+        });
+
+        it('keeps the named contact when contact_id is given even if mobile would match someone else', async () => {
+            db.lead.findFirst.mockResolvedValueOnce(editable({
+                contact_id: 'contact-old',
+                mobile: '01700000000',
+                mobile_norm: '+8801700000000',
+            }));
+            db.crmContact.findFirst.mockResolvedValueOnce({ id: 'contact-7', organization_id: null });
+            db.lead.update.mockResolvedValueOnce({ id: 'lead-1' });
+
+            await service.update('tenant-1', 'lead-1', {
+                contact_id: 'contact-7',
+                mobile: '01800000000',
+            } as any);
+
+            expect(db.crmContact.findMany).not.toHaveBeenCalled();
+            expect(db.crmContact.create).not.toHaveBeenCalled();
+            expect(db.lead.update.mock.calls[0][0].data.contact_id).toBe('contact-7');
+        });
+
+        it('does not rewrite the contact when the named id is already the one on the lead', async () => {
+            db.lead.findFirst.mockResolvedValueOnce(editable({
+                contact_id: 'contact-7',
+                organization_id: 'org-keep',
+            }));
+            db.lead.update.mockResolvedValueOnce({ id: 'lead-1' });
+
+            await service.update('tenant-1', 'lead-1', { contact_id: 'contact-7' } as any);
+
+            expect(db.crmContact.findFirst).not.toHaveBeenCalled();
+            const patched = db.lead.update.mock.calls[0][0].data;
+            expect(patched).not.toHaveProperty('contact_id');
+            expect(patched).not.toHaveProperty('organization_id');
+        });
     });
 
     describe('create() — opening next step', () => {
