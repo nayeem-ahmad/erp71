@@ -7,6 +7,7 @@ import { AlertCircle, CheckCircle, Minus, Package, Plus, Search, ShoppingCart, S
 import { storefrontOrderRef } from '@erp71/shared-types';
 import DeliveryAddressFields, { deliveryPrefill } from '@/components/storefront/DeliveryAddressFields';
 import StorefrontHeader, { type StorefrontMenuLink } from '@/components/storefront/StorefrontHeader';
+import ChooseOptionsDialog, { cartProductForVariant, type StorefrontVariant } from '@/components/storefront/ChooseOptionsDialog';
 import { storefrontTheme, storefrontThemeStyle } from '@/lib/storefront/storefront-theme';
 import { formatBDT } from '@/lib/format';
 import { useI18n, formatMessage } from '@/lib/i18n';
@@ -27,6 +28,11 @@ interface Product {
     image_url: string | null;
     stock_quantity: number;
     group_name?: string;
+    /** A family card's variants: the shopper picks one in `ChooseOptionsDialog`. */
+    option_names?: string[];
+    variants?: StorefrontVariant[];
+    /** The variants do not all cost the same, so the price reads "From ৳X". */
+    price_varies?: boolean;
 }
 
 interface Category {
@@ -51,7 +57,19 @@ interface StorefrontData {
     categories: Category[];
     all_products: Product[];
     menu_links?: StorefrontMenuLink[];
+    /** Cash on delivery, plus any gateway the shop has switched on. */
+    payment_methods?: PaymentOption[];
 }
+
+interface PaymentOption {
+    code: string;
+    name: string;
+    logo_url?: string | null;
+    description?: string | null;
+}
+
+const CASH_ON_DELIVERY = 'CASH_ON_DELIVERY';
+const DEFAULT_PAYMENT_METHODS: PaymentOption[] = [{ code: CASH_ON_DELIVERY, name: 'Cash on delivery' }];
 
 interface CartItem {
     product: Product;
@@ -66,10 +84,22 @@ function formatOptionalPrice(value: string | number | null | undefined) {
     return value === null || value === undefined ? null : formatBDT(toNumber(value));
 }
 
+/**
+ * The API's error envelope is `{ error: { code, message } }`, not `{ message }`.
+ * Reading the wrong key made every checkout failure look identical ("Failed to
+ * place order") whatever had actually gone wrong.
+ */
+function apiErrorMessage(body: any, fallback: string, status: number): string {
+    const message = body?.error?.message ?? body?.message;
+    if (typeof message === "string" && message.trim()) return message;
+    return `${fallback} (HTTP ${status})`;
+}
+
 export default function StorefrontShop({ slug }: { slug: string }) {
     const { t, fmt } = useI18n();
     const m = t.storefront.public;
     const shop = m.shop;
+    const variantText = t.productVariants.storefront;
     const footer = m.footer;
     const p = m.placeholders;
     const pathname = usePathname();
@@ -84,6 +114,7 @@ export default function StorefrontShop({ slug }: { slug: string }) {
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
     const [cart, setCart] = useState<CartItem[]>([]);
+    const [optionsFor, setOptionsFor] = useState<Product | null>(null);
     const [cartOpen, setCartOpen] = useState(false);
     const [checkoutOpen, setCheckoutOpen] = useState(false);
 
@@ -93,6 +124,18 @@ export default function StorefrontShop({ slug }: { slug: string }) {
     const [notes, setNotes] = useState('');
     const [deliveryAddress, setDeliveryAddress] = useState('');
     const [deliveryArea, setDeliveryArea] = useState('');
+    const [paymentMethod, setPaymentMethod] = useState(CASH_ON_DELIVERY);
+    /**
+     * An order already created for an online payment whose gateway session
+     * could not be opened. Retrying reuses it instead of placing a second,
+     * identical order the shop would then have to cancel.
+     */
+    const [pendingPaymentOrder, setPendingPaymentOrder] = useState<{
+        id: string;
+        email: string;
+        signature: string;
+        method: string;
+    } | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [orderSuccess, setOrderSuccess] = useState<string | null>(null);
     const [orderError, setOrderError] = useState<string | null>(null);
@@ -265,7 +308,14 @@ export default function StorefrontShop({ slug }: { slug: string }) {
             filteredProducts = filteredProducts.filter((product) => {
                 const productName = product.name.toLowerCase();
                 const groupName = (product.group_name || '').toLowerCase();
-                return productName.includes(normalizedQuery) || groupName.includes(normalizedQuery);
+                // A family's card is found by any of its variants' names too, so
+                // searching "OAC XL" still finds the belt it is a size of.
+                const variantNames = (product.variants ?? [])
+                    .map((variant) => `${variant.name} ${variant.label}`.toLowerCase())
+                    .join(' ');
+                return productName.includes(normalizedQuery)
+                    || groupName.includes(normalizedQuery)
+                    || variantNames.includes(normalizedQuery);
             });
         }
 
@@ -332,6 +382,7 @@ export default function StorefrontShop({ slug }: { slug: string }) {
         ? Math.min(loyaltyPoints * redeemRate, cartTotal)
         : 0;
     const finalTotal = cartTotal - pointsDiscount;
+    const paymentOptions = data?.payment_methods?.length ? data.payment_methods : DEFAULT_PAYMENT_METHODS;
 
     const handleCheckout = async (event: React.SyntheticEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -342,31 +393,73 @@ export default function StorefrontShop({ slug }: { slug: string }) {
             const headers: Record<string, string> = { 'Content-Type': 'application/json' };
             if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
 
-            const response = await fetch(`${API_BASE}/storefront/${slug}/orders`, {
-                method: 'POST',
-                headers,
-                body: JSON.stringify({
-                    customerName,
-                    customerEmail,
-                    customerPhone: customerPhone || undefined,
-                    notes: notes || undefined,
-                    deliveryAddress: deliveryAddress.trim() || undefined,
-                    deliveryArea: deliveryArea.trim() || undefined,
-                    pointsToRedeem: applyPoints && loyaltyEligible ? loyaltyPoints : undefined,
-                    items: cart.map((item) => ({
-                        productId: item.product.id,
-                        quantity: item.quantity,
-                    })),
-                }),
-            });
+            const signature = cart.map((item) => `${item.product.id}:${item.quantity}`).join('|');
+            const normalizedEmail = customerEmail.trim().toLowerCase();
+            const reusableOrderId = pendingPaymentOrder
+                && pendingPaymentOrder.email === normalizedEmail
+                && pendingPaymentOrder.signature === signature
+                && pendingPaymentOrder.method === paymentMethod
+                ? pendingPaymentOrder.id
+                : null;
 
-            const json = await response.json();
+            let orderId: string | null = reusableOrderId;
+            if (!orderId) {
+                const response = await fetch(`${API_BASE}/storefront/${slug}/orders`, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        customerName,
+                        customerEmail,
+                        customerPhone: customerPhone || undefined,
+                        notes: notes || undefined,
+                        deliveryAddress: deliveryAddress.trim() || undefined,
+                        deliveryArea: deliveryArea.trim() || undefined,
+                        pointsToRedeem: applyPoints && loyaltyEligible ? loyaltyPoints : undefined,
+                        paymentMethod,
+                        items: cart.map((item) => ({
+                            productId: item.product.id,
+                            quantity: item.quantity,
+                        })),
+                    }),
+                });
 
-            if (!response.ok) {
-                throw new Error(json.message || m.orderFailed);
+                const json = await response.json().catch(() => null);
+                if (!response.ok) {
+                    throw new Error(apiErrorMessage(json, m.orderFailed, response.status));
+                }
+                orderId = json?.data?.id || json?.id || null;
             }
 
-            setOrderSuccess(json.data?.id || json.id || 'SUCCESS');
+            // An online method: the order is placed first, then the shopper is
+            // handed to their own gateway. The order stays UNPAID until the
+            // gateway's callback confirms the money.
+            if (paymentMethod !== CASH_ON_DELIVERY && orderId) {
+                const payResponse = await fetch(`${API_BASE}/storefront/${slug}/orders/${orderId}/pay`, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({ providerCode: paymentMethod, customerEmail }),
+                });
+                const payJson = await payResponse.json().catch(() => null);
+                if (!payResponse.ok) {
+                    // Keep the order so a retry reopens the gateway session
+                    // instead of placing a second order for the same cart.
+                    setPendingPaymentOrder({ id: orderId, email: normalizedEmail, signature, method: paymentMethod });
+                    throw new Error(apiErrorMessage(payJson, m.orderFailed, payResponse.status));
+                }
+                const redirectUrl = payJson?.data?.redirectUrl || payJson?.redirectUrl;
+                if (!redirectUrl) {
+                    setPendingPaymentOrder({ id: orderId, email: normalizedEmail, signature, method: paymentMethod });
+                    throw new Error(m.checkoutError);
+                }
+                setPendingPaymentOrder(null);
+                setCart([]);
+                setCheckoutOpen(false);
+                globalThis.location.assign(redirectUrl);
+                return;
+            }
+
+            setPendingPaymentOrder(null);
+            setOrderSuccess(orderId || 'SUCCESS');
             setCart([]);
             setCheckoutOpen(false);
             setApplyPoints(false);
@@ -622,18 +715,31 @@ export default function StorefrontShop({ slug }: { slug: string }) {
                                                     <div className="text-xs text-gray-500 mb-1 font-medium truncate">{product.group_name || m.categoryFallback}</div>
                                                     <h3 className="text-sm font-semibold text-gray-900 leading-snug mb-2 line-clamp-2">{product.name}</h3>
                                                     <div className="flex flex-wrap items-baseline gap-x-2 mt-auto">
-                                                        <span className="font-bold text-sm">{formatBDT(price)}</span>
+                                                        <span className="font-bold text-sm">
+                                                            {product.price_varies
+                                                                ? formatMessage(variantText.fromPrice, { price: formatBDT(price) })
+                                                                : formatBDT(price)}
+                                                        </span>
                                                         {onSale && (
                                                             <span className="text-xs text-gray-400 line-through">{formatOptionalPrice(product.compare_at_price)}</span>
                                                         )}
                                                     </div>
+                                                    {product.variants?.length ? (
+                                                        <p className="mt-1 text-xs text-gray-500">
+                                                            {formatMessage(variantText.optionsCount, { count: product.variants.length })}
+                                                        </p>
+                                                    ) : null}
                                                     <button
                                                         type="button"
-                                                        onClick={() => addToCart(product)}
+                                                        onClick={() => (product.variants?.length ? setOptionsFor(product) : addToCart(product))}
                                                         disabled={product.stock_quantity <= 0}
                                                         className="mt-2.5 inline-flex min-h-touch items-center justify-center rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition-colors disabled:bg-gray-300"
                                                     >
-                                                        {product.stock_quantity > 0 ? m.addToCart : m.outOfStock}
+                                                        {product.stock_quantity <= 0
+                                                            ? m.outOfStock
+                                                            : product.variants?.length
+                                                              ? variantText.chooseOptions
+                                                              : m.addToCart}
                                                     </button>
                                                 </div>
                                             </article>
@@ -654,6 +760,14 @@ export default function StorefrontShop({ slug }: { slug: string }) {
                     </Link>
                 </div>
             </footer>
+
+            {optionsFor && (
+                <ChooseOptionsDialog
+                    card={optionsFor}
+                    onClose={() => setOptionsFor(null)}
+                    onAdd={(variant) => addToCart(cartProductForVariant(optionsFor, variant))}
+                />
+            )}
 
             {cartOpen && (
                 <div className="fixed inset-0 z-50 flex justify-end">
@@ -826,6 +940,37 @@ export default function StorefrontShop({ slug }: { slug: string }) {
                                         🏆 {formatMessage(m.earnPoints, { points: Math.floor(finalTotal * data.tenant.loyalty_earn_rate) })}
                                     </p>
                                 )}
+
+                                <div className="space-y-3">
+                                    <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mt-6 mb-2">
+                                        Payment method
+                                    </h3>
+                                    {paymentOptions.map((option) => (
+                                        <label
+                                            key={option.code}
+                                            className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                                                paymentMethod === option.code
+                                                    ? 'border-blue-500 bg-blue-50/50'
+                                                    : 'border-gray-200 hover:border-gray-300'
+                                            }`}
+                                        >
+                                            <input
+                                                type="radio"
+                                                name="payment-method"
+                                                value={option.code}
+                                                checked={paymentMethod === option.code}
+                                                onChange={() => setPaymentMethod(option.code)}
+                                                className="mt-0.5 h-4 w-4 accent-blue-600"
+                                            />
+                                            <span className="text-sm">
+                                                <span className="block font-semibold text-gray-800">{option.name}</span>
+                                                {option.description && (
+                                                    <span className="block text-gray-500 mt-0.5">{option.description}</span>
+                                                )}
+                                            </span>
+                                        </label>
+                                    ))}
+                                </div>
 
                                 <div className="space-y-4">
                                     <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mt-6 mb-2">{m.customerDetails}</h3>

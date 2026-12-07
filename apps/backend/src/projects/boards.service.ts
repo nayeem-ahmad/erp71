@@ -7,6 +7,21 @@ import { ProjectAccessService, ProjectViewer } from './project-access.service';
 import { BoardColumnsService } from './board-columns.service';
 import { ProjectTasksService } from './project-tasks.service';
 import { slugFallback, slugify, uniqueSlug } from './url-keys/board-slug';
+import { createdAtRange } from '../common/created-range.util';
+import { csvIds } from './list-query.util';
+
+/** Optional list narrowing. Every field absent keeps the list the callers already get. */
+export interface ListBoardsQuery {
+    projectId?: string;
+    projectIds?: string;
+    /** A user id, or `none`. */
+    ownerId?: string;
+    ownerIds?: string;
+    createdFrom?: string;
+    createdTo?: string;
+    updatedFrom?: string;
+    updatedTo?: string;
+}
 import {
     CreateBoardCardDto,
     CreateBoardDto,
@@ -22,6 +37,10 @@ import {
  */
 const CARD_TASK_INCLUDE = {
     project: { select: { id: true, code: true, name: true, short_name: true } },
+    // For the board's "hide done" filter: a card's column is derived from this
+    // binding, so the category is the only thing that says whether a card is
+    // finished without walking the column it happens to sit in.
+    status: { select: { id: true, name: true, category: true } },
     assignee: { select: { id: true, name: true, email: true, avatar_url: true } },
     assigneeEmployee: { select: { id: true, name: true } },
     // For the story swimlanes. The code and title are what a lane is headed
@@ -113,7 +132,7 @@ export class BoardsService {
         return board;
     }
 
-    async list(viewer: ProjectViewer) {
+    async list(viewer: ProjectViewer, query: ListBoardsQuery = {}) {
         const tenantId = viewer.tenantId;
         const visible = await this.access.taskFilter(viewer);
         // Someone reaching only the projects they are on is shown only the boards
@@ -127,8 +146,34 @@ export class BoardsService {
                   ],
               }
             : {};
+        const visibleTask = { deleted_at: null, ...visible };
+        const projectIds = [...csvIds(query.projectIds), ...(query.projectId ? [query.projectId] : [])];
+        const ownerTokens = [
+            ...csvIds(query.ownerIds),
+            ...(query.ownerId ? [query.ownerId] : []),
+            ...(query.ownerIds ?? '').split(',').map((value) => value.trim()).filter((value) => value === 'none'),
+        ];
+        const created = createdAtRange(query.createdFrom, query.createdTo, viewer.timezone);
+        const updated = createdAtRange(query.updatedFrom, query.updatedTo, viewer.timezone);
+        const extra: Record<string, unknown>[] = [];
+        if (projectIds.length) {
+            extra.push({
+                cards: { some: { task: { ...visibleTask, project_id: projectIds.length === 1 ? projectIds[0] : { in: projectIds } } } },
+            });
+        }
+        if (ownerTokens.length) {
+            const ids = ownerTokens.filter((id) => id !== 'none');
+            const ors: Record<string, unknown>[] = [];
+            if (ids.length) ors.push({ created_by: ids.length === 1 ? ids[0] : { in: ids } });
+            if (ownerTokens.includes('none')) ors.push({ created_by: null });
+            extra.push(ors.length === 1 ? ors[0] : { OR: ors });
+        }
+        if (created) extra.push({ created_at: created });
+        if (updated) extra.push({ updated_at: updated });
+        const where: Record<string, unknown> = { tenant_id: tenantId, deleted_at: null, ...boardScope };
+        if (extra.length) where.AND = extra;
         const boards = await this.db.board.findMany({
-            where: { tenant_id: tenantId, deleted_at: null, ...boardScope } as never,
+            where: where as never,
             orderBy: { created_at: 'desc' },
             // Scoped to non-deleted tasks: an unscoped count would advertise
             // cards that findOne() then hides, e.g. "8 cards" rendering as 6.
@@ -136,9 +181,16 @@ export class BoardsService {
             // a disclosure too, and boards are shared across projects. A viewer
             // who only reads their own records counts only their own cards, so
             // the number still matches the board they then open.
+            // `cards` is only the project id, so the list can filter by project
+            // without shipping every card.
             include: {
                 _count: {
-                    select: { cards: { where: { task: { deleted_at: null, ...visible } } } },
+                    select: { cards: { where: { task: visibleTask } } },
+                },
+                creator: { select: { id: true, name: true, email: true } },
+                cards: {
+                    where: { task: visibleTask },
+                    select: { task: { select: { project_id: true } } },
                 },
             } as never,
         });
@@ -147,6 +199,12 @@ export class BoardsService {
             name: board.name,
             description: board.description,
             created_at: board.created_at,
+            updated_at: board.updated_at ?? null,
+            created_by: board.created_by ?? board.creator?.id ?? null,
+            creator: board.creator
+                ? { id: board.creator.id, name: board.creator.name, email: board.creator.email }
+                : null,
+            project_ids: [...new Set((board.cards ?? []).map((card: { task?: { project_id?: string } }) => card.task?.project_id).filter(Boolean))],
             background_color: board.background_color,
             background_image_url: board.background_image_url,
             card_count: board._count.cards,
@@ -303,6 +361,7 @@ export class BoardsService {
         );
         const unsorted: any[] = [];
 
+        const live: any[] = [];
         for (const row of cards as any[]) {
             // A soft-deleted task is filtered out here rather than having its
             // BoardTask row cleaned up: undeleting the task should bring the
@@ -313,7 +372,14 @@ export class BoardsService {
             const columnId = columnOfStatus.get(row.task.status_id);
             if (columnId && buckets.has(columnId)) buckets.get(columnId)!.push(row.task);
             else unsorted.push(row.task);
+            live.push(row.task);
         }
+
+        // Logged hours are derived from the time entries, never stored on the
+        // task — the same rule the task list follows. The board needs them for
+        // its time and logged-hours filters, and one grouped read is cheaper
+        // than a join per card.
+        await this.attachLoggedHours(tenantId, live);
 
         return {
             id: board.id,
@@ -793,6 +859,28 @@ export class BoardsService {
         });
 
         return this.findOne(viewer, boardId);
+    }
+
+    /**
+     * Logged hours on each card, in place. Derived from the time entries rather
+     * than stored on the task, and read in one grouped query for the whole
+     * board — the time and logged-hours filters need the figure, and a join per
+     * card would cost a round trip for every one of them.
+     *
+     * A task with nothing logged gets an explicit `0` rather than no field, so
+     * the filters read it as "no hours" instead of "not loaded yet".
+     */
+    private async attachLoggedHours(tenantId: string, tasks: any[]): Promise<void> {
+        if (tasks.length === 0) return;
+        const totals = await this.db.projectTimeEntry.groupBy({
+            by: ['task_id'],
+            where: { tenant_id: tenantId, task_id: { in: tasks.map((task) => task.id) } },
+            _sum: { hours: true },
+        });
+        const byTask = new Map<string, number>(
+            (totals as any[]).map((row) => [row.task_id, Number(row._sum?.hours ?? 0)]),
+        );
+        for (const task of tasks) task.logged_hours = byTask.get(task.id) ?? 0;
     }
 }
 

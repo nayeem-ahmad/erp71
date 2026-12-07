@@ -122,6 +122,12 @@ export class ListProjectsDto {
     filters?: ColumnFilters;
 }
 
+/** Query for `GET /projects/staffing`. Empty / omitted uses ACTIVE,ON_HOLD. */
+export class StaffingQueryDto {
+    @IsOptional() @IsString()
+    status?: string;
+}
+
 export class CreateProjectDto {
     @IsString() @MinLength(1) @MaxLength(200)
     name!: string;
@@ -191,6 +197,18 @@ export class CreateProjectDto {
 
     @IsOptional() @Type(() => Number) @IsNumber() @Min(0)
     budgetAmount?: number;
+
+    /** How the customer pays for the work. See `Project.billing_type`. */
+    @IsOptional() @IsIn(['FIXED_PRICE', 'TIME_AND_MATERIALS', 'INTERNAL'])
+    billingType?: 'FIXED_PRICE' | 'TIME_AND_MATERIALS' | 'INTERNAL';
+
+    /** Fixed price: the agreed price, before VAT. Null clears it. */
+    @IsOptional() @ValidateIf((_, value) => value !== null) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0)
+    contractValue?: number | null;
+
+    /** Time and materials: what an hour is charged at, before VAT. Null clears it. */
+    @IsOptional() @ValidateIf((_, value) => value !== null) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0)
+    billRate?: number | null;
 }
 
 export class UpdateProjectDto extends CreateProjectDto {
@@ -222,6 +240,10 @@ export class CreateMilestoneDto {
 
     @IsOptional() @Type(() => Number) @IsInt() @Min(0)
     sortOrder?: number;
+
+    /** What reaching it bills, on a fixed-price project. Null clears it. */
+    @IsOptional() @ValidateIf((_, value) => value !== null) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0)
+    amount?: number | null;
 }
 
 export class UpdateMilestoneDto extends CreateMilestoneDto {
@@ -266,6 +288,39 @@ export class ListUserStoriesDto {
 
     @IsOptional() @IsString() @MaxLength(200)
     search?: string;
+
+    /** Comma-separated. A single `status` / `priority` / `projectId` / `epicId` still works. */
+    @IsOptional() @IsString() @MaxLength(200)
+    statuses?: string;
+
+    @IsOptional() @IsString() @MaxLength(200)
+    priorities?: string;
+
+    @IsOptional() @IsString() @MaxLength(4000)
+    projectIds?: string;
+
+    @IsOptional() @IsString() @MaxLength(4000)
+    epicIds?: string;
+
+    /** User ids, plus `none` for a story nobody created. */
+    @IsOptional() @IsString() @MaxLength(4000)
+    ownerIds?: string;
+
+    @IsOptional() @IsString()
+    createdFrom?: string;
+
+    @IsOptional() @IsString()
+    createdTo?: string;
+
+    @IsOptional() @IsString()
+    updatedFrom?: string;
+
+    @IsOptional() @IsString()
+    updatedTo?: string;
+
+    /** `gt:4` or `between:1,8` — story points. */
+    @IsOptional() @IsString() @MaxLength(40)
+    points?: string;
 }
 
 /**
@@ -353,6 +408,37 @@ export class ListEpicsDto {
 
     @IsOptional() @IsString() @MaxLength(200)
     search?: string;
+
+    @IsOptional() @IsString() @MaxLength(200)
+    statuses?: string;
+
+    @IsOptional() @IsString() @MaxLength(200)
+    priorities?: string;
+
+    @IsOptional() @IsString() @MaxLength(4000)
+    projectIds?: string;
+
+    /** User ids, plus `none` for an epic nobody created. */
+    @IsOptional() @IsString() @MaxLength(4000)
+    ownerIds?: string;
+
+    @IsOptional() @IsString()
+    startFrom?: string;
+
+    @IsOptional() @IsString()
+    startTo?: string;
+
+    @IsOptional() @IsString()
+    targetFrom?: string;
+
+    @IsOptional() @IsString()
+    targetTo?: string;
+
+    @IsOptional() @IsString()
+    createdFrom?: string;
+
+    @IsOptional() @IsString()
+    createdTo?: string;
 }
 
 /** Everything an epic carries except its project — see `UserStoryFieldsDto`. */
@@ -481,6 +567,71 @@ export class ListTasksDto {
 
     @IsOptional() @IsString()
     sortDir?: string;
+
+    /**
+     * Multi-selects, comma-separated. A single `priority` / `projectId` /
+     * `assigneeId` still means what it always meant; these are added when the
+     * Tasks page ticks more than one. `none` on sprint, story and epic is
+     * "no sprint" / "no story" / "story with no epic".
+     */
+    @IsOptional() @IsString() @MaxLength(2000)
+    priorities?: string;
+
+    @IsOptional() @IsString() @MaxLength(2000)
+    statusCategories?: string;
+
+    @IsOptional() @IsString() @MaxLength(4000)
+    projectIds?: string;
+
+    /** `user:<uuid>`, `employee:<uuid>`, `unassigned`, comma-separated. */
+    @IsOptional() @IsString() @MaxLength(4000)
+    assignees?: string;
+
+    @IsOptional() @IsString() @MaxLength(4000)
+    labelIds?: string;
+
+    @IsOptional() @IsString() @MaxLength(4000)
+    sprintIds?: string;
+
+    @IsOptional() @IsString() @MaxLength(4000)
+    storyIds?: string;
+
+    @IsOptional() @IsString() @MaxLength(4000)
+    epicIds?: string;
+
+    @IsOptional() @IsString() @MaxLength(40)
+    due?: string;
+
+    @IsOptional() @IsString()
+    dueFrom?: string;
+
+    @IsOptional() @IsString()
+    dueTo?: string;
+
+    @IsOptional() @IsString() @MaxLength(40)
+    updated?: string;
+
+    @IsOptional() @IsString()
+    updatedFrom?: string;
+
+    @IsOptional() @IsString()
+    updatedTo?: string;
+
+    /** `true` hides tasks whose column means DONE. */
+    @IsOptional() @IsString()
+    hideDone?: string;
+
+    /** `over`, `none`, `no-estimate`, comma-separated. */
+    @IsOptional() @IsString() @MaxLength(80)
+    time?: string;
+
+    /** `gt:4` or `between:1,8` — logged hours. */
+    @IsOptional() @IsString() @MaxLength(40)
+    hours?: string;
+
+    /** `true` asks for per-option counts beside the page. Lists that omit it stay the payload they were. */
+    @IsOptional() @IsString()
+    counts?: string;
 }
 
 /**
@@ -991,6 +1142,10 @@ export class TimeTagDto {
 
     @IsOptional() @Type(() => Number) @IsInt() @Min(0)
     sortOrder?: number;
+
+    /** False makes the hours carrying this tag non-billable. */
+    @IsOptional() @IsBoolean()
+    billable?: boolean;
 }
 
 export class CreateSprintDto {
@@ -1164,6 +1319,13 @@ export class CreateAttachmentDto {
 
     @IsOptional() @IsString() @MaxLength(100)
     mimeType?: string;
+
+    /**
+     * Voice-note length in ms. Capped at five minutes — the same ceiling the
+     * browser recorder enforces — so a forged client cannot store nonsense.
+     */
+    @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(5 * 60_000)
+    durationMs?: number;
 }
 
 export class CreateCommentDto {
@@ -1267,4 +1429,162 @@ export class BulkBacklogTasksDto {
     @IsString()
     @MaxLength(80)
     value?: string | null;
+}
+
+/** How a monthly salary becomes an hourly cost. See `ProjectCostingSettings`. */
+export class CostingSettingsDto {
+    @Type(() => Number)
+    @IsNumber({ maxDecimalPlaces: 2 })
+    @Min(1)
+    @Max(744)
+    standardMonthlyHours: number;
+
+    @Type(() => Number)
+    @IsNumber({ maxDecimalPlaces: 2 })
+    @Min(0)
+    @Max(500)
+    overheadPct: number;
+
+    /** The service product project invoices bill as. Null clears it; omitted leaves it. */
+    @IsOptional()
+    @ValidateIf((_, value) => value !== null)
+    @IsUUID()
+    billingProductId?: string | null;
+}
+
+/** A cost on a project beyond its hours. See `ProjectCostEntry`. */
+export class CreateProjectCostDto {
+    @IsIn(['MATERIAL', 'SERVICES', 'EXPENSE', 'OVERHEAD', 'OTHER'])
+    category: 'MATERIAL' | 'SERVICES' | 'EXPENSE' | 'OVERHEAD' | 'OTHER';
+
+    @Type(() => Number)
+    @IsNumber({ maxDecimalPlaces: 2 })
+    @Min(0.01)
+    @Max(1_000_000_000)
+    amount: number;
+
+    @IsDateString()
+    costDate: string;
+
+    @IsString()
+    @MinLength(1)
+    @MaxLength(200)
+    description: string;
+
+    /** A service bill line this cost is a share of. Capped at the line's total. */
+    @IsOptional()
+    @IsUUID()
+    sourcePurchaseItemId?: string;
+}
+
+export class MaterialIssueLineDto {
+    @IsUUID()
+    productId: string;
+
+    @Type(() => Number)
+    @IsInt()
+    @Min(1)
+    quantity: number;
+}
+
+/** Goods taken out of a warehouse for a project. See `ProjectMaterialIssue`. */
+export class IssueMaterialsDto {
+    @IsUUID()
+    warehouseId: string;
+
+    @IsDateString()
+    issueDate: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(500)
+    note?: string;
+
+    @IsArray()
+    @ArrayNotEmpty()
+    @ArrayMaxSize(100)
+    @ValidateNested({ each: true })
+    @Type(() => MaterialIssueLineDto)
+    items: MaterialIssueLineDto[];
+}
+
+export class CostSourcesQueryDto {
+    @IsOptional()
+    @IsString()
+    @MaxLength(100)
+    search?: string;
+}
+
+/** Raise an invoice for a project. See `ProjectBillingService.invoice`. */
+export class CreateProjectInvoiceDto {
+    @IsIn(['MILESTONE', 'HOURS', 'AMOUNT'])
+    kind: 'MILESTONE' | 'HOURS' | 'AMOUNT';
+
+    @IsOptional() @IsUUID()
+    milestoneId?: string;
+
+    /** Hours: bill those worked up to and including this day. */
+    @IsOptional() @IsDateString()
+    upTo?: string;
+
+    @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(1_000_000_000)
+    amount?: number;
+
+    @IsOptional() @IsString() @MaxLength(200)
+    description?: string;
+
+    /** The service product to bill as; defaults to the workspace's billing product. */
+    @IsOptional() @IsUUID()
+    productId?: string;
+
+    /** False grosses the amount up by the product's VAT. Defaults to true. */
+    @IsOptional() @IsBoolean()
+    amountIncludesVat?: boolean;
+
+    @IsOptional() @IsDateString()
+    saleDate?: string;
+}
+
+export class BillRateDto {
+    /** Null falls back to the project's bill rate. */
+    @ValidateIf((_, value) => value !== null) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0)
+    billRate: number | null;
+}
+
+export class BillingQueryDto {
+    @IsOptional() @IsDateString()
+    upTo?: string;
+}
+
+// ── Project costing, Phase D ────────────────────────────────────────────────
+
+export const PROJECT_BUDGET_CATEGORIES = ['LABOUR', 'MATERIAL', 'SERVICES', 'EXPENSE', 'OVERHEAD', 'OTHER'] as const;
+
+export class ProjectBudgetLineDto {
+    @IsIn(PROJECT_BUDGET_CATEGORIES as unknown as string[])
+    category: (typeof PROJECT_BUDGET_CATEGORIES)[number];
+
+    @Type(() => Number)
+    @IsNumber({ maxDecimalPlaces: 2 })
+    @Min(0)
+    @Max(1_000_000_000_000)
+    amount: number;
+}
+
+export class SetProjectBudgetDto {
+    @IsArray()
+    @ArrayMaxSize(PROJECT_BUDGET_CATEGORIES.length)
+    @ValidateNested({ each: true })
+    @Type(() => ProjectBudgetLineDto)
+    lines: ProjectBudgetLineDto[];
+}
+
+/** Query for the cross-project profitability report. */
+export class ProfitabilityQueryDto {
+    /** Comma-separated statuses; empty means every status but CANCELLED. */
+    @IsOptional() @IsString() @MaxLength(100)
+    status?: string;
+
+    @IsOptional() @IsIn(['FIXED_PRICE', 'TIME_AND_MATERIALS', 'INTERNAL'])
+    billingType?: 'FIXED_PRICE' | 'TIME_AND_MATERIALS' | 'INTERNAL';
 }

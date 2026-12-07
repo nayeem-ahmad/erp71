@@ -218,6 +218,16 @@ export class CreateLeadDto {
     @IsOptional()
     @IsObject()
     custom_fields?: Record<string, string>;
+
+    /**
+     * The contact this lead is filed from ("Convert to lead"). When present the
+     * lead is linked to exactly that contact instead of one matched by mobile or
+     * LinkedIn.
+     */
+    @IsOptional()
+    @Transform(emptyToUndefined)
+    @IsUUID()
+    contact_id?: string;
 }
 
 export class UpdateLeadDto {
@@ -318,6 +328,15 @@ export class UpdateLeadDto {
     @Transform(emptyToNull)
     @IsUUID()
     assigned_to?: string | null;
+
+    /**
+     * Re-file this lead against a contact. `''`/`null` unlinks. Omitted, the
+     * contact still follows identity (a mobile or LinkedIn change).
+     */
+    @IsOptional()
+    @Transform(emptyToNull)
+    @IsUUID()
+    contact_id?: string | null;
 
     @IsOptional()
     @IsObject()

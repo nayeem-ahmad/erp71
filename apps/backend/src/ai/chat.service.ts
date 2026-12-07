@@ -1,26 +1,18 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { AI_TOKENS_PER_CREDIT, StorePermission, hasPlanEntitlement, type AiChatToolCall } from '@erp71/shared-types';
 import { DatabaseService } from '../database/database.service';
-import { hasStorePermission } from '../auth/permission.util';
+import { hasAnyStorePermission, hasStorePermission } from '../auth/permission.util';
 import { TenantContext } from '../database/tenant.decorator';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { PlanEntitlementsService } from '../subscription-plans/plan-entitlements.service';
-import { AccountingService } from '../accounting/accounting.service';
-import { CustomersService } from '../customers/customers.service';
-import { ExpensesService } from '../expenses/expenses.service';
-import { InventoryReportsService } from '../inventory-reports/inventory-reports.service';
-import { PurchaseReportsService } from '../purchase-reports/purchase-reports.service';
-import { SalesReportsService } from '../sales-reports/sales-reports.service';
-import { SuppliersService } from '../suppliers/suppliers.service';
 import { AiService, type ChatCompletionMessage } from './ai.service';
-import { AnomalyDetectionService } from './anomaly-detection.service';
 import { buildNavigationSection } from './app-navigation';
-import { ChatDataService } from './chat-data.service';
-import { WebSearchService } from './web-search.service';
+import { ChatToolDepsFactory } from './chat-tool-deps.factory';
 import { TenantTimezoneService } from '../database/tenant-timezone.service';
 import { AuthCacheService } from '../database/auth-cache.service';
 import { loadMemberStoreAccess } from '../database/member-access.loader';
 import { startOfZonedToday } from '../common/tenant-time.util';
+import { draftFromToolOutput } from './drafts';
 import {
     CHAT_TOOLS,
     CHAT_TOOLS_BY_NAME,
@@ -70,16 +62,7 @@ export class ChatService {
         private readonly ai: AiService,
         private readonly platformSettings: PlatformSettingsService,
         private readonly planEntitlements: PlanEntitlementsService,
-        private readonly salesReports: SalesReportsService,
-        private readonly inventoryReports: InventoryReportsService,
-        private readonly purchaseReports: PurchaseReportsService,
-        private readonly customers: CustomersService,
-        private readonly suppliers: SuppliersService,
-        private readonly expenses: ExpensesService,
-        private readonly accounting: AccountingService,
-        private readonly chatData: ChatDataService,
-        private readonly webSearch: WebSearchService,
-        private readonly anomalyDetection: AnomalyDetectionService,
+        private readonly toolDeps: ChatToolDepsFactory,
         private readonly timezones: TenantTimezoneService,
         private readonly authCache: AuthCacheService,
     ) {}
@@ -104,18 +87,7 @@ export class ChatService {
     }
 
     private get deps(): ChatToolDeps {
-        return {
-            salesReports: this.salesReports,
-            inventoryReports: this.inventoryReports,
-            purchaseReports: this.purchaseReports,
-            customers: this.customers,
-            suppliers: this.suppliers,
-            expenses: this.expenses,
-            accounting: this.accounting,
-            data: this.chatData,
-            web: this.webSearch,
-            anomalies: this.anomalyDetection,
-        };
+        return this.toolDeps.build();
     }
 
     /**
@@ -152,17 +124,33 @@ export class ChatService {
         for (const tool of CHAT_TOOLS) {
             if (tool.modules && !tool.modules.some((module) => modules.has(module))) continue;
             if (tool.featureFlag && !flags.has(tool.featureFlag)) continue;
-            if (await hasStorePermission(this.db, ctx, tool.permission)) {
+            if (await this.toolPermitted(ctx, tool)) {
                 allowed.push(tool);
             }
         }
         return { tools: allowed, modules };
     }
 
+    /**
+     * Whether this caller may run the tool. The menu is filtered with the same
+     * check, and execution checks again: the model can name a tool that was
+     * not on the list it was given, and a draft must not be built for someone
+     * who could not save it.
+     *
+     * `anyPermissions` matches routes that accept any one of a set (CRM write).
+     * A single `permission` is the usual case.
+     */
+    private async toolPermitted(ctx: TenantContext, tool: ChatTool): Promise<boolean> {
+        if (tool.anyPermissions?.length) {
+            return hasAnyStorePermission(this.db, ctx, tool.anyPermissions);
+        }
+        return hasStorePermission(this.db, ctx, tool.permission);
+    }
+
     /** Platform-level capabilities that cost money per call, hence opt-in. */
     private async resolveFeatureFlags(): Promise<Set<ChatToolFeatureFlag>> {
         const flags = new Set<ChatToolFeatureFlag>();
-        if (await this.webSearch.isEnabled().catch(() => false)) flags.add('webSearch');
+        if (await this.deps.web.isEnabled().catch(() => false)) flags.add('webSearch');
         return flags;
     }
 
@@ -176,9 +164,11 @@ export class ChatService {
         if (!hasPlanEntitlement(features, 'accountingOnly')) {
             modules.add('retail');
             modules.add('inventory');
-            modules.add('crm');
             modules.add('hr');
+            modules.add('storefront');
+            modules.add('imports');
         }
+        if (hasPlanEntitlement(features, 'premiumCrm')) modules.add('crm');
         if (hasPlanEntitlement(features, 'premiumManufacturing')) modules.add('manufacturing');
 
         return modules;
@@ -265,7 +255,7 @@ export class ChatService {
         // Seeded with any link the user typed: asking the assistant to read a URL
         // you pasted is a legitimate request, and it is the one case where a
         // fetchable URL does not have to come from a search result first.
-        const fetchableUrls = new Set(this.webSearch.extractUrls(message));
+        const fetchableUrls = new Set(this.deps.web.extractUrls(message));
         const toolCredits = { total: 0 };
 
         const toolContext: ChatToolContext = {
@@ -274,6 +264,7 @@ export class ChatService {
             userRole: ctx.userRole,
             storeId: ctx.storeId,
             timezone: ctx.timezone,
+            recordScope: ctx.recordScope,
             stores,
             hasConsolidatedAccess,
             fetchableUrls,
@@ -420,8 +411,18 @@ export class ChatService {
             };
         }
 
+        if (!(await this.toolPermitted(ctx, tool))) {
+            return {
+                result: JSON.stringify({
+                    error: 'You do not have permission to do that. Do not try again or invent a result.',
+                }),
+                trace: { name, args, ms: Date.now() - startedAt, error: 'permission' },
+            };
+        }
+
         try {
             const output = await tool.handler(ctx, args, this.deps);
+            const draft = draftFromToolOutput(output);
             const rowCount = Array.isArray((output as any)?.rows) ? (output as any).rows.length : undefined;
             // Web tools return the pages they read as `sources`. Those URLs are the
             // only grounds a web-derived claim has, so they belong in the trace the
@@ -448,6 +449,7 @@ export class ChatService {
                     args,
                     rowCount,
                     ...(urls?.length ? { urls } : {}),
+                    ...(draft ? { draft } : {}),
                     ms: Date.now() - startedAt,
                     ...(refusedReason ? { error: refusedReason } : {}),
                 },
@@ -484,6 +486,32 @@ export class ChatService {
         }
     }
 
+    /**
+     * Create commands are drafts. Without the tools, the assistant stays
+     * read-only and must not offer to create something the caller cannot save.
+     */
+    private creatingRules(tools: ChatTool[]): string[] {
+        const task = tools.some((tool) => tool.name === 'propose_create_task');
+        const lead = tools.some((tool) => tool.name === 'propose_create_lead');
+        if (!task && !lead) {
+            return [
+                '- You are read-only. You cannot create, edit or delete anything. If asked to, explain that and link to the page where the user can do it (see "Pages you can link to" below).',
+            ];
+        }
+        const which = [task ? 'a task (propose_create_task)' : null, lead ? 'a lead (propose_create_lead)' : null]
+            .filter(Boolean)
+            .join(' or ');
+        return [
+            `- You cannot edit or delete anything, and you cannot save. You can prepare ${which} by calling that tool. The user reviews a card and presses Save. You never save.`,
+            '- Call the tool even when a required field is missing. Pass names, never ids. If they did not name a project, omit it. If they did not name an assignee, omit it — a task with no assignee stays unassigned.',
+            '- Set assignToMe only when they said the task is for themselves. A lead\'s owner is the person who presses Save; do not pass an owner.',
+            '- A company spoken for a lead goes in the company argument. It is stored in the note. Do not create a contact or a company.',
+            '- Resolve "tomorrow", "Friday", "আগামীকাল" and mixed Bangla/English dates to YYYY-MM-DD using today and the timezone below before you call the tool.',
+            '- After the tool returns, tell them to check the card. If status is needs_input, say what is missing. Never say the task or lead was created.',
+            '- Anything else they ask you to create (a ticket, an expense, a customer) you cannot do. Explain that and link to the page.',
+        ];
+    }
+
     private buildSystemPrompt(
         tools: ChatTool[],
         modules: Set<ChatToolModule>,
@@ -513,8 +541,8 @@ export class ChatService {
             '- Never state a number that did not come from a tool result in this conversation. Do not estimate, extrapolate, or recall figures from earlier context that you did not look up.',
             '- If no available tool can answer the question, say plainly what you cannot see and link to the report page to open (see "Pages you can link to" below). Do not guess.',
             '- If a tool result says it was truncated, say so — e.g. "the top 20 of 143". If it reports hasMore, you can request the next page with the offset parameter.',
-            '- Never invent an id. When a question names a specific product, customer, supplier, warehouse or account, call resolve_entity first and use the id it returns. Branch ids are listed below and need no lookup.',
-            '- You are read-only. You cannot create, edit or delete anything. If asked to, explain that and link to the page where the user can do it (see "Pages you can link to" below).',
+            '- Never invent an id. When a question names a specific product, customer, supplier, warehouse, account or project, call resolve_entity first and use the id it returns. Branch ids are listed below and need no lookup. If resolve_entity returns more than one match, ask which one — do not pick.',
+            ...this.creatingRules(tools),
             '',
             ...(hasHelp
                 ? [
@@ -533,7 +561,20 @@ export class ChatService {
             '- For a slice of sales, use sales_breakdown with the right groupBy rather than looking for a dedicated tool.',
             '- Sales reports come from invoices; accounting statements come from posted vouchers. They can legitimately differ. Say which source a figure came from when both could apply.',
             '- Before reporting a zero or an empty list as an answer, consider calling describe_capabilities — a period with no data and a business that never recorded that data need different answers.',
-            '- "Is anything wrong", "check for mistakes", "any unusual transactions", "is anyone stealing" — use transaction_anomalies. Do not try to spot outliers yourself by listing documents and eyeballing the amounts; you cannot see line items, and the tool has already done the comparison against this business\'s own history.',
+            '- Daily close / today\'s branch snapshot — use daily_report. It is always one branch; if several exist, pass storeId from the branch list.',
+            '- Open tills / till variance today — use cashier_sessions. There is no date; the overview is today only (open plus closed today).',
+            '- Which invoices a product or customer figure came from — use sales_line_items or purchase_line_items.',
+            '- Mushak 6.2 / VAT sales-book totals — use mushak_summary.',
+            '- Written-off customer debts — use bad_debts.',
+            '- Online storefront orders — use storefront_orders. That is the public shop, not POS sales.',
+            '- Storefront pages or the public menu — use storefront_content with kind pages or menu.',
+            '- Production jobs, manufactured-product P&L, manufacturing analytics, or BOMs — use manufacturing_summary with kind jobs, product_pl, analytics, or boms.',
+            '- Import shipments, LC expiry, or duty / landed cost — use import_status with kind shipments, lc_register, or duty.',
+            '- Lead lists, campaigns, follow-ups, or CRM contacts — use crm_pipeline. Resolve a contact by name with resolve_entity type=contact. open_pipeline kind=leads is only the committed-but-unfinished count; crm_pipeline is the list.',
+            '- Approvals waiting on the caller — use approvals_inbox. It is read-only; deciding happens on the Approvals inbox page. Gated to Manage HR.',
+            '- Leave balance, attendance, or the hiring pipeline — use hr_reports with kind leave_balance, attendance, or recruitment.',
+            '- Wages register, tax withheld, provident fund, or payroll cost — use hr_statutory with kind wages, tax, pf, or payroll_cost.',
+            '- "Is anything wrong", "check for mistakes", "any unusual transactions", "is anyone stealing" — use transaction_anomalies. Do not eyeball outliers from line-item or document lists; transaction_anomalies has already compared against this business\'s own history.',
             '',
             'REPORTING ANOMALIES:',
             '- A flag is a statistical difference from this business\'s own past, not a finding. Say what was observed, what it was compared against, and how many past transactions that comparison came from.',

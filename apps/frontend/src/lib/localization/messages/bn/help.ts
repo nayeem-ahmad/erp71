@@ -82,6 +82,10 @@ export const helpMessages = {
                     q: 'কাস্টমার পেমেন্ট ও বকেয়া কোথায় ম্যানেজ করব?',
                     a: 'বকেয়ার বিপরীতে টাকা প্রাপ্তি রেকর্ড করতে Sales → Customer Payments ব্যবহার করুন, প্রতি কাস্টমারের চলমান বিবরণীর জন্য Sales → Customer Ledger, এবং কে কত ও কতদিন ধরে বকেয়া রেখেছে তা দেখতে Due Aging রিপোর্ট (Sales → Customers-এর অধীনে) ব্যবহার করুন।',
                 },
+                {
+                    q: 'Can I ask the assistant for today\'s Daily Report / open tills / invoice lines / Mushak 6.2 / write-offs / an exchange or warranty claim?',
+                    a: 'Yes. Ask it for today\'s Daily Report (Sales → Daily Report), whether tills are still open (Sales → Cashier Sessions), which invoices a figure came from (Sales → Sales Line Items or Purchases → Purchase Line Items), Mushak 6.2 VAT totals (Sales → Mushak books), customer debts written off (Sales → Bad Debts), or an exchange or warranty claim (Sales → Sales Exchanges / Warranty Claims). It looks those up; it cannot change them.',
+                },
             ],
         },
         inventory: {
@@ -125,6 +129,10 @@ export const helpMessages = {
                 {
                     q: 'সরবরাহকারীদের কীভাবে টাকা দেব এবং কত বকেয়া তা দেখব?',
                     a: 'Purchase → Supplier Payment-এ পেমেন্ট রেকর্ড করুন — আপনি দিতে বা নিতে পারেন, নির্দিষ্ট বিলের বিপরীতে একটি পেমেন্ট বরাদ্দ করতে পারেন, এবং বাকি অংশ পরে বরাদ্দের জন্য অগ্রিম হিসেবে রেখে দিতে পারেন। Purchase → Supplier Ledger প্রতিটি সরবরাহকারীর চলমান ব্যালেন্স দেখায়, এবং প্রতিটি সরবরাহকারীর একটি বিলিং সারসংক্ষেপ ও ক্রেডিট লেজারও থাকে।',
+                },
+                {
+                    q: 'Can the AI assistant see import shipments, LCs, and duty?',
+                    a: 'Yes. Ask which shipments are still open, which LCs expire soon, or how much duty you paid, and it reads Purchase → Import shipments, the LC register, and the Import duty report. Recording a shipment or paying a duty still happens on those pages.',
                 },
             ],
         },
@@ -170,6 +178,10 @@ export const helpMessages = {
                     q: 'Follow-ups ও Conversations কীভাবে কাজ করে?',
                     a: 'Follow-ups (CRM → Follow-ups) হলো রিমাইন্ডারের একটি একক সারি — General, Collection, Birthday বা Reorder — যা কাস্টমার বা লিডের বিস্তারিত পেজ থেকে তৈরি হয়, আর Birthday ও Reorder রিমাইন্ডার স্বয়ংক্রিয়ভাবেও তৈরি হয়। Conversations (CRM → Conversations) হলো আপনার পুরো টিম জুড়ে লিডের বিপরীতে রেকর্ড করা প্রতিটি টাচপয়েন্টের (কল, SMS, WhatsApp, ভিজিট, ইত্যাদি) একটি রিড-অনলি, ফিল্টারযোগ্য লগ; আপনি লিডের বিস্তারিত পেজ থেকে নতুন একটি লগ করেন।',
                 },
+                {
+                    q: 'Can the AI assistant see leads, campaigns, follow-ups, and contacts?',
+                    a: 'Yes. Ask how many open leads you have, which campaigns went out, which follow-ups are overdue, or who is in the contact book, and it reads CRM → Leads, Campaigns, Follow-ups, and Contacts. Creating a lead or marking a follow-up done still happens on those pages.',
+                },
             ],
         },
         manufacturing: {
@@ -187,6 +199,10 @@ export const helpMessages = {
                 {
                     q: 'জবের খরচ ও বিক্রয়মূল্য কীভাবে হিসাব হয়?',
                     a: 'সম্পূর্ণ হওয়ার সময়, প্রতিটি উপাদানের সর্বশেষ খরচ থেকে ম্যাটেরিয়াল খরচের স্ন্যাপশট নেওয়া হয়, এবং আপনি আরও খরচ লাইন যোগ করতে পারেন (শ্রম, প্রিন্টিং, পরিবহন, ওভারহেড ইত্যাদি), চাইলে একটি সার্ভিস পারচেজ বিল থেকে টানা। জবটি তখন একটি মোট খরচ ও প্রতি ইউনিট খরচ দেখায়, এবং সম্পূর্ণ জবের জন্য একটি Pricing প্যানেল একটি কস্ট-প্লাস বিক্রয়মূল্যের পরামর্শ দেয় যা আপনি পণ্যে প্রয়োগ করতে পারেন।',
+                },
+                {
+                    q: 'Can the AI assistant see production jobs, manufactured-product P&L, and BOMs?',
+                    a: 'Yes. Ask what is in production, job cost, whether manufactured products are making money, or what BOMs you have, and it reads Production Jobs, Manufactured product P&L, manufacturing analytics, and Bills of materials. Starting or completing a job still happens on those pages.',
                 },
             ],
         },
@@ -206,6 +222,18 @@ export const helpMessages = {
                     q: 'বেতন কীভাবে দেব?',
                     a: 'HR → Salary Payments → "Pay Salary" ব্যবহার করুন, কর্মচারী ও বেতনকাল বেছে নিন, এবং পরিমাণ (তাদের মূল বেতন থেকে আগে থেকে পূরণ করা) ও পদ্ধতি রেকর্ড করুন। প্রতিটি পেমেন্ট একটি অ্যাকাউন্টিং ভাউচার পোস্ট করে (Salary Payable ডেবিট, পেমেন্ট অ্যাকাউন্ট ক্রেডিট)। পেমেন্টগুলো একক ফ্ল্যাট পরিমাণ — এখনও কোনো পেস্লিপ বা ভাতা/কর্তনের ব্রেকডাউন নেই।',
                 },
+                {
+                    q: 'Can the AI assistant see leave balance, attendance, and the hiring pipeline?',
+                    a: 'Yes. Ask who has leave left, what attendance looks like this month, or who is in the hiring pipeline, and it reads HR → Leave Balance & Liability, Attendance Summary, and Recruitment applications. Approving leave or hiring someone still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see the wages register, tax, PF, and payroll cost?',
+                    a: 'Yes. Ask for the wages register, tax withheld, provident fund contributions, or what payroll cost, and it reads HR → Wages Register, Tax Deduction Statement, Provident Fund Register, and Payroll Cost Summary. Running payroll still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see items waiting on me to approve?',
+                    a: 'Yes. Ask what is waiting on you, and it reads CRM → Approvals inbox (leave requests, expense claims, and other kinds you may decide). Deciding still happens on that page — the assistant is read-only. Approvals inbox needs Manage HR.',
+                },
             ],
         },
         aiAssistant: {
@@ -214,11 +242,11 @@ export const helpMessages = {
             faqs: [
                 {
                     q: 'AI বিজনেস অ্যাসিস্ট্যান্ট কী এবং কীভাবে খুলব?',
-                    a: 'এটি একটি চ্যাট প্যানেল — "Ask the business assistant" রোবট আইকন — যা আপনার নিজের ডেটা নিয়ে প্রশ্নের উত্তর দেয়: বিক্রয়, স্টক, কাস্টমার, প্রাপ্য এবং আরও অনেক কিছু। এটি কঠোরভাবে রিড-অনলি: এটি জিনিস খুঁজে দেখতে ও ব্যাখ্যা করতে পারে, কিন্তু কিছু পরিবর্তন করতে পারে না। অ্যাসিস্ট্যান্টটি একটি Premium-প্ল্যান ফিচার, তাই আইকনটি তখনই দেখায় যখন আপনার প্ল্যানে এটি অন্তর্ভুক্ত থাকে।',
+                    a: 'এটি একটি চ্যাট প্যানেল — "Ask the business assistant" রোবট আইকন — যা আপনার নিজের ডেটা নিয়ে প্রশ্নের উত্তর দেয়: বিক্রয়, স্টক, কাস্টমার, প্রাপ্য এবং আরও অনেক কিছু। আপনি ইংরেজি বা বাংলায় বললে এটি টাস্ক বা লিড তৈরি করে দেখাতে পারে; আপনি কার্ড দেখে সেভ না চাপা পর্যন্ত কিছু সেভ হয় না। এছাড়া এটি কিছু পরিবর্তন করতে পারে না। অ্যাসিস্ট্যান্টটি একটি Premium-প্ল্যান ফিচার, তাই আইকনটি তখনই দেখায় যখন আপনার প্ল্যানে এটি অন্তর্ভুক্ত থাকে।',
                 },
                 {
                     q: 'এটি আসলে কী দেখতে পারে, এবং উত্তরগুলো কি বিশ্বাস করা যায়?',
-                    a: '"what can you do?" জিজ্ঞাসা করুন এবং এটি আপনার শাখাগুলো, আপনার রেকর্ড কতদূর পেছনের, এবং কোন কোন টুল ব্যবহার করতে পারে তা জানায় — তাই একটি খালি উত্তরের মানে একটি খালি সময়কাল, ভাঙা কোয়েরি নয়। প্রতিটি উত্তর তার Sources (যে রিপোর্ট ও তারিখ পরিসর ব্যবহার করেছে) তালিকাভুক্ত করে যাতে আপনি যাচাই করতে পারেন। আপনি এটিকে অস্বাভাবিক লেনদেন খুঁজতেও বলতে পারেন — খরচের নিচে বিক্রি, ডুপ্লিকেট ইনভয়েস, বড় মূল্য বিচ্যুতি — এবং কোনো পরীক্ষা সম্পূর্ণ না হলে এটি আপনাকে জানাবে, সব ঠিক আছে এমন ইঙ্গিত না দিয়ে।',
+                    a: '"what can you do?" জিজ্ঞাসা করুন এবং এটি আপনার শাখাগুলো, আপনার রেকর্ড কতদূর পেছনের, এবং কোন কোন টুল ব্যবহার করতে পারে তা জানায় — তাই একটি খালি উত্তরের মানে একটি খালি সময়কাল, ভাঙা কোয়েরি নয়। প্রতিটি উত্তর তার Sources (যে রিপোর্ট ও তারিখ পরিসর ব্যবহার করেছে) তালিকাভুক্ত করে যাতে আপনি যাচাই করতে পারেন। আপনি এটিকে অস্বাভাবিক লেনদেন খুঁজতেও বলতে পারেন — খরচের নিচে বিক্রি, ডুপ্লিকেট ইনভয়েস, বড় মূল্য বিচ্যুতি — এবং কোনো পরীক্ষা সম্পূর্ণ না হলে এটি আপনাকে জানাবে, সব ঠিক আছে এমন ইঙ্গিত না দিয়ে। It can also look up the Daily Report for a branch, today\'s open and closed tills, invoice and bill lines, Mushak 6.2 totals, written-off customer debts, sales exchanges, warranty claims, online storefront orders, storefront pages and menu, production jobs, manufactured-product P&L and bills of materials, import shipments, the LC register and duty, CRM leads, campaigns, follow-ups and contacts, the approvals inbox, leave balance and attendance, recruitment, and the wages, tax, PF and payroll-cost registers.',
                 },
                 {
                     q: 'AI ক্রেডিট কী এবং আরও কীভাবে পাব?',
@@ -267,6 +295,36 @@ export const helpMessages = {
                 {
                     q: 'স্টোরফ্রন্ট অর্ডার কি স্বয়ংক্রিয়ভাবে আমার স্টক কমায়?',
                     a: 'এখনও নয়। একটি স্টোরফ্রন্ট অর্ডার স্টক আছে কিনা পরীক্ষা করে কিন্তু তা কমায় না, এবং একটি অর্ডার নিশ্চিত করলে শুধু এর স্ট্যাটাস পরিবর্তন হয় — আপনি নিজেই পণ্য পূরণ ও ইনভেন্টরি সমন্বয় করেন। অনলাইন অর্ডারের জন্য স্বয়ংক্রিয় ইনভেন্টরি কর্তন ভবিষ্যতের একটি রিলিজে আমাদের রোডম্যাপে আছে।',
+                },
+                {
+                    q: 'Can the AI assistant see my online orders?',
+                    a: 'Yes. Ask the assistant about pending online orders or who ordered what, and it reads Storefront → Online Orders. It is read-only — confirming or cancelling an order still happens on that page.',
+                },
+                {
+                    q: 'Can the AI assistant see storefront pages and the menu?',
+                    a: 'Yes. Ask which pages are on the shop or what is in the storefront menu, and it reads Storefront → Pages and Storefront → Menu. Publishing a page or rearranging the menu still happens on those pages.',
+                },
+            ],
+        },
+        meetings: {
+            title: 'মিটিং ও মিনিটস',
+            icon: '📝',
+            faqs: [
+                {
+                    q: 'মিটিং মিনিটস কীভাবে লিখব?',
+                    a: 'Tools → Meetings খুলুন এবং New meeting-এ ক্লিক করুন। শিরোনাম, তারিখ ও উপস্থিতি পূরণ করুন, তারপর প্রতিটি আলোচনা যোগ করুন — শিরোনাম, নোট, ঐচ্ছিক সিদ্ধান্ত, এবং সেখান থেকে আসা অ্যাকশন পয়েন্ট। লেখার সময় খসড়া হিসেবে সংরক্ষণ করুন; মিনিটস প্রস্তুত হলে Finalize করুন। খসড়া কখনো কাউকে ইমেইল করে না।',
+                },
+                {
+                    q: 'অ্যাকশন পয়েন্ট ও রিমাইন্ডার কীভাবে কাজ করে?',
+                    a: 'প্রতিটি অ্যাকশন পয়েন্ট একটি আলোচনার নিচে থাকে, একজন দায়িত্বপ্রাপ্ত ব্যক্তি এবং একটি শেষ তারিখ সহ। তিনি টিম সদস্য বা বাইরের কেউ (নাম ও ইমেইল) হতে পারেন। Finalize-এর পর দায়িত্বপ্রাপ্তদের জানানো হয়। প্রতিদিন সকাল ৯টায় বাংলাদেশ সময় সিস্টেম শেষ তারিখের আগের দিন একটি রিমাইন্ডার ইমেইল করে, তারপর মেয়াদ পার হওয়ার পরের দিন এবং সম্পন্ন না হওয়া পর্যন্ত সাপ্তাহিক। বাতিল মিটিংয়ের রিমাইন্ডার বন্ধ হয়। মিনিটস লক থাকলেও দায়িত্বপ্রাপ্তরা নিজের পয়েন্ট সম্পন্ন করতে পারেন।',
+                },
+                {
+                    q: 'মিনিটস কীভাবে শেয়ার বা প্রিন্ট করব?',
+                    a: 'চূড়ান্ত মিটিংয়ে Print দিয়ে A4 কপি (মিনিটস টেবিল ও স্বাক্ষর লাইন) নিন, Share দিয়ে পরে বাতিলযোগ্য শুধু-পড়ার পাবলিক লিংক তৈরি করুন, অথবা Email minutes দিয়ে উপস্থিতদের টেবিল পাঠান। খসড়া DRAFT ওয়াটারমার্কসহ প্রিন্ট হয়।',
+                },
+                {
+                    q: 'একটি মিটিং কে দেখতে পারে?',
+                    a: 'আয়োজক, উপস্থিত এবং যাদের অ্যাকশন পয়েন্ট আছে তারা খুলতে পারেন। "view all meetings" পারমিশন (ওনার ও অ্যাডমিন) সব মিটিং দেখায়। My action points আপনার কাজ তালিকা করে; All action points-এর জন্য view-all লাগে। Meetings এখন Tools-এর অধীনে, আর শুধু-অ্যাকাউন্টিং দোকানে এটি থাকে না।',
                 },
             ],
         },

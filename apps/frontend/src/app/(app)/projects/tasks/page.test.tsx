@@ -4,6 +4,16 @@ import { toast } from '@/lib/toast';
 
 const getProjectTasks = jest.fn();
 
+/** Reassigned per test to deep-link the list at a staffing slice. */
+let searchParams = new URLSearchParams();
+
+jest.mock('next/navigation', () => ({
+    useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }),
+    usePathname: () => '/projects/tasks',
+    useSearchParams: () => searchParams,
+    useParams: () => ({}),
+}));
+
 // jsdom answers no media query, so `useIsMdUp` reads false and `DataTable`
 // drops every `hideOnMobile` column — assignee and remaining among them. These
 // suites are about a desktop list, so say so once here.
@@ -39,6 +49,7 @@ jest.mock('@/lib/api', () => ({
         bulkUpdateProjectTasks: jest.fn(),
         getSprints: jest.fn(),
         getProjectStories: jest.fn(),
+        getProjectEpics: jest.fn().mockResolvedValue([]),
         importProjectTasks: jest.fn(),
     },
 }));
@@ -68,15 +79,21 @@ const lastQuery = () => getProjectTasks.mock.calls.at(-1)?.[0];
 
 const isFilter = (element: HTMLElement) => !element.getAttribute('data-testid');
 
-/** The toolbar's assignee filter — rows carry a picker of the same name. */
-const assigneeSelect = () =>
-    screen.getAllByLabelText(/assignee/i).filter(isFilter)[0] as HTMLElement;
+/** The assignee chip. Rows and the composer also say Assignee, so take the one that opens a dialog. */
+const assigneeChip = () =>
+    screen.getAllByRole('button', { name: /^Assignee/ }).find((button) => button.getAttribute('aria-haspopup') === 'dialog') as HTMLElement;
+
+const openAssignee = async () => {
+    fireEvent.click(assigneeChip());
+    return screen.findByRole('dialog', { name: 'Assignee' });
+};
 
 
 beforeEach(() => {
     const { api } = jest.requireMock('@/lib/api');
     // Filters are remembered per tab; a leftover slice would decide the next test.
     sessionStorage.clear();
+    searchParams = new URLSearchParams();
     getProjectTasks.mockReset();
     getProjectTasks.mockResolvedValue({ items: [task()], total: 1, page: 1, limit: 25, pages: 1 });
     api.getProjects.mockResolvedValue({ items: [{ id: 'p1', code: 'PRJ-0001', name: 'P1' }] });
@@ -113,16 +130,21 @@ beforeEach(() => {
 });
 
 describe('Tasks page', () => {
-    // The table's advanced filters go to the server, so their matches are paged
-    // together rather than left wherever they fell in the unfiltered list.
-    it('filters on the server, from page 1, rather than within the rows on screen', async () => {
+    // The toolbar search goes to the server, so matches are paged together
+    // rather than left wherever they fell in the unfiltered list.
+    it('searches on the server, from page 1, through the Sales-style toolbar', async () => {
         render(<TasksPage />);
         await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
 
-        fireEvent.click(await screen.findByRole('button', { name: /filters/i }));
-        fireEvent.change(screen.getByPlaceholderText(/^Filter Task/), { target: { value: 'roof' } });
+        fireEvent.change(screen.getByPlaceholderText(/search task titles/i), {
+            target: { value: 'roof' },
+        });
 
-        await waitFor(() => expect(lastQuery()).toEqual(expect.objectContaining({ page: 1, filters: { title: 'roof' } })));
+        await waitFor(() =>
+            expect(lastQuery()).toEqual(expect.objectContaining({ page: 1, search: 'roof' })),
+        );
+        expect(screen.getByRole('region', { name: 'Tasks summary' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'View options' })).toBeInTheDocument();
     });
 
     it('opens on the signed-in user’s tasks, preserving what My Tasks used to show', async () => {
@@ -131,6 +153,23 @@ describe('Tasks page', () => {
         await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
         expect(getProjectTasks).toHaveBeenCalledWith(
             expect.objectContaining({ assigneeId: 'user-me' }),
+        );
+    });
+
+    // Staffing cells and person names link here with projectId + assignee. A
+    // leftover "me" from the last visit must not replace the slice the cell
+    // counted — same contract as CRM leads' URL-seeded filters.
+    it('opens the staffing deep link, not a remembered My Tasks slice', async () => {
+        sessionStorage.setItem(
+            'filters:project-tasks',
+            JSON.stringify({ assignee: 'me', projectId: '' }),
+        );
+        searchParams = new URLSearchParams('projectId=p1&assignee=user:rina');
+        render(<TasksPage />);
+
+        await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
+        expect(lastQuery()).toEqual(
+            expect.objectContaining({ projectId: 'p1', assigneeId: 'rina' }),
         );
     });
 
@@ -302,33 +341,32 @@ describe('Tasks page', () => {
             render(<TasksPage />);
             await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
 
-            // The toolbar select's own "All" is "anyone".
-            await waitFor(() => expect(within(assigneeSelect()).getAllByRole('option')).toHaveLength(5));
-            const options = within(assigneeSelect()).getAllByRole('option');
-            expect(options.map((option) => (option as HTMLOptionElement).value)).toEqual([
-                '',
-                'me',
-                'unassigned',
-                'user:user-9',
-                'employee:emp-3',
+            const dialog = await openAssignee();
+            const boxes = within(dialog).getAllByRole('checkbox');
+            expect(boxes.map((box) => box.closest('label')?.textContent)).toEqual([
+                expect.stringMatching(/^Me/),
+                expect.stringMatching(/^Unassigned/),
+                expect.stringMatching(/^Karim/),
+                expect.stringMatching(/^Rahim Uddin/),
             ]);
-            expect((assigneeSelect() as HTMLSelectElement).value).toBe('me');
+            expect(within(dialog).getByRole('checkbox', { name: /^Me/ })).toBeChecked();
         });
 
         it('marks an employee with no workspace account, who cannot be “me”', async () => {
             render(<TasksPage />);
             await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
 
-            expect(await within(assigneeSelect()).findByRole('option', { name: /Rahim Uddin \(no login\)/ }))
-                .toBeInTheDocument();
+            const dialog = await openAssignee();
+            expect(within(dialog).getByRole('checkbox', { name: /Rahim Uddin \(no login\)/ })).toBeInTheDocument();
         });
 
         it('filters to one person by their user id', async () => {
             render(<TasksPage />);
             await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
 
-            await within(assigneeSelect()).findByRole('option', { name: 'Karim' });
-            fireEvent.change(assigneeSelect(), { target: { value: 'user:user-9' } });
+            const dialog = await openAssignee();
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
+            fireEvent.click(within(dialog).getByRole('checkbox', { name: /^Karim/ }));
 
             await waitFor(() => expect(lastQuery()).toMatchObject({ assigneeId: 'user-9' }));
             expect(lastQuery().unassigned).toBeUndefined();
@@ -340,8 +378,9 @@ describe('Tasks page', () => {
             render(<TasksPage />);
             await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
 
-            await within(assigneeSelect()).findByRole('option', { name: /Rahim Uddin/ });
-            fireEvent.change(assigneeSelect(), { target: { value: 'employee:emp-3' } });
+            const dialog = await openAssignee();
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
+            fireEvent.click(within(dialog).getByRole('checkbox', { name: /Rahim Uddin/ }));
 
             await waitFor(() => expect(lastQuery()).toMatchObject({ assigneeEmployeeId: 'emp-3' }));
             expect(lastQuery().assigneeId).toBeUndefined();
@@ -351,7 +390,9 @@ describe('Tasks page', () => {
             render(<TasksPage />);
             await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
 
-            fireEvent.change(assigneeSelect(), { target: { value: 'unassigned' } });
+            const dialog = await openAssignee();
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
+            fireEvent.click(within(dialog).getByRole('checkbox', { name: /^Unassigned/ }));
 
             await waitFor(() => expect(lastQuery()).toMatchObject({ unassigned: 'true' }));
             expect(lastQuery().assigneeId).toBeUndefined();
@@ -361,7 +402,8 @@ describe('Tasks page', () => {
             render(<TasksPage />);
             await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
 
-            fireEvent.change(assigneeSelect(), { target: { value: '' } });
+            const dialog = await openAssignee();
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
 
             await waitFor(() => expect(lastQuery().assigneeId).toBeUndefined());
             expect(lastQuery().unassigned).toBeUndefined();
@@ -374,7 +416,8 @@ describe('Tasks page', () => {
             render(<TasksPage />);
             await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
 
-            expect(within(assigneeSelect()).getAllByRole('option')).toHaveLength(3);
+            const dialog = await openAssignee();
+            expect(within(dialog).getAllByRole('checkbox')).toHaveLength(2);
         });
     });
 
@@ -433,9 +476,11 @@ describe('Tasks page', () => {
             await screen.findByText('Wire the meter');
 
             expect(screen.getAllByPlaceholderText(/search task title/i)).toHaveLength(1);
-            expect(screen.getByRole('combobox', { name: 'Project' })).toBeInTheDocument();
-            // Rows carry a status picker of the same name.
-            expect(screen.getAllByRole('combobox', { name: 'Status' }).filter(isFilter)).toHaveLength(1);
+            const chip = (name: RegExp) =>
+                screen.getAllByRole('button', { name }).find((button) => button.getAttribute('aria-haspopup') === 'dialog');
+            expect(chip(/^Project/)).toBeTruthy();
+            // Rows carry a status picker of the same name; the filter is the chip.
+            expect(chip(/^Status/)).toBeTruthy();
             expect(screen.getByRole('button', { name: 'View options' })).toBeInTheDocument();
             const remaining = screen.getByRole('columnheader', { name: /remaining/i });
             expect(remaining.className).toContain('text-end');
@@ -445,7 +490,8 @@ describe('Tasks page', () => {
             render(<TasksPage />);
             await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
 
-            fireEvent.change(screen.getByLabelText(/^priority$/i), { target: { value: 'URGENT' } });
+            fireEvent.click(screen.getAllByRole('button', { name: /^Priority/ }).find((button) => button.getAttribute('aria-haspopup') === 'dialog')!);
+            fireEvent.click(screen.getByRole('checkbox', { name: /^Urgent/ }));
 
             await waitFor(() => expect(lastQuery()).toMatchObject({ priority: 'URGENT' }));
         });
@@ -453,7 +499,8 @@ describe('Tasks page', () => {
         it('clears every filter back to the whole workspace, not back to me', async () => {
             render(<TasksPage />);
             await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
-            fireEvent.change(screen.getByLabelText(/^priority$/i), { target: { value: 'HIGH' } });
+            fireEvent.click(screen.getAllByRole('button', { name: /^Priority/ }).find((button) => button.getAttribute('aria-haspopup') === 'dialog')!);
+            fireEvent.click(screen.getByRole('checkbox', { name: /^High/ }));
             await waitFor(() => expect(lastQuery()).toMatchObject({ priority: 'HIGH' }));
 
             fireEvent.click(screen.getByRole('button', { name: /clear all/i }));
@@ -465,8 +512,9 @@ describe('Tasks page', () => {
         it('remembers the slice for the next visit to the page', async () => {
             const { unmount } = render(<TasksPage />);
             await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
-            await within(assigneeSelect()).findByRole('option', { name: 'Karim' });
-            fireEvent.change(assigneeSelect(), { target: { value: 'user:user-9' } });
+            const dialog = await openAssignee();
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
+            fireEvent.click(within(dialog).getByRole('checkbox', { name: /^Karim/ }));
             await waitFor(() => expect(lastQuery()).toMatchObject({ assigneeId: 'user-9' }));
             unmount();
 
@@ -643,7 +691,7 @@ describe('Tasks page', () => {
             render(<TasksPage />);
 
             await waitFor(() => expect(getProjectTasks).toHaveBeenCalled());
-            expect(assigneeSelect()).toBeInTheDocument();
+            expect(assigneeChip()).toBeInTheDocument();
         });
     });
 });
@@ -957,6 +1005,12 @@ describe('Tasks page remaining trend', () => {
         render(<TasksPage />);
 
         expect(await screen.findByTestId('remaining-trend')).toBeInTheDocument();
+        const figure = screen.getByText('5h');
+        expect(figure).toHaveClass('shrink-0', 'whitespace-nowrap');
+        expect(screen.getByRole('columnheader', { name: /remaining/i })).toHaveStyle({
+            width: '180px',
+            minWidth: '180px',
+        });
     });
 
     // One reading has no shape; the column shows the figure alone.

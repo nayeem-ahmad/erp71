@@ -88,11 +88,11 @@ const ROUTES = [
     { path: '/inventory/products', label: 'Inventory Products' },
     { path: '/inventory/transfers', label: 'Transfers' },
     { path: '/inventory/stock-takes', label: 'Stock Takes' },
-    { path: '/inventory/shrinkage', label: 'Shrinkage' },
+    { path: '/inventory/shrinkage', label: 'Stock Discrepancy' },
     { path: '/inventory/labels', label: 'Print Labels' },
     { path: '/inventory/ledger', label: 'Stock Ledger' },
     { path: '/inventory/reports/reorder', label: 'Reorder Report' },
-    { path: '/inventory/reports/shrinkage', label: 'Shrinkage Report' },
+    { path: '/inventory/reports/shrinkage', label: 'Stock Discrepancy Report' },
     { path: '/inventory/reports/valuation', label: 'Valuation Report' },
     { path: '/inventory/brands', label: 'Brands' },
     { path: '/inventory/categories', label: 'Categories' },
@@ -102,7 +102,6 @@ const ROUTES = [
     { path: '/crm', label: 'CRM Overview' },
     { path: '/crm/leads', label: 'CRM Leads' },
     { path: '/crm/approvals-inbox', label: 'Approvals Inbox' },
-    { path: '/crm/customers', label: 'CRM Customers' },
 
     // HR
     { path: '/hr', label: 'HR Overview' },

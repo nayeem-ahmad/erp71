@@ -1,11 +1,29 @@
-import { StorePermission } from '@erp71/shared-types';
+import { StorePermission, type TenantRecordScope } from '@erp71/shared-types';
 import type { AccountingService } from '../../accounting/accounting.service';
+import type { CashierSessionsService } from '../../cashier-sessions/cashier-sessions.service';
+import type { CrmCampaignsService } from '../../crm-campaigns/crm-campaigns.service';
+import type { CrmFollowUpsService } from '../../crm-follow-ups/crm-follow-ups.service';
+import type { CrmLeadsService } from '../../crm-leads/crm-leads.service';
 import type { CustomersService } from '../../customers/customers.service';
+import type { DailyReportService } from '../../daily-report/daily-report.service';
 import type { ExpensesService } from '../../expenses/expenses.service';
+import type { ImportsService } from '../../imports/imports.service';
 import type { InventoryReportsService } from '../../inventory-reports/inventory-reports.service';
+import type { ManufacturingService } from '../../manufacturing/manufacturing.service';
+import type { MushakService } from '../../mushak/mushak.service';
+import type { PurchaseLineItemsService } from '../../purchase-reports/purchase-line-items.service';
 import type { PurchaseReportsService } from '../../purchase-reports/purchase-reports.service';
+import type { SalesLineItemsService } from '../../sales-reports/sales-line-items.service';
 import type { SalesReportsService } from '../../sales-reports/sales-reports.service';
+import type { StorefrontService } from '../../storefront/storefront.service';
+import type { StorefrontPagesService } from '../../storefront-pages/storefront-pages.service';
 import type { SuppliersService } from '../../suppliers/suppliers.service';
+import type { CrmContactsService } from '../../crm-contacts/crm-contacts.service';
+import type { ApprovalsService } from '../../approvals/approvals.service';
+import type { HrReportsService } from '../../hr-reports/hr-reports.service';
+import type { StatutoryReportsService } from '../../payroll/statutory-reports.service';
+import type { RecruitmentService } from '../../recruitment/recruitment.service';
+import type { TenantContext } from '../../database/tenant.decorator';
 import type { AnomalyDetectionService } from '../anomaly-detection.service';
 import type { ChatDataService } from '../chat-data.service';
 import type { WebSearchService } from '../web-search.service';
@@ -37,6 +55,23 @@ export interface ChatToolDeps {
     data: ChatDataService;
     web: WebSearchService;
     anomalies: AnomalyDetectionService;
+    dailyReport: DailyReportService;
+    cashierSessions: CashierSessionsService;
+    salesLineItems: SalesLineItemsService;
+    purchaseLineItems: PurchaseLineItemsService;
+    mushak: MushakService;
+    storefront: StorefrontService;
+    manufacturing: ManufacturingService;
+    imports: ImportsService;
+    crmLeads: CrmLeadsService;
+    crmCampaigns: CrmCampaignsService;
+    crmFollowUps: CrmFollowUpsService;
+    storefrontPages: StorefrontPagesService;
+    crmContacts: CrmContactsService;
+    approvals: ApprovalsService;
+    hrReports: HrReportsService;
+    statutoryReports: StatutoryReportsService;
+    recruitment: RecruitmentService;
 }
 
 export interface ChatToolContext {
@@ -47,6 +82,8 @@ export interface ChatToolContext {
     storeId?: string;
     /** The workspace's IANA zone. Any tool that filters on calendar days must pass it on. */
     timezone: string;
+    /** Widest record scope across the caller's roles. Absent means unrestricted. */
+    recordScope?: TenantRecordScope;
     /**
      * The branches the caller may use — every store in the tenant for an owner,
      * the member's own branches otherwise. The allow-list for a model-supplied
@@ -74,8 +111,24 @@ export interface ChatTool {
     name: string;
     /** Written for the model: say what it returns *and* when to reach for it. */
     description: string;
-    /** Withheld from the tool list entirely when the caller lacks this. */
+    /**
+     * Withheld from the tool list entirely when the caller lacks this.
+     * Ignored for the allow-check when `anyPermissions` is set — that list is
+     * what the matching HTTP route accepts.
+     */
     permission: StorePermission;
+    /**
+     * Any one of these is enough, matching `@RequireAnyStorePermission` on the
+     * route the card will call. The single `permission` above stays set so
+     * every tool still names a permission.
+     */
+    anyPermissions?: StorePermission[];
+    /**
+     * `draft` prepares a confirmation card and must not write. The runner
+     * re-checks permission for every tool when it runs, not only when the
+     * menu is built — a model can name a tool that was not offered to it.
+     */
+    effect?: 'draft';
     /**
      * Modules this tool is meaningless without. A tenant that sells nothing has
      * no use for a sales tool, and offering one invites the model to answer a
@@ -93,7 +146,7 @@ export interface ChatTool {
 }
 
 /** Coarse product areas, used to hide tools a tenant's subscription cannot use. */
-export type ChatToolModule = 'retail' | 'inventory' | 'accounting' | 'crm' | 'hr' | 'manufacturing';
+export type ChatToolModule = 'retail' | 'inventory' | 'accounting' | 'crm' | 'hr' | 'manufacturing' | 'storefront' | 'imports';
 
 /** Platform-operator switches a tool can depend on. */
 export type ChatToolFeatureFlag = 'webSearch';
@@ -213,6 +266,30 @@ export function resolveStoreId(ctx: ChatToolContext, requested?: string): { stor
     };
 }
 
+const REQUIRED_STORE_ERROR =
+    'Daily report is per branch. Pass storeId from the branch list in the system prompt.';
+
+/**
+ * Like `resolveStoreId`, but a missing branch is an error rather than
+ * all-branches. Daily report has no company-wide payload — the model must
+ * name a branch, or the caller must already be on one.
+ */
+export function resolveRequiredStoreId(
+    ctx: ChatToolContext,
+    requested?: string,
+): { storeId: string; note?: string } | { error: string } {
+    const match = requested ? ctx.stores.find((s) => s.id === requested) : undefined;
+    if (match) return { storeId: match.id };
+
+    const own = ctx.storeId ?? (ctx.stores.length === 1 ? ctx.stores[0].id : undefined);
+    if (!own) return { error: REQUIRED_STORE_ERROR };
+    if (!requested) return { storeId: own };
+    return {
+        storeId: own,
+        note: `Branch id "${requested}" is not one you can use — this result covers the current branch only.`,
+    };
+}
+
 /** Normalises a model-supplied date to `YYYY-MM-DD`, or undefined if unusable. */
 export function asDate(value: unknown): string | undefined {
     if (typeof value !== 'string') return undefined;
@@ -223,6 +300,17 @@ export function asDate(value: unknown): string | undefined {
 /** Only forwards a comparison mode the report layer actually understands. */
 export function asComparison(value: unknown): 'previous_period' | 'previous_year' | undefined {
     return value === 'previous_period' || value === 'previous_year' ? value : undefined;
+}
+
+/** The subset of request tenant context the report services need. */
+export function toTenantContext(ctx: ChatToolContext): TenantContext {
+    return {
+        tenantId: ctx.tenantId,
+        storeId: ctx.storeId,
+        userId: ctx.userId,
+        userRole: ctx.userRole,
+        timezone: ctx.timezone,
+    };
 }
 
 export function isoDate(value: unknown): string | null {

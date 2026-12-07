@@ -19,6 +19,7 @@ import type {
     SectionPartials,
     SupportedLocaleCode,
     TenantFeatureOverrides,
+    KpiScorecard,
 } from '@erp71/shared-types';
 import type {
     RefereePayoutMethod,
@@ -26,6 +27,8 @@ import type {
     ReferralCommissionStatus,
 } from '@/components/admin/referrals/types';
 import type { CloudinaryUpload, UploadPurpose, UploadSignature } from '@/lib/uploads/direct-upload';
+import { pageTiming, type ApiCallHandle, type NavType, type PageTimingSample } from '@/lib/page-timing/collector';
+import type { PageTimingSummary, PageTimingWindow } from '@/lib/page-timing/dashboard-types';
 import type { CandidateRow, MatchManifest } from '@/types/match';
 import type {
     AdminCreditTopupRequest,
@@ -35,7 +38,34 @@ import type {
     MessagingCreditPackage,
     MessagingCreditSummary,
 } from './messaging-credits';
+import type {
+    LeadSourceReport,
+    ScorecardReport,
+    FollowUpComplianceReport,
+    ColdCustomersReport,
+    LeadAgingReport,
+    CrmActivitySummaryReport,
+    CampaignPerformanceReport,
+    BirthdaysReport,
+    ContactCoverageReport,
+    RfmReport,
+    LeadFunnelReport,
+    LeadMovementReport,
+    LostLeadsReport,
+} from '@/components/crm/reports/types';
 import type { DailyReport } from '@/lib/daily-report';
+import type { Note, NoteInput, NoteSummary } from '@/components/notes/types';
+import type {
+    BillScanResult,
+    BillScanTarget,
+    BusinessDocument,
+    BusinessDocumentInput,
+    Cheque,
+    ChequeInput,
+    ChequeListQuery,
+    ChequeRegister,
+    PriceCheckResult,
+} from '@/components/tools/types';
 import type { Department, Designation, DesignationLevel, OrgImportResult } from '@/lib/org-structure';
 import { numberConditionParam, type NumberCondition } from '@/lib/number-condition';
 import { browserApiBase } from './api-base';
@@ -68,6 +98,39 @@ export interface DesignationInput {
     reports_to_note?: string | null;
     remarks?: string | null;
     is_active?: boolean;
+}
+
+export interface SkillInput {
+    name: string;
+    description?: string | null;
+    category?: string;
+    is_active?: boolean;
+    sort_order?: number;
+}
+
+export interface SkillRecord {
+    id: string;
+    name: string;
+    description?: string | null;
+    category: string;
+    is_active: boolean;
+    sort_order: number;
+    created_at?: string;
+    _count?: { personSkills: number; projectSkills: number };
+}
+
+export interface PersonSkillAssignment {
+    id: string;
+    proficiency: string;
+    notes?: string | null;
+    skill: { id: string; name: string; category: string; is_active: boolean };
+}
+
+export interface ProjectSkillAssignment {
+    id: string;
+    requirement: string;
+    min_proficiency?: string | null;
+    skill: { id: string; name: string; category: string; is_active: boolean };
 }
 
 /** Per-tenant feature state: platform defaults, this tenant's overrides, and the result. */
@@ -596,11 +659,31 @@ async function isInvalidTenant(response: Response): Promise<boolean> {
     }
 }
 
-async function requestWithAuth(endpoint: string, options: RequestInit = {}, isRetry = false): Promise<any> {
+/**
+ * Every authenticated request, timed for the page-timing panel and dashboard:
+ * the token check, the network and the server's own split (`Server-Timing`).
+ * One call covers its retries, since the page waits for all of them.
+ */
+async function requestWithAuth(endpoint: string, options: RequestInit = {}): Promise<any> {
+    const timing = pageTiming.apiCallStarted(options.method, endpoint);
+    try {
+        return await sendWithAuth(endpoint, options, false, timing);
+    } finally {
+        timing?.finish();
+    }
+}
+
+async function sendWithAuth(
+    endpoint: string,
+    options: RequestInit,
+    isRetry: boolean,
+    timing: ApiCallHandle | null,
+): Promise<any> {
     if (!isRetry) {
         if (!hasStoredSession()) throw signedOutError();
         await renewIfNearExpiry();
     }
+    timing?.sent();
 
     const token = getAccessToken();
     const tenantId = resolveTenantHeader();
@@ -624,6 +707,7 @@ async function requestWithAuth(endpoint: string, options: RequestInit = {}, isRe
         ...options,
         headers,
     });
+    timing?.headers(response.status, response.headers?.get?.('server-timing') ?? null);
 
     if (!response.ok) {
         if (response.status === 401) {
@@ -632,14 +716,14 @@ async function requestWithAuth(endpoint: string, options: RequestInit = {}, isRe
             // server actually *refused* is the end of the session.
             if (!isRetry) {
                 const outcome = await renewSession();
-                if (outcome === 'renewed') return requestWithAuth(endpoint, options, true);
+                if (outcome === 'renewed') return sendWithAuth(endpoint, options, true, timing);
                 if (outcome === 'unavailable') throw renewalUnavailableError();
             }
             handleExpiredSession();
         }
 
         if (response.status === 403 && !isRetry && (await isInvalidTenant(response))) {
-            if (clearRejectedWorkspace()) return requestWithAuth(endpoint, options, true);
+            if (clearRejectedWorkspace()) return sendWithAuth(endpoint, options, true, timing);
         }
 
         let message = `API error: ${response.statusText}`;
@@ -845,6 +929,228 @@ export function openAuthedStream(endpoint: string, handlers: StreamHandlers): ()
  * derivable from the employee row, which is why there is no endpoint to read it
  * — it comes back from whichever call last changed it.
  */
+export interface ProjectCostingSettings {
+    standardMonthlyHours: number;
+    overheadPct: number;
+    /** The service product project invoices bill as. */
+    billingProductId?: string | null;
+}
+
+export type ProjectBillingType = 'FIXED_PRICE' | 'TIME_AND_MATERIALS' | 'INTERNAL';
+
+export interface ProjectBilling {
+    project: {
+        billingType: ProjectBillingType;
+        contractValue: number | null;
+        billRate: number | null;
+        customer: { id: string; name: string } | null;
+    };
+    billingProductId: string | null;
+    invoices: Array<{ id: string; serialNumber: string; date: string; totalAmount: number; amountPaid: number; status: string; note: string | null }>;
+    milestones: Array<{
+        id: string;
+        name: string;
+        targetDate: string | null;
+        completed: boolean;
+        amount: number | null;
+        invoice: { id: string; serialNumber: string } | null;
+    }>;
+    unbilledHours: {
+        hours: number;
+        amount: number;
+        unratedHours: number;
+        people: Array<{
+            key: string;
+            name: string;
+            memberId: string | null;
+            hours: number;
+            rate: number | null;
+            rateSource: 'MEMBER' | 'PROJECT' | null;
+            amount: number;
+        }>;
+    };
+}
+
+export interface EmployeeCostRates {
+    rates: Array<{ id: string; hourlyCost: number; effectiveFrom: string; note: string | null; createdAt: string }>;
+    current: { hourlyCost: number; source: 'RATE' | 'SALARY' } | null;
+    derivedFromSalary: number | null;
+    settings: ProjectCostingSettings;
+}
+
+export interface ProjectFinancials {
+    project: { id: string; code: string; name: string };
+    settings: ProjectCostingSettings;
+    totals: {
+        hours: number;
+        costedHours: number;
+        uncostedHours: number;
+        labourCost: number;
+        /** Expenses, cost entries and issued materials (Phase B). */
+        directCost: number;
+        totalCost: number;
+        budget: number | null;
+        budgetUsedPct: number | null;
+        budgetRemaining: number | null;
+        averageRate: number | null;
+    };
+    uncosted: { noEmployeeHours: number; noRateHours: number; materialLines: number };
+    /** Phase D: true once the budget is split by category — the project form then leaves it alone. */
+    budgetByCategory: boolean;
+    /** Budget vs actual: every category with a cost or a budget line. */
+    byCategory: Array<{
+        category: ProjectCostCategoryKey;
+        amount: number;
+        budget: number | null;
+        remaining: number | null;
+        usedPct: number | null;
+    }>;
+    forecast: {
+        remainingHours: number;
+        /** Labour still to come, at each assignee's rate (or the project average). */
+        estimatedRemainingCost: number;
+        /** Remaining hours nothing can price yet — counted apart, never as free. */
+        unratedHours: number;
+        /** What each budgeted non-labour category has left. */
+        remainingDirectCost: number;
+        estimateAtCompletion: number;
+        byPerson: ProjectForecastPerson[];
+    };
+    byPerson: Array<{
+        key: string;
+        employeeId: string | null;
+        userId: string | null;
+        name: string;
+        employeeCode: string | null;
+        hours: number;
+        labourCost: number;
+        uncostedHours: number;
+    }>;
+    byMonth: Array<{ month: string; hours: number; labourCost: number; directCost: number; totalCost: number; revenue: number }>;
+    /** Phase C: what the project billed, and how it should finish. */
+    revenue: {
+        billingType: ProjectBillingType;
+        contractValue: number | null;
+        invoiced: number;
+        revenue: number;
+        margin: number;
+        marginPct: number | null;
+        leftToInvoice: number | null;
+        unbilledHours: number | null;
+        unbilledAmount: number | null;
+        unratedHours: number | null;
+        expectedRevenue: number | null;
+        expectedCost: number;
+        expectedMargin: number | null;
+        /** Phase D, fixed price only: cost so far ÷ cost at completion. */
+        percentComplete: number | null;
+        earnedRevenue: number | null;
+        earnedMargin: number | null;
+        /** Positive: invoiced ahead of the work; negative: work not yet invoiced. */
+        billedAheadOfWork: number | null;
+    };
+}
+
+export interface ProjectForecastPerson {
+    key: string;
+    name: string;
+    employeeId: string | null;
+    remainingHours: number;
+    rate: number | null;
+    rateSource: 'PERSON' | 'AVERAGE' | null;
+    cost: number | null;
+}
+
+export interface ProjectProfitabilityRow {
+    id: string;
+    code: string;
+    name: string;
+    status: string;
+    billingType: ProjectBillingType;
+    customer: string | null;
+    budget: number | null;
+    labourCost: number;
+    directCost: number;
+    cost: number;
+    budgetUsedPct: number | null;
+    contractValue: number | null;
+    revenue: number;
+    /** Null on an internal project, which bills nothing. */
+    margin: number | null;
+    marginPct: number | null;
+    uncostedHours: number;
+}
+
+export interface ProjectProfitability {
+    rows: ProjectProfitabilityRow[];
+    totals: {
+        projects: number;
+        cost: number;
+        internalCost: number;
+        revenue: number;
+        billedCost: number;
+        margin: number;
+        marginPct: number | null;
+        uncostedHours: number;
+    };
+    truncated: boolean;
+}
+
+export type ProjectCostCategoryKey = 'LABOUR' | 'MATERIAL' | 'SERVICES' | 'EXPENSE' | 'OVERHEAD' | 'OTHER';
+
+/** One line of a project's direct costs, whichever document it came from. */
+export interface ProjectDirectCost {
+    kind: 'ENTRY' | 'ISSUE' | 'EXPENSE';
+    id: string;
+    date: string;
+    category: ProjectCostCategoryKey;
+    description: string;
+    source: string | null;
+    amount: number;
+    uncosted: boolean;
+}
+
+export interface ProjectCostSource {
+    id: string;
+    productName: string;
+    purchaseNumber: string | null;
+    supplierName: string | null;
+    purchaseDate: string;
+    lineTotal: number;
+    remainingAmount: number;
+}
+
+/** Why a login and an employee card look like the same person. Mobile and email are strong; name is a hint. */
+export type EmployeeLinkMatch = 'mobile' | 'email' | 'name';
+
+export interface EmployeeLoginCandidate {
+    userId: string;
+    name: string | null;
+    email: string | null;
+    mobile: string | null;
+    matches: EmployeeLinkMatch[];
+}
+
+export interface EmployeeLinkCandidate {
+    employeeId: string;
+    employeeCode: string;
+    name: string;
+    phone: string;
+    email: string | null;
+    matches: EmployeeLinkMatch[];
+}
+
+export interface EmployeeLinkSuggestion {
+    employee: { id: string; employeeCode: string; name: string; phone: string; email: string | null };
+    user: { id: string; name: string | null; email: string | null; mobile: string | null };
+    matches: EmployeeLinkMatch[];
+}
+
+export interface EmployeeBulkLinkResult {
+    linked: number;
+    results: Array<{ employeeId: string; userId: string; ok: boolean; error?: string }>;
+}
+
 export type EmployeeLoginState = {
     employee_id: string;
     has_login: boolean;
@@ -946,6 +1252,8 @@ export interface Paginated<T = any> {
     page: number;
     limit: number;
     pages: number;
+    /** Per-option counts, when a list asked for them. Absent on every other list. */
+    counts?: Record<string, Record<string, number>>;
 }
 
 /**
@@ -994,8 +1302,9 @@ export async function fetchPaginated<T = any>(endpoint: string, options: Request
     const page = meta.page ?? json?.page ?? inner.page ?? 1;
     const limit = meta.limit ?? json?.limit ?? inner.limit ?? items.length;
     const pages = meta.pages ?? json?.pages ?? inner.pages ?? 1;
+    const counts = meta.counts ?? json?.counts ?? inner.counts;
 
-    return { items, total, page, limit, pages };
+    return counts && typeof counts === 'object' ? { items, total, page, limit, pages, counts } : { items, total, page, limit, pages };
 }
 
 /** Backend `PaginationDto` caps `limit` at 100, so that is the largest useful page. */
@@ -1415,6 +1724,8 @@ export type CrmActivityFilters = {
     customerId?: string;
     target?: 'lead' | 'customer';
     status?: string;
+    /** Free text over the subject, summary, and the target's name and number. */
+    search?: string;
     /** Who has to do the activity. */
     assignedTo?: string;
     /** `true` narrows to the caller's own activities; the server resolves the id. */
@@ -1465,8 +1776,8 @@ function leadConversationQuery(
  * Every module dashboard endpoint takes the same optional window and answers in
  * one payload, so they share one caller rather than seven copies of this.
  */
-function dashboardWindowFetcher(path: string) {
-    return (params?: { from?: string; to?: string; mine?: boolean; storeId?: string }) => {
+function dashboardWindowFetcher<T = any>(path: string) {
+    return (params?: { from?: string; to?: string; mine?: boolean; storeId?: string }): Promise<T> => {
         const query = new URLSearchParams();
         if (params?.from) query.set('from', params.from);
         if (params?.to) query.set('to', params.to);
@@ -2147,6 +2458,50 @@ function paymentLayoutQuery(storeId: string, context: PaymentLayoutContext): str
     return new URLSearchParams({ storeId, context }).toString();
 }
 
+export type ProductFamilyMember = {
+    id: string;
+    name: string;
+    sku: string | null;
+    price: number;
+    image_url: string | null;
+    option_values: Record<string, string>;
+    stock_quantity: number;
+};
+
+export type ProductFamily = {
+    id: string;
+    name: string;
+    description: string | null;
+    image_url: string | null;
+    images_gallery: string[];
+    option_names: string[];
+    is_featured: boolean;
+    members: ProductFamilyMember[];
+};
+
+export type ProductFamilyInput = {
+    name: string;
+    description?: string;
+    imageUrl?: string;
+    isFeatured?: boolean;
+    optionNames: string[];
+    members: Array<{ productId: string; optionValues: Record<string, string> }>;
+};
+
+export type GenerateVariantsInput = {
+    baseProductId: string;
+    name?: string;
+    optionNames?: string[];
+    baseOptionValues?: Record<string, string>;
+    variants: Array<{ optionValues: Record<string, string>; sku?: string; price: number; initialStock?: number }>;
+};
+
+export type ProductFamilySuggestion = {
+    name: string;
+    optionName: string;
+    members: Array<{ productId: string; name: string; sku: string | null; price: number; value: string }>;
+};
+
 export const api = {
     /**
      * Every product as a flat array — for pickers, POS and id→product maps.
@@ -2169,6 +2524,8 @@ export const api = {
         groupId?: string;
         subgroupId?: string;
         uncategorized?: boolean;
+        /** Only products in no storefront variant group. */
+        ungrouped?: boolean;
         search?: string;
         stockStatus?: string;
         page?: number;
@@ -2183,6 +2540,7 @@ export const api = {
         if (params?.groupId) query.set('groupId', params.groupId);
         if (params?.subgroupId) query.set('subgroupId', params.subgroupId);
         if (params?.uncategorized) query.set('uncategorized', 'true');
+        if (params?.ungrouped) query.set('ungrouped', 'true');
         if (params?.search) query.set('search', params.search);
         if (params?.stockStatus) query.set('stockStatus', params.stockStatus);
         if (params?.page) query.set('page', String(params.page));
@@ -2216,6 +2574,30 @@ export const api = {
     }),
     deleteProduct: (id: string) => fetchWithAuth(`/products/${id}`, {
         method: 'DELETE',
+    }),
+    /** Storefront variant families: products shown on the shop as one product in several sizes/colours. */
+    getProductFamilies: (): Promise<ProductFamily[]> => fetchWithAuth('/product-families'),
+    getProductFamily: (id: string): Promise<ProductFamily> => fetchWithAuth(`/product-families/${id}`),
+    getProductFamilySuggestions: (): Promise<ProductFamilySuggestion[]> => fetchWithAuth('/product-families/suggestions'),
+    createProductFamily: (data: ProductFamilyInput): Promise<ProductFamily> => fetchWithAuth('/product-families', {
+        method: 'POST',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
+    updateProductFamily: (id: string, data: Partial<ProductFamilyInput>): Promise<ProductFamily> =>
+        fetchWithAuth(`/product-families/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    deleteProductFamily: (id: string) => fetchWithAuth(`/product-families/${id}`, { method: 'DELETE' }),
+    /** Options and values the shop already uses, offered as suggestions. */
+    getProductFamilyOptionValues: (): Promise<Record<string, string[]>> => fetchWithAuth('/product-families/option-values'),
+    /** "Create variants": new products from a base product, one per combination, grouped. */
+    generateProductVariants: (data: GenerateVariantsInput): Promise<ProductFamily> => fetchWithAuth('/product-families/generate', {
+        method: 'POST',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
     }),
     getProductGroups: () => fetchAllPages('/product-groups'),
     getProductGroup: (id: string) => fetchWithAuth(`/product-groups/${id}`),
@@ -2343,6 +2725,12 @@ export const api = {
         return fetchWithAuth(`/warehouse-transfers${query.toString() ? `?${query.toString()}` : ''}`);
     },
     getWarehouseTransfer: (id: string) => fetchWithAuth(`/warehouse-transfers/${id}`),
+    /** The number a new transfer would get. A preview, not a reservation. */
+    getWarehouseTransferNumberPreview: (params: { sourceWarehouseId: string; transferDate?: string }) => {
+        const query = new URLSearchParams({ sourceWarehouseId: params.sourceWarehouseId });
+        if (params.transferDate) query.set('transferDate', params.transferDate);
+        return fetchWithAuth(`/warehouse-transfers/next-number?${query.toString()}`);
+    },
     createWarehouseTransfer: (data: any) => fetchWithAuth('/warehouse-transfers', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -2432,6 +2820,19 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(data),
         headers: { 'Content-Type': 'application/json' },
+    }),
+    /**
+     * Correct a posted entry. Direction and warehouse are fixed by the stored
+     * row, so only reason, note and lines are sent.
+     */
+    updateInventoryShrinkage: (id: string, data: any) => fetchWithAuth(`/inventory-shrinkage/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
+    /** Puts the stock and the voucher back, then removes the entry. */
+    deleteInventoryShrinkage: (id: string) => fetchWithAuth(`/inventory-shrinkage/${id}`, {
+        method: 'DELETE',
     }),
     getStockTakes: (params?: BranchListParams) => fetchAllPages(withCreatedRange('/stock-takes', params)),
     getStockTake: (id: string) => fetchWithAuth(`/stock-takes/${id}`),
@@ -2838,6 +3239,16 @@ export const api = {
         fetchWithAuth(`/customers/segment-stats${storeId ? `?storeId=${encodeURIComponent(storeId)}` : ''}`),
     runCustomerSegmentation: () => fetchWithAuth('/customers/run-segmentation', { method: 'POST' }),
     evaluateCustomerSegments: () => fetchWithAuth('/customers/segments/evaluate', { method: 'POST' }),
+    getCustomerSegmentSettings: () => fetchWithAuth('/customers/segment-settings'),
+    updateCustomerSegmentSettings: (data: {
+        vip_spend_bdt: number;
+        at_risk_days: number;
+        new_account_days: number;
+    }) => fetchWithAuth('/customers/segment-settings', {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
     createCustomer: (data: any) => fetchWithAuth('/customers', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -3268,6 +3679,39 @@ export const api = {
     // Its own window rather than the range switcher's: a calendar of "today" is
     // one square, so the heatmap always asks for its own trailing weeks.
     getCrmDashboardActivityHeatmap: dashboardWindowFetcher('/crm/dashboard/activity-heatmap'),
+    getCrmLeadSourceReport: dashboardWindowFetcher<LeadSourceReport>('/crm/reports/lead-sources'),
+    getCrmScorecard: dashboardWindowFetcher<ScorecardReport>('/crm/reports/scorecard'),
+    // No window: aging is a snapshot of the open pipeline, so it sends only `mine`.
+    getCrmLeadAging: (p?: { mine?: boolean }): Promise<LeadAgingReport> => {
+        const query = p?.mine ? '?mine=true' : '';
+        return fetchWithAuth(`/crm/reports/lead-aging${query}`);
+    },
+    getCrmFollowUpCompliance: dashboardWindowFetcher<FollowUpComplianceReport>('/crm/reports/follow-up-compliance'),
+    getCrmActivitySummaryReport: dashboardWindowFetcher<CrmActivitySummaryReport>('/crm/reports/activity-summary'),
+    getCrmCampaignPerformance: dashboardWindowFetcher<CampaignPerformanceReport>('/crm/reports/campaigns'),
+    getCrmLeadFunnel: dashboardWindowFetcher<LeadFunnelReport>('/crm/reports/lead-funnel'),
+    getCrmLeadMovement: (p?: {
+        from?: string; to?: string; mine?: boolean; statusIds?: readonly string[];
+    }): Promise<LeadMovementReport> => {
+        const query = new URLSearchParams();
+        if (p?.from) query.set('from', p.from);
+        if (p?.to) query.set('to', p.to);
+        if (p?.mine) query.set('mine', 'true');
+        if (p?.statusIds?.length) query.set('statusIds', p.statusIds.join(','));
+        return fetchWithAuth(`/crm/reports/lead-movement${query.toString() ? `?${query.toString()}` : ''}`);
+    },
+    getCrmLostLeads: dashboardWindowFetcher<LostLeadsReport>('/crm/reports/lost-leads'),
+    // Snapshots: no window, so they are not on the shared window fetcher.
+    getCrmBirthdays: (p?: { days?: number }): Promise<BirthdaysReport> => {
+        const query = p?.days ? `?days=${p.days}` : '';
+        return fetchWithAuth(`/crm/reports/birthdays${query}`);
+    },
+    getCrmContactCoverage: (): Promise<ContactCoverageReport> => fetchWithAuth('/crm/reports/contact-coverage'),
+    getCrmRfm: (): Promise<RfmReport> => fetchWithAuth('/crm/reports/rfm'),
+    getColdCustomers: (p: { storeId?: string; factor?: number; minGapDays?: number }): Promise<ColdCustomersReport> => {
+        const query = buildReportQuery(p);
+        return fetchWithAuth(`/sales-reports/cold-customers${query ? `?${query}` : ''}`);
+    },
     // Module Overview dashboards — same contract, one per module.
     getInventoryDashboardOverview: dashboardWindowFetcher('/inventory/dashboard/overview'),
     getInventoryDashboardTrends: dashboardWindowFetcher('/inventory/dashboard/trends'),
@@ -3279,6 +3723,16 @@ export const api = {
     getHrDashboardTrends: dashboardWindowFetcher('/hr/dashboard/trends'),
     getAdminDashboardOverview: dashboardWindowFetcher('/admin/dashboard/overview'),
     getAdminDashboardTrends: dashboardWindowFetcher('/admin/dashboard/trends'),
+    // CEO KPI scorecard: a shop's own (`/kpis`, branch-aware) and the platform's.
+    getKpiScorecard: dashboardWindowFetcher<KpiScorecard>('/kpis'),
+    getPlatformKpiScorecard: dashboardWindowFetcher<KpiScorecard>('/admin/kpis'),
+    // The owner's "would you recommend ERP71" question (platform NPS).
+    getOwnerNpsPrompt: (): Promise<{ ask: boolean }> => fetchWithAuth('/nps/platform/prompt'),
+    submitOwnerNps: (body: { score?: number; comment?: string; dismissed?: boolean }) => fetchWithAuth('/nps/platform', {
+        method: 'POST',
+        body: JSON.stringify(body),
+        headers: { 'Content-Type': 'application/json' },
+    }),
     // CRM Campaigns
     getCrmCampaigns: (params?: CreatedRangeParams) => fetchAllPages(withCreatedRange('/crm/campaigns', params)),
     getCrmCampaign: (id: string) => fetchWithAuth(`/crm/campaigns/${id}`),
@@ -4133,6 +4587,117 @@ export const api = {
     shareQuotation: (id: string) => fetchWithAuth(`/sales-quotations/${id}/share`, { method: 'POST' }),
     /** Clears the share token, killing every link ever sent for this quotation. */
     revokeQuotationShare: (id: string) => fetchWithAuth(`/sales-quotations/${id}/share`, { method: 'DELETE' }),
+
+    /** Tools → Notes. Every route is the signed-in member's own notes only. */
+    getNotes: (params?: { search?: string }): Promise<NoteSummary[]> => {
+        const query = new URLSearchParams();
+        if (params?.search) query.set('search', params.search);
+        const qs = query.toString();
+        return fetchWithAuth(`/notes${qs ? `?${qs}` : ''}`);
+    },
+    getNote: (id: string): Promise<Note> => fetchWithAuth(`/notes/${id}`),
+    createNote: (body: NoteInput = {}): Promise<Note> =>
+        fetchWithAuth('/notes', {
+            method: 'POST',
+            body: JSON.stringify(body),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    updateNote: (id: string, body: NoteInput): Promise<Note> =>
+        fetchWithAuth(`/notes/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify(body),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    deleteNote: (id: string): Promise<{ id: string }> => fetchWithAuth(`/notes/${id}`, { method: 'DELETE' }),
+    /** The server route for a note picture, used when the direct Cloudinary upload fails. */
+    uploadNoteImage: (body: { imageBase64: string; mimeType?: string; fileName?: string }): Promise<{ url: string; storageKey: string }> =>
+        fetchWithAuth('/notes/images', {
+            method: 'POST',
+            body: JSON.stringify(body),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+
+    /** Tools → Cheques: the register of cheques written and received. */
+    getCheques: (params: ChequeListQuery = {}): Promise<ChequeRegister> => {
+        const query = new URLSearchParams();
+        if (params.direction) query.set('direction', params.direction);
+        if (params.status) query.set('status', params.status);
+        if (params.search) query.set('search', params.search);
+        const qs = query.toString();
+        return fetchWithAuth(`/cheques${qs ? `?${qs}` : ''}`);
+    },
+    createCheque: (body: ChequeInput): Promise<Cheque> =>
+        fetchWithAuth('/cheques', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
+    updateCheque: (id: string, body: Partial<ChequeInput>): Promise<Cheque> =>
+        fetchWithAuth(`/cheques/${id}`, { method: 'PATCH', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
+    deleteCheque: (id: string): Promise<{ id: string }> => fetchWithAuth(`/cheques/${id}`, { method: 'DELETE' }),
+
+    /** Tools → Documents: licences and registrations with their expiry dates. */
+    getBusinessDocuments: (): Promise<BusinessDocument[]> => fetchWithAuth('/business-documents'),
+    createBusinessDocument: (body: BusinessDocumentInput): Promise<BusinessDocument> =>
+        fetchWithAuth('/business-documents', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
+    updateBusinessDocument: (id: string, body: Partial<BusinessDocumentInput>): Promise<BusinessDocument> =>
+        fetchWithAuth(`/business-documents/${id}`, { method: 'PATCH', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
+    deleteBusinessDocument: (id: string): Promise<{ id: string }> => fetchWithAuth(`/business-documents/${id}`, { method: 'DELETE' }),
+    uploadBusinessDocumentFile: (id: string, body: { fileBase64: string; mimeType?: string; fileName?: string }): Promise<BusinessDocument> =>
+        fetchWithAuth(`/business-documents/${id}/file`, { method: 'PUT', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
+    removeBusinessDocumentFile: (id: string): Promise<BusinessDocument> =>
+        fetchWithAuth(`/business-documents/${id}/file`, { method: 'DELETE' }),
+
+    /** Tools → Price checker: price and stock by barcode, SKU or name. */
+    priceCheck: (code: string): Promise<PriceCheckResult> =>
+        fetchWithAuth(`/tools/price-check?code=${encodeURIComponent(code)}`),
+
+    /** Tools → Scan a bill. Spends AI credits — the screen shows the estimate first. */
+    scanBill: (body: { target: BillScanTarget; imageBase64: string; mimeType?: string; width?: number; height?: number }): Promise<BillScanResult> =>
+        fetchWithAuth('/tools/bill-scan', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
+
+    getMeetings: (params?: { status?: string; type?: string; search?: string; from?: string; to?: string }) => {
+        const query = new URLSearchParams();
+        if (params?.status) query.set('status', params.status);
+        if (params?.type) query.set('type', params.type);
+        if (params?.search) query.set('search', params.search);
+        if (params?.from) query.set('from', params.from);
+        if (params?.to) query.set('to', params.to);
+        const suffix = query.toString();
+        return fetchWithAuth(`/meetings${suffix ? `?${suffix}` : ''}`);
+    },
+    getMeeting: (id: string) => fetchWithAuth(`/meetings/${id}`),
+    createMeeting: (data: unknown) => fetchWithAuth('/meetings', {
+        method: 'POST',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
+    updateMeeting: (id: string, data: unknown) => fetchWithAuth(`/meetings/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
+    finalizeMeeting: (id: string) => fetchWithAuth(`/meetings/${id}/finalize`, { method: 'POST' }),
+    cancelMeeting: (id: string) => fetchWithAuth(`/meetings/${id}/cancel`, { method: 'POST' }),
+    shareMeeting: (id: string) => fetchWithAuth(`/meetings/${id}/share`, { method: 'POST' }),
+    revokeMeetingShare: (id: string) => fetchWithAuth(`/meetings/${id}/share`, { method: 'DELETE' }),
+    emailMeeting: (id: string, data: { attendeeIds?: string[] } = {}) => fetchWithAuth(`/meetings/${id}/email`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
+    getMeetingActions: (params?: { scope?: 'mine' | 'all'; status?: string; overdue?: boolean; assignee?: string; meeting?: string }) => {
+        const query = new URLSearchParams();
+        if (params?.scope) query.set('scope', params.scope);
+        if (params?.status) query.set('status', params.status);
+        if (params?.overdue !== undefined) query.set('overdue', String(params.overdue));
+        if (params?.assignee) query.set('assignee', params.assignee);
+        if (params?.meeting) query.set('meeting', params.meeting);
+        const suffix = query.toString();
+        return fetchWithAuth(`/meeting-actions${suffix ? `?${suffix}` : ''}`);
+    },
+    getMeetingActionsOverdueCount: () => fetchWithAuth('/meeting-actions/overdue-count'),
+    updateMeetingAction: (id: string, data: { status?: string; completionNote?: string }) => fetchWithAuth(`/meeting-actions/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
     getShortLinks: () => fetchWithAuth('/short-links'),
     createShortLink: (data: { target_url: string; label?: string }) =>
         fetchWithAuth('/short-links', {
@@ -5246,6 +5811,14 @@ export const api = {
             headers: { 'Content-Type': 'application/json' },
         }),
     getSystemHealthJobs: () => fetchWithAuth('/admin/system-health/jobs'),
+    /** Page views this browser timed. `keepalive` lets the last batch out as the tab closes. */
+    recordPageTimings: (samples: PageTimingSample[]) =>
+        fetchWithAuth('/page-timings', { method: 'POST', body: JSON.stringify({ samples }), keepalive: true }),
+    getPageTimingSummary: (params: { days: PageTimingWindow; navType?: NavType | null }): Promise<PageTimingSummary> => {
+        const query = new URLSearchParams({ days: String(params.days) });
+        if (params.navType) query.set('nav_type', params.navType);
+        return fetchWithAuth(`/admin/page-timings?${query}`);
+    },
     getAdminUsers: (params?: { search?: string; isAdmin?: boolean }) => {
         const query = new URLSearchParams();
         if (params?.search) query.set('search', params.search);
@@ -5610,7 +6183,7 @@ export const api = {
     getTeamInvitations: () => fetchWithAuth('/team/invitations'),
     // `tenantRoleIds` carries the whole set — the invitee's access is the union of
     // every role in it, and the first is their primary role.
-    sendTeamInvitation: (data: { email: string; tenantRoleIds: string[] }) => fetchWithAuth('/team/invitations', {
+    sendTeamInvitation: (data: { email: string; tenantRoleIds: string[]; employeeId?: string }) => fetchWithAuth('/team/invitations', {
         method: 'POST',
         body: JSON.stringify(data),
         headers: { 'Content-Type': 'application/json' },
@@ -6028,6 +6601,37 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
     }),
     deleteDepartment: (id: string) => fetchWithAuth(`/employees/departments/${id}`, { method: 'DELETE' }),
+    getSkills: (params?: { status?: 'active' | 'inactive' }): Promise<SkillRecord[]> =>
+        fetchWithAuth(params?.status ? `/skills?status=${params.status}` : '/skills'),
+    createSkill: (data: SkillInput) => fetchWithAuth('/skills', {
+        method: 'POST',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
+    updateSkill: (id: string, data: Partial<SkillInput>) => fetchWithAuth(`/skills/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
+    deleteSkill: (id: string) => fetchWithAuth(`/skills/${id}`, { method: 'DELETE' }),
+    addPersonSkill: (data: {
+        employeeId?: string;
+        userId?: string;
+        skillId: string;
+        proficiency?: string;
+        notes?: string | null;
+    }) => fetchWithAuth('/skills/people', {
+        method: 'POST',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
+    updatePersonSkill: (id: string, data: { proficiency?: string; notes?: string | null }) =>
+        fetchWithAuth(`/skills/people/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    removePersonSkill: (id: string) => fetchWithAuth(`/skills/people/${id}`, { method: 'DELETE' }),
     getDesignations: (params?: { departmentId?: string; levelId?: string; status?: 'active' | 'inactive' }): Promise<Designation[]> => {
         const query = new URLSearchParams();
         if (params?.departmentId) query.set('departmentId', params.departmentId);
@@ -6079,6 +6683,112 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
     }),
     unlinkEmployeeUser: (id: string) => fetchWithAuth(`/employees/${id}/link-user`, { method: 'DELETE' }),
+    /** Logins this employee could be linked to, likeliest first. Needs MANAGE_HR and MANAGE_USERS. */
+    getEmployeeLoginCandidates: (id: string): Promise<EmployeeLoginCandidate[]> =>
+        fetchWithAuth(`/employees/${id}/link-candidates`),
+    /** Unlinked cards, ranked by likeness to a member or to an address being invited. */
+    getEmployeeCandidates: (whom: { userId?: string; email?: string } = {}): Promise<EmployeeLinkCandidate[]> => {
+        const q = new URLSearchParams();
+        if (whom.userId) q.set('userId', whom.userId);
+        if (whom.email) q.set('email', whom.email);
+        return fetchWithAuth(`/employees/link-candidates${q.toString() ? `?${q}` : ''}`);
+    },
+    getEmployeeLinkSuggestions: (): Promise<EmployeeLinkSuggestion[]> => fetchWithAuth('/employees/link-suggestions'),
+    // Cost rates — VIEW_PAYROLL to read, MANAGE_HR as well to change.
+    getEmployeeCostRates: (id: string): Promise<EmployeeCostRates> => fetchWithAuth(`/employees/${id}/cost-rates`),
+    createEmployeeCostRate: (id: string, data: { hourlyCost: number; effectiveFrom: string; note?: string }) =>
+        fetchWithAuth(`/employees/${id}/cost-rates`, {
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    deleteEmployeeCostRate: (id: string, rateId: string) =>
+        fetchWithAuth(`/employees/${id}/cost-rates/${rateId}`, { method: 'DELETE' }),
+    // Project costing — VIEW_PROJECT_FINANCIALS throughout.
+    getProjectFinancials: (projectId: string): Promise<ProjectFinancials> =>
+        fetchWithAuth(`/project-costing/projects/${projectId}`),
+    setProjectBudget: (
+        projectId: string,
+        lines: Array<{ category: ProjectCostCategoryKey; amount: number }>,
+    ): Promise<{ lines: Array<{ category: ProjectCostCategoryKey; amount: number }>; total: number | null }> =>
+        fetchWithAuth(`/project-costing/projects/${projectId}/budget`, { method: 'PUT', body: JSON.stringify({ lines }) }),
+    getProjectProfitability: (params: { status?: string; billingType?: string } = {}): Promise<ProjectProfitability> => {
+        const query = new URLSearchParams();
+        if (params.status) query.set('status', params.status);
+        if (params.billingType) query.set('billingType', params.billingType);
+        const qs = query.toString();
+        return fetchWithAuth(`/project-costing/report${qs ? `?${qs}` : ''}`);
+    },
+    priceProjectHours: (projectId: string): Promise<{ priced: number; stillUncosted: number }> =>
+        fetchWithAuth(`/project-costing/projects/${projectId}/price-hours`, { method: 'POST' }),
+    getProjectCostingSettings: (): Promise<ProjectCostingSettings> => fetchWithAuth('/project-costing/settings'),
+    /** Projects an expense can be tagged with — visible, live ones. */
+    getProjectBilling: (projectId: string, upTo?: string): Promise<ProjectBilling> =>
+        fetchWithAuth(`/project-costing/projects/${projectId}/billing${upTo ? `?upTo=${upTo}` : ''}`),
+    getProjectBillingProducts: (): Promise<Array<{ id: string; name: string; vatRate: number | null }>> =>
+        fetchWithAuth('/project-costing/billing-products'),
+    createProjectInvoice: (
+        projectId: string,
+        data: {
+            kind: 'MILESTONE' | 'HOURS' | 'AMOUNT';
+            milestoneId?: string;
+            upTo?: string;
+            amount?: number;
+            description?: string;
+            productId?: string;
+            amountIncludesVat?: boolean;
+            saleDate?: string;
+        },
+    ): Promise<{ saleId: string; serialNumber: string; totalAmount: number }> =>
+        fetchWithAuth(`/project-costing/projects/${projectId}/invoices`, {
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    setProjectMemberBillRate: (projectId: string, memberId: string, billRate: number | null) =>
+        fetchWithAuth(`/project-costing/projects/${projectId}/members/${memberId}/bill-rate`, {
+            method: 'PATCH',
+            body: JSON.stringify({ billRate }),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    getProjectOptions: (): Promise<Array<{ id: string; code: string; name: string }>> =>
+        fetchWithAuth('/project-costing/project-options'),
+    getProjectDirectCosts: (projectId: string): Promise<ProjectDirectCost[]> =>
+        fetchWithAuth(`/project-costing/projects/${projectId}/costs`),
+    getProjectCostSources: (search?: string): Promise<ProjectCostSource[]> =>
+        fetchWithAuth(`/project-costing/cost-sources${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+    addProjectCost: (
+        projectId: string,
+        data: { category: Exclude<ProjectCostCategoryKey, 'LABOUR'>; amount: number; costDate: string; description: string; sourcePurchaseItemId?: string },
+    ) => fetchWithAuth(`/project-costing/projects/${projectId}/costs`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
+    removeProjectCost: (projectId: string, costId: string) =>
+        fetchWithAuth(`/project-costing/projects/${projectId}/costs/${costId}`, { method: 'DELETE' }),
+    issueProjectMaterials: (
+        projectId: string,
+        data: { warehouseId: string; issueDate: string; note?: string; items: Array<{ productId: string; quantity: number }> },
+    ) => fetchWithAuth(`/project-costing/projects/${projectId}/material-issues`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
+    reverseProjectMaterialIssue: (projectId: string, issueId: string) =>
+        fetchWithAuth(`/project-costing/projects/${projectId}/material-issues/${issueId}`, { method: 'DELETE' }),
+    updateProjectCostingSettings: (data: ProjectCostingSettings): Promise<ProjectCostingSettings> =>
+        fetchWithAuth('/project-costing/settings', {
+            method: 'PUT',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    linkEmployeesBulk: (links: Array<{ employeeId: string; userId: string }>): Promise<EmployeeBulkLinkResult> =>
+        fetchWithAuth('/employees/link-bulk', {
+            method: 'POST',
+            body: JSON.stringify({ links }),
+            headers: { 'Content-Type': 'application/json' },
+        }),
     // Attendance
     getAttendance: (params?: { employeeId?: string; startDate?: string; endDate?: string; status?: string }) => {
         const q = new URLSearchParams();
@@ -6856,6 +7566,14 @@ export const api = {
         // `.items`, which every caller here reads.
         return fetchPaginated(`/projects?${query}`);
     },
+    /** People × projects remaining-hours matrix. Empty `status` lets the API default. */
+    getProjectStaffing: (params?: { status?: string }) => {
+        const query = new URLSearchParams();
+        for (const [key, value] of Object.entries(params ?? {})) {
+            if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
+        }
+        return fetchWithAuth(`/projects/staffing?${query}`);
+    },
     getProject: (id: string) => fetchWithAuth(`/projects/${id}`),
     /** A free code proposed from a project name — the create form prefills it. */
     suggestProjectCode: (name: string): Promise<{ code: string }> =>
@@ -6891,6 +7609,25 @@ export const api = {
     /** Keyed on the member row — an employee member has no user id. */
     removeProjectMember: (projectId: string, memberId: string) =>
         fetchWithAuth(`/projects/${projectId}/members/${memberId}`, { method: 'DELETE' }),
+    addProjectSkill: (projectId: string, data: {
+        skillId: string;
+        requirement?: string;
+        minProficiency?: string | null;
+    }) => fetchWithAuth(`/projects/${projectId}/skills`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
+    updateProjectSkill: (projectId: string, assignmentId: string, data: {
+        requirement?: string;
+        minProficiency?: string | null;
+    }) => fetchWithAuth(`/projects/${projectId}/skills/${assignmentId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
+    removeProjectSkill: (projectId: string, assignmentId: string) =>
+        fetchWithAuth(`/projects/${projectId}/skills/${assignmentId}`, { method: 'DELETE' }),
 
     createProjectMilestone: (projectId: string, data: Record<string, unknown>) =>
         fetchWithAuth(`/projects/${projectId}/milestones`, {
@@ -7077,7 +7814,7 @@ export const api = {
     getTaskAttachments: (taskId: string) => fetchWithAuth(`/project-tasks/${taskId}/attachments`),
     addTaskAttachment: (
         taskId: string,
-        data: { fileBase64: string; fileName?: string; mimeType?: string },
+        data: { fileBase64: string; fileName?: string; mimeType?: string; durationMs?: number },
     ) =>
         fetchWithAuth(`/project-tasks/${taskId}/attachments`, {
             method: 'POST',
@@ -7481,7 +8218,7 @@ export const api = {
         }),
     updateProjectTimeTag: (
         id: string,
-        data: { name?: string; color?: string; sortOrder?: number },
+        data: { name?: string; color?: string; sortOrder?: number; billable?: boolean },
     ) =>
         fetchWithAuth(`/projects/time-tags/${id}`, {
             method: 'PATCH',

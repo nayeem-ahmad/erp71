@@ -82,6 +82,10 @@ export const helpMessages = {
                     q: "Wo verwalte ich Kundenzahlungen und überfällige Salden?",
                     a: "Nutzen Sie Verkauf → Kundenzahlungen, um eingegangenes Geld auf Salden zu buchen, Verkauf → Kundenkonto für einen laufenden Auszug je Kunde und den Fälligkeitsbericht (unter Verkauf → Kunden), um zu sehen, wer wie viel und wie lange schuldet.",
                 },
+                {
+                    q: 'Can I ask the assistant for today\'s Daily Report / open tills / invoice lines / Mushak 6.2 / write-offs / an exchange or warranty claim?',
+                    a: 'Yes. Ask it for today\'s Daily Report (Sales → Daily Report), whether tills are still open (Sales → Cashier Sessions), which invoices a figure came from (Sales → Sales Line Items or Purchases → Purchase Line Items), Mushak 6.2 VAT totals (Sales → Mushak books), customer debts written off (Sales → Bad Debts), or an exchange or warranty claim (Sales → Sales Exchanges / Warranty Claims). It looks those up; it cannot change them.',
+                },
             ],
         },
         inventory: {
@@ -125,6 +129,10 @@ export const helpMessages = {
                 {
                     q: "Wie bezahle ich Lieferanten und sehe meine Verbindlichkeiten?",
                     a: "Erfassen Sie Zahlungen unter Einkauf → Lieferantenzahlung — Sie können zahlen oder Geld erhalten, eine Zahlung auf bestimmte Rechnungen verteilen und einen Rest als Anzahlung für später stehen lassen. Einkauf → Lieferantenkonto zeigt den laufenden Saldo je Lieferant, und zu jedem Lieferanten gibt es zudem eine Abrechnungsübersicht und ein Kreditkonto.",
+                },
+                {
+                    q: 'Can the AI assistant see import shipments, LCs, and duty?',
+                    a: 'Yes. Ask which shipments are still open, which LCs expire soon, or how much duty you paid, and it reads Purchase → Import shipments, the LC register, and the Import duty report. Recording a shipment or paying a duty still happens on those pages.',
                 },
             ],
         },
@@ -170,6 +178,10 @@ export const helpMessages = {
                     q: "Wie funktionieren Wiedervorlagen und Konversationen?",
                     a: "Wiedervorlagen (CRM → Wiedervorlagen) sind eine einzige Warteschlange von Erinnerungen — Allgemein, Inkasso, Geburtstag oder Nachbestellung —, die von der Detailseite eines Kunden oder Leads aus entstehen; Geburtstags- und Nachbestellerinnerungen werden zusätzlich automatisch erzeugt. Konversationen (CRM → Konversationen) ist ein schreibgeschütztes, filterbares Protokoll jedes Kontaktpunkts (Anruf, SMS, WhatsApp, Besuch usw.), der teamweit zu Leads erfasst wurde; einen neuen Eintrag erfassen Sie auf der Detailseite des Leads.",
                 },
+                {
+                    q: 'Can the AI assistant see leads, campaigns, follow-ups, and contacts?',
+                    a: 'Yes. Ask how many open leads you have, which campaigns went out, which follow-ups are overdue, or who is in the contact book, and it reads CRM → Leads, Campaigns, Follow-ups, and Contacts. Creating a lead or marking a follow-up done still happens on those pages.',
+                },
             ],
         },
         manufacturing: {
@@ -187,6 +199,10 @@ export const helpMessages = {
                 {
                     q: "Wie werden Auftragskosten und Verkaufspreis berechnet?",
                     a: "Beim Abschluss wird der Materialaufwand aus den jeweils letzten Kosten jeder Komponente festgehalten, und Sie können weitere Kostenzeilen ergänzen (Lohn, Druck, Transport, Gemeinkosten usw.), optional aus einer Dienstleistungsrechnung übernommen. Der Auftrag weist dann Gesamtkosten und Kosten je Einheit aus, und für abgeschlossene Aufträge schlägt ein Preisbereich einen Verkaufspreis nach dem Zuschlagsprinzip vor, den Sie auf das Produkt anwenden können.",
+                },
+                {
+                    q: 'Can the AI assistant see production jobs, manufactured-product P&L, and BOMs?',
+                    a: 'Yes. Ask what is in production, job cost, whether manufactured products are making money, or what BOMs you have, and it reads Production Jobs, Manufactured product P&L, manufacturing analytics, and Bills of materials. Starting or completing a job still happens on those pages.',
                 },
             ],
         },
@@ -206,6 +222,18 @@ export const helpMessages = {
                     q: "Wie zahle ich Gehälter aus?",
                     a: "Nutzen Sie Personal → Gehaltszahlungen → „Gehalt zahlen“, wählen Sie Person und Abrechnungszeitraum und erfassen Sie Betrag (aus dem Grundgehalt vorbelegt) und Zahlungsart. Jede Zahlung erzeugt einen Buchungsbeleg (Soll: Verbindlichkeiten aus Löhnen, Haben: Zahlungskonto). Zahlungen sind einzelne Pauschalbeträge — Lohnabrechnungen oder Zuschlags-/Abzugsaufstellungen gibt es noch nicht.",
                 },
+                {
+                    q: 'Can the AI assistant see leave balance, attendance, and the hiring pipeline?',
+                    a: 'Yes. Ask who has leave left, what attendance looks like this month, or who is in the hiring pipeline, and it reads HR → Leave Balance & Liability, Attendance Summary, and Recruitment applications. Approving leave or hiring someone still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see the wages register, tax, PF, and payroll cost?',
+                    a: 'Yes. Ask for the wages register, tax withheld, provident fund contributions, or what payroll cost, and it reads HR → Wages Register, Tax Deduction Statement, Provident Fund Register, and Payroll Cost Summary. Running payroll still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see items waiting on me to approve?',
+                    a: 'Yes. Ask what is waiting on you, and it reads CRM → Approvals inbox (leave requests, expense claims, and other kinds you may decide). Deciding still happens on that page — the assistant is read-only. Approvals inbox needs Manage HR.',
+                },
             ],
         },
         aiAssistant: {
@@ -214,11 +242,11 @@ export const helpMessages = {
             faqs: [
                 {
                     q: "Was ist der KI-Geschäftsassistent und wie öffne ich ihn?",
-                    a: "Es ist ein Chat-Bereich — das Roboter-Symbol „Den Geschäftsassistenten fragen“ —, der Fragen zu Ihren eigenen Daten beantwortet: Verkäufe, Bestand, Kunden, Forderungen und mehr. Er ist streng schreibgeschützt: Er kann nachschlagen und erklären, aber nichts verändern. Der Assistent ist eine Funktion des Premium-Tarifs, das Symbol erscheint also nur, wenn Ihr Tarif ihn enthält.",
+                    a: "Es ist ein Chat-Bereich — das Roboter-Symbol „Den Geschäftsassistenten fragen“ —, der Fragen zu Ihren eigenen Daten beantwortet: Verkäufe, Bestand, Kunden, Forderungen und mehr. Er kann aus dem Gesagten auch eine Aufgabe oder einen Lead vorbereiten; gespeichert wird nichts, bis Sie die Karte prüfen und auf Speichern drücken. Sonst kann er nichts verändern. Der Assistent ist eine Funktion des Premium-Tarifs, das Symbol erscheint also nur, wenn Ihr Tarif ihn enthält.",
                 },
                 {
                     q: "Was sieht er tatsächlich, und kann ich den Antworten trauen?",
-                    a: "Fragen Sie „Was kannst du?“, und er nennt Ihre Filialen, wie weit Ihre Aufzeichnungen zurückreichen und welche Werkzeuge er nutzen kann — eine leere Antwort bedeutet also einen leeren Zeitraum, keine fehlerhafte Abfrage. Jede Antwort führt ihre Quellen auf (die genauen Berichte und Zeiträume), sodass Sie sie überprüfen können. Sie können ihn auch bitten, auf auffällige Vorgänge zu prüfen — Verkäufe unter Einstandspreis, doppelte Rechnungen, große Preisausreißer — und er sagt Ihnen, wenn eine Prüfung nicht abgeschlossen werden konnte, statt Unbedenklichkeit zu suggerieren.",
+                    a: "Fragen Sie „Was kannst du?“, und er nennt Ihre Filialen, wie weit Ihre Aufzeichnungen zurückreichen und welche Werkzeuge er nutzen kann — eine leere Antwort bedeutet also einen leeren Zeitraum, keine fehlerhafte Abfrage. Jede Antwort führt ihre Quellen auf (die genauen Berichte und Zeiträume), sodass Sie sie überprüfen können. Sie können ihn auch bitten, auf auffällige Vorgänge zu prüfen — Verkäufe unter Einstandspreis, doppelte Rechnungen, große Preisausreißer — und er sagt Ihnen, wenn eine Prüfung nicht abgeschlossen werden konnte, statt Unbedenklichkeit zu suggerieren. It can also look up the Daily Report for a branch, today's open and closed tills, invoice and bill lines, Mushak 6.2 totals, written-off customer debts, sales exchanges, warranty claims, online storefront orders, storefront pages and menu, production jobs, manufactured-product P&L and bills of materials, import shipments, the LC register and duty, CRM leads, campaigns, follow-ups and contacts, the approvals inbox, leave balance and attendance, recruitment, and the wages, tax, PF and payroll-cost registers.",
                 },
                 {
                     q: "Was sind KI-Credits und wie bekomme ich mehr?",
@@ -267,6 +295,36 @@ export const helpMessages = {
                 {
                     q: "Verringern Shop-Bestellungen automatisch meinen Bestand?",
                     a: "Noch nicht. Eine Shop-Bestellung prüft die Verfügbarkeit, bucht den Bestand aber nicht ab, und das Bestätigen ändert nur den Status — Kommissionierung und Bestandskorrektur nehmen Sie selbst vor. Die automatische Bestandsbuchung für Online-Bestellungen steht für ein künftiges Release auf unserer Roadmap.",
+                },
+                {
+                    q: 'Can the AI assistant see my online orders?',
+                    a: 'Yes. Ask the assistant about pending online orders or who ordered what, and it reads Storefront → Online Orders. It is read-only — confirming or cancelling an order still happens on that page.',
+                },
+                {
+                    q: 'Can the AI assistant see storefront pages and the menu?',
+                    a: 'Yes. Ask which pages are on the shop or what is in the storefront menu, and it reads Storefront → Pages and Storefront → Menu. Publishing a page or rearranging the menu still happens on those pages.',
+                },
+            ],
+        },
+        meetings: {
+            title: 'Besprechungen & Protokolle',
+            icon: '📝',
+            faqs: [
+                {
+                    q: 'Wie halte ich ein Besprechungsprotokoll fest?',
+                    a: 'Öffnen Sie Tools → Meetings und klicken Sie auf New meeting. Tragen Sie Titel, Datum und Teilnehmer ein und fügen Sie jede Diskussion mit Titel, Notizen, optionalem Beschluss und den daraus entstandenen Maßnahmen hinzu. Speichern Sie während des Schreibens als Entwurf; Finalize, wenn das Protokoll fertig ist. Entwürfe senden keine E-Mails.',
+                },
+                {
+                    q: 'Wie funktionieren Maßnahmen und Erinnerungen?',
+                    a: 'Jede Maßnahme gehört zu einer Diskussion und hat eine verantwortliche Person plus Frist. Das kann ein Teammitglied oder eine externe Person (Name und E-Mail) sein. Nach dem Abschluss werden Zuständige benachrichtigt. Jeden Morgen um 09:00 Bangladesch-Zeit sendet das System eine Erinnerung am Vortag der Frist, dann am Tag nach der Überfälligkeit und wöchentlich bis zur Erledigung. Abgesagte Besprechungen stoppen Erinnerungen. Zuständige können ihre Punkte auch nach dem Sperren des Protokolls als erledigt markieren.',
+                },
+                {
+                    q: 'Wie teile oder drucke ich ein Protokoll?',
+                    a: 'Bei einer abgeschlossenen Besprechung nutzen Sie Print für eine A4-Kopie mit Protokolltabelle und Unterschriftszeilen, Share für einen später widerrufbaren Nur-Lese-Link oder Email minutes, um die Tabelle an Teilnehmer zu senden. Ein Entwurf druckt mit DRAFT-Wasserzeichen.',
+                },
+                {
+                    q: 'Wer kann eine Besprechung sehen?',
+                    a: 'Organisator, Teilnehmer und jeder mit einer zugewiesenen Maßnahme können sie öffnen. Die Berechtigung "view all meetings" (Inhaber und Admins) zeigt alle Besprechungen. My action points listet Ihre Aufgaben; All action points braucht die view-all-Berechtigung. Meetings liegt unter Tools; Nur-Buchhaltungs-Shops erhalten es nicht.',
                 },
             ],
         },

@@ -68,6 +68,20 @@ describe('isAppOnlyPath', () => {
         }
     });
 
+    it('claims the signed-in meetings app and leaves the public minutes share alone', () => {
+        expect(isAppOnlyPath('/meetings')).toBe(true);
+        expect(isAppOnlyPath('/meetings/actions')).toBe(true);
+        expect(isAppOnlyPath('/m/abc123')).toBe(false);
+    });
+
+    it('claims the Tools pages', () => {
+        expect(isAppOnlyPath('/tools')).toBe(true);
+        expect(isAppOnlyPath('/scorecard')).toBe(true);
+        // The receipt survey is public and works on either host.
+        expect(isAppOnlyPath('/f/Ab3dE9xQ')).toBe(false);
+        expect(isAppOnlyPath('/tools/notes')).toBe(true);
+    });
+
     it('leaves the public storefront and the shortener alone', () => {
         expect(isAppOnlyPath('/store/rahim-electronics')).toBe(false);
         expect(isAppOnlyPath('/q/abc123')).toBe(false);

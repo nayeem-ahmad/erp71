@@ -1,8 +1,9 @@
 'use client';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import CustomersPage from './page';
-import { formatBDT } from '@/lib/format';
+import { formatBDT, formatDate } from '@/lib/format';
 import { mockBranchScope } from '@/test-utils/branch-scope';
+import { asRendered } from '@/test-utils/rendered-text';
 
 jest.mock('@/lib/branch-scope', () => require('@/test-utils/branch-scope').branchScopeModuleMock());
 
@@ -22,6 +23,9 @@ jest.mock('@/lib/api', () => ({
         getTerritories: jest.fn(),
         getSalesSettings: jest.fn(),
         getCustomersListSummary: jest.fn(),
+        getCustomerSegmentSettings: jest.fn(),
+        updateCustomerSegmentSettings: jest.fn(),
+        runCustomerSegmentation: jest.fn(),
     },
 }));
 
@@ -62,6 +66,7 @@ const mockCustomers = [
         birthday: '1990-04-12T00:00:00.000Z',
         total_spent: '250.00',
         segment_category: 'VIP',
+        last_contacted_at: '2026-10-28T11:00:00.000Z',
         created_at: '2026-01-15T08:00:00.000Z',
         customerGroup: { name: 'Wholesale' },
         territory: { name: 'Dhaka North' },
@@ -96,6 +101,11 @@ describe('CustomersPage — Customer Management', () => {
         api.getTerritories.mockResolvedValue([{ id: 'ter-1', name: 'Dhaka North', parent: null }]);
         api.getSalesSettings.mockResolvedValue({ show_customer_credit: false });
         api.getCustomersListSummary.mockResolvedValue(SUMMARY);
+        api.getCustomerSegmentSettings.mockResolvedValue({
+            vip_spend_bdt: 50000,
+            at_risk_days: 30,
+            new_account_days: 30,
+        });
         // An owner: customers start on every branch.
         mockBranchScope({ value: 'all', defaultValue: 'all' });
     });
@@ -111,9 +121,16 @@ describe('CustomersPage — Customer Management', () => {
         for (const label of ['Customers', 'New this month', 'With due', 'Receivable', 'VIP', 'At-Risk']) {
             expect(within(strip).getByText(label)).toBeInTheDocument();
         }
-        expect(within(strip).getByText(formatBDT(18250, { minimumFractionDigits: 0, maximumFractionDigits: 0 }))).toHaveClass('text-amber-700');
+        expect(within(strip).getByText(asRendered(formatBDT(18250, { minimumFractionDigits: 0, maximumFractionDigits: 0 })))).toHaveClass('text-amber-700');
         // The old per-segment cards gave way to the strip.
         expect(screen.queryByText('Total Customers')).not.toBeInTheDocument();
+    });
+
+    it('opens segment rules from the header', async () => {
+        render(<CustomersPage />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Segment rules' }));
+        expect(await screen.findByText(/These numbers decide who is VIP/)).toBeInTheDocument();
+        expect(await screen.findByLabelText(/At-Risk after/)).toBeInTheDocument();
     });
 
     it('filters by group — "No group" included — on the server, for rows and strip alike', async () => {
@@ -191,8 +208,8 @@ describe('CustomersPage — Customer Management', () => {
         const row = (await screen.findByText('Alice Smith')).closest('tr')!;
 
         expect(screen.getByRole('button', { name: 'View options' })).toBeInTheDocument();
-        expect(within(row).getByText(formatBDT(250)).closest('td')).toHaveClass('text-end');
-        expect(within(row).getByText(formatBDT(1500)).closest('td')).toHaveClass('text-end');
+        expect(within(row).getByText(asRendered(formatBDT(250))).closest('td')).toHaveClass('text-end');
+        expect(within(row).getByText(asRendered(formatBDT(1500))).closest('td')).toHaveClass('text-end');
     });
 
     it('renders the Customers page heading', async () => {
@@ -267,16 +284,57 @@ describe('CustomersPage — Customer Management', () => {
         });
     });
 
-    it('shows each customer\'s last sale amount, linked to that sale', async () => {
+    it('shows last sale date, amount, and invoice in three columns', async () => {
         render(<CustomersPage />);
         await screen.findByText('Alice Smith');
 
-        expect(screen.getByRole('columnheader', { name: /Last Sale/ })).toBeInTheDocument();
-        const link = screen.getByRole('link', { name: 'INV-2627-00042' });
+        expect(screen.getByRole('columnheader', { name: 'Last Sale Date' })).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Last Sale Amount' })).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Last Invoice' })).toBeInTheDocument();
+
+        const row = screen.getByText('Alice Smith').closest('tr')!;
+        expect(within(row).getByText(formatDate('2026-10-30T09:15:00.000Z'))).toBeInTheDocument();
+        expect(within(row).getByText(asRendered(formatBDT(1250.5)))).toBeInTheDocument();
+        const link = within(row).getByRole('link', { name: 'INV-2627-00042' });
         expect(link).toHaveAttribute('href', '/sales/sale-42');
-        expect(screen.getByText(new RegExp(formatBDT(1250.5).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeInTheDocument();
-        // A customer with no sales says so rather than leaving a blank.
-        expect(screen.getByText('No sales yet')).toBeInTheDocument();
+
+        const empty = screen.getByText('TechCorp Ltd').closest('tr')!;
+        expect(within(empty).getByText('No sales yet')).toBeInTheDocument();
+    });
+
+    it('asks the server to sort by last sale date when that column is clicked', async () => {
+        const { api } = require('@/lib/api');
+        render(<CustomersPage />);
+        await screen.findByText('Alice Smith');
+
+        fireEvent.click(screen.getByText('Last Sale Date'));
+
+        await waitFor(() =>
+            expect(api.getCustomersPaged).toHaveBeenLastCalledWith(
+                expect.objectContaining({ sortBy: 'last_sale_date', sortDir: 'asc' }),
+            ),
+        );
+    });
+
+    it('shows when the customer was last contacted, and sorts on the server', async () => {
+        const { api } = require('@/lib/api');
+        render(<CustomersPage />);
+        await screen.findByText('Alice Smith');
+
+        expect(screen.getByRole('columnheader', { name: 'Last Contacted' })).toBeInTheDocument();
+        const row = screen.getByText('Alice Smith').closest('tr')!;
+        expect(within(row).getByText(formatDate('2026-10-28T11:00:00.000Z'))).toBeInTheDocument();
+        // A customer never contacted shows a dash rather than the epoch.
+        const never = screen.getByText('TechCorp Ltd').closest('tr')!;
+        expect(within(never).getAllByText('—').length).toBeGreaterThan(0);
+
+        fireEvent.click(screen.getByText('Last Contacted'));
+
+        await waitFor(() =>
+            expect(api.getCustomersPaged).toHaveBeenLastCalledWith(
+                expect.objectContaining({ sortBy: 'last_contacted_at', sortDir: 'asc' }),
+            ),
+        );
     });
 
     it('shows New Customer button', () => {
@@ -607,8 +665,8 @@ describe('CustomersPage — Customer Management', () => {
         render(<CustomersPage />);
         await waitFor(() => screen.getByText('Alice Smith'));
         expect(screen.getByRole('columnheader', { name: /^due$/i })).toBeInTheDocument();
-        expect(screen.getByText(formatBDT(1500))).toBeInTheDocument();
-        expect(screen.queryByText(`/ ${formatBDT(5000)}`)).not.toBeInTheDocument();
+        expect(screen.getByText(asRendered(formatBDT(1500)))).toBeInTheDocument();
+        expect(screen.queryByText(asRendered(`/ ${formatBDT(5000)}`))).not.toBeInTheDocument();
     });
 
     it('adds the credit limit under the due once the Sales Settings switch is on', async () => {
@@ -616,7 +674,7 @@ describe('CustomersPage — Customer Management', () => {
         api.getSalesSettings.mockResolvedValue({ show_customer_credit: true });
         render(<CustomersPage />);
         await waitFor(() => {
-            expect(screen.getByText(`/ ${formatBDT(5000)}`)).toBeInTheDocument();
+            expect(screen.getByText(asRendered(`/ ${formatBDT(5000)}`))).toBeInTheDocument();
         });
     });
 });

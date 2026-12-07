@@ -64,9 +64,11 @@ export type HostRoute =
  * because it reads the session to pick a workspace before forwarding into the app.
  *
  * Deliberately absent: `/store/*` (a shop's public storefront), `/q/*` and
- * `/s/*` (the quotation shortener) and `/r/*` (referral links, which forward to
- * `/signup` with a relative `Location` and so pick up this redirect anyway).
- * Those are public, session-free, and correct on either host.
+ * `/s/*` (the quotation shortener), `/m/*` (shared meeting minutes), `/f/*`
+ * (the receipt survey a shop's customer answers) and `/r/*`
+ * (referral links, which forward to `/signup` with a relative `Location` and so
+ * pick up this redirect anyway). Those are public, session-free, and correct on
+ * either host.
  */
 const APP_ONLY_PREFIXES = [
     '/accounting',
@@ -81,6 +83,7 @@ const APP_ONLY_PREFIXES = [
     '/hr',
     '/inventory',
     '/manufacturing',
+    '/meetings',
     '/my',
     '/notifications',
     '/profile',
@@ -88,6 +91,8 @@ const APP_ONLY_PREFIXES = [
     '/purchases',
     '/referrals',
     '/sales',
+    // The CEO KPI scorecard.
+    '/scorecard',
     '/settings',
     '/sms-credits',
     '/status',
@@ -96,6 +101,7 @@ const APP_ONLY_PREFIXES = [
     // `/t/<key>`, the short task link — it resolves against the signed-in workspace.
     '/t',
     '/team',
+    '/tools',
     '/w',
     '/whats-new',
     // Auth flows — see the note above.

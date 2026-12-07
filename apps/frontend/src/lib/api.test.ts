@@ -903,6 +903,19 @@ describe('api.getWarehouseTransfer', () => {
     });
 });
 
+describe('api.getWarehouseTransferNumberPreview', () => {
+    it('fetches /warehouse-transfers/next-number with source warehouse and date', async () => {
+        mockOk({ data: { transferNumber: 'TRF-00003' } });
+        await api.getWarehouseTransferNumberPreview({
+            sourceWarehouseId: 'w1',
+            transferDate: '2026-03-02T03:30:00.000Z',
+        });
+        expect(lastUrl()).toContain('/warehouse-transfers/next-number');
+        expect(lastUrl()).toContain('sourceWarehouseId=w1');
+        expect(lastUrl()).toContain('transferDate=2026-03-02T03%3A30%3A00.000Z');
+    });
+});
+
 describe('api.createWarehouseTransfer', () => {
     it('posts to /warehouse-transfers', async () => {
         mockOk({ data: {} });
@@ -1319,6 +1332,28 @@ describe('api.evaluateCustomerSegments', () => {
         await api.evaluateCustomerSegments();
         expect(lastOpts().method).toBe('POST');
         expect(lastUrl()).toContain('/customers/segments/evaluate');
+    });
+});
+
+describe('api.getCustomerSegmentSettings', () => {
+    it('fetches /customers/segment-settings', async () => {
+        mockOk({ data: {} });
+        await api.getCustomerSegmentSettings();
+        expect(lastUrl()).toContain('/customers/segment-settings');
+    });
+});
+
+describe('api.updateCustomerSegmentSettings', () => {
+    it('patches /customers/segment-settings', async () => {
+        mockOk({ data: {} });
+        await api.updateCustomerSegmentSettings({ vip_spend_bdt: 25000, at_risk_days: 45, new_account_days: 14 });
+        expect(lastOpts().method).toBe('PATCH');
+        expect(lastUrl()).toContain('/customers/segment-settings');
+        expect(JSON.parse(String(lastOpts().body))).toEqual({
+            vip_spend_bdt: 25000,
+            at_risk_days: 45,
+            new_account_days: 14,
+        });
     });
 });
 
@@ -3263,6 +3298,41 @@ describe('api.getDepartments', () => {
         mockOk({ data: [] });
         await api.getDepartments();
         expect(lastUrl()).toContain('/employees/departments');
+    });
+});
+
+describe('api.getSkills', () => {
+    it('fetches /skills', async () => {
+        mockOk({ data: [] });
+        await api.getSkills();
+        expect(lastUrl()).toContain('/skills');
+    });
+});
+
+describe('api.createSkill', () => {
+    it('posts to /skills', async () => {
+        mockOk({ data: {} });
+        await api.createSkill({ name: 'Welding' });
+        expect(lastOpts().method).toBe('POST');
+        expect(lastUrl()).toContain('/skills');
+    });
+});
+
+describe('api.addPersonSkill', () => {
+    it('posts to /skills/people', async () => {
+        mockOk({ data: {} });
+        await api.addPersonSkill({ employeeId: 'e1', skillId: 's1' });
+        expect(lastOpts().method).toBe('POST');
+        expect(lastUrl()).toContain('/skills/people');
+    });
+});
+
+describe('api.addProjectSkill', () => {
+    it('posts to /projects/:id/skills', async () => {
+        mockOk({ data: {} });
+        await api.addProjectSkill('p1', { skillId: 's1' });
+        expect(lastOpts().method).toBe('POST');
+        expect(lastUrl()).toContain('/projects/p1/skills');
     });
 });
 

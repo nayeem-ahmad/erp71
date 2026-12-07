@@ -7,6 +7,7 @@ export const JOB_NAMES = {
     BILLING_RETRY: 'billing.retry-failed-payments',
     BILLING_DUNNING: 'billing.dunning',
     BILLING_PERIOD_FEES: 'billing.post-subscription-period-fees',
+    PLATFORM_MRR_SNAPSHOT: 'platform.mrr-snapshot',
     NOTIFICATIONS_EXPIRY_WARNINGS: 'notifications.subscription-expiry-warnings',
     NOTIFICATIONS_LOW_STOCK: 'notifications.low-stock-alerts',
     NOTIFICATIONS_WEEKLY: 'notifications.weekly-reports',
@@ -32,6 +33,9 @@ export const JOB_NAMES = {
     ANOMALY_DIGEST: 'alerts.daily-anomaly-digest',
     RECORD_HISTORY_PURGE: 'record-history.purge-expired',
     MEET71_SSO_SWEEP: 'meet71.sso-sweep',
+    MEETING_ACTION_REMINDERS: 'meetings.action-reminders',
+    CHEQUE_DUE_REMINDERS: 'tools.cheque-due-reminders',
+    BUSINESS_DOCUMENT_EXPIRY: 'tools.business-document-expiry',
 } as const;
 
 export type JobName = (typeof JOB_NAMES)[keyof typeof JOB_NAMES];
@@ -121,6 +125,8 @@ export const JOB_REGISTRY: JobDefinition[] = [
     { name: JOB_NAMES.BILLING_RETRY, label: 'Billing: retry failed payments', schedule: '0 2 * * *', maxIntervalMs: DAY + 2 * HOUR },
     { name: JOB_NAMES.BILLING_DUNNING, label: 'Billing: dunning', schedule: '0 3 * * *', maxIntervalMs: DAY + 2 * HOUR },
     { name: JOB_NAMES.BILLING_PERIOD_FEES, label: 'Billing: post subscription period fees', schedule: '0 4 * * *', maxIntervalMs: DAY + 2 * HOUR },
+    // Late in the Dhaka day so the row records the day's closing state.
+    { name: JOB_NAMES.PLATFORM_MRR_SNAPSHOT, label: 'Platform KPIs: record each tenant’s MRR', schedule: '50 23 * * *', maxIntervalMs: DAY + 2 * HOUR },
     { name: JOB_NAMES.NOTIFICATIONS_EXPIRY_WARNINGS, label: 'Notifications: subscription expiry warnings', schedule: '0 14 * * *', maxIntervalMs: DAY + 2 * HOUR },
     { name: JOB_NAMES.NOTIFICATIONS_LOW_STOCK, label: 'Notifications: low stock alerts', schedule: '0 13 * * *', maxIntervalMs: DAY + 2 * HOUR },
     { name: JOB_NAMES.NOTIFICATIONS_WEEKLY, label: 'Notifications: weekly reports', schedule: '0 13 * * 1', maxIntervalMs: 7 * DAY + 2 * HOUR },
@@ -142,4 +148,7 @@ export const JOB_REGISTRY: JobDefinition[] = [
     { name: JOB_NAMES.ANOMALY_DIGEST, label: 'Alerts: daily anomaly digest', schedule: '30 20 * * *', maxIntervalMs: DAY + 2 * HOUR },
     { name: JOB_NAMES.RECORD_HISTORY_PURGE, label: 'Record history: purge rows past retention', schedule: '45 1 * * *', maxIntervalMs: DAY + 2 * HOUR },
     { name: JOB_NAMES.MEET71_SSO_SWEEP, label: 'Meet71: sweep expired SSO codes', schedule: '*/5 * * * *', maxIntervalMs: 15 * 60 * 1000 },
+    { name: JOB_NAMES.MEETING_ACTION_REMINDERS, label: 'Meetings: action reminders', schedule: '0 9 * * *', maxIntervalMs: DAY + 2 * HOUR },
+    { name: JOB_NAMES.CHEQUE_DUE_REMINDERS, label: 'Tools: post-dated cheque reminders', schedule: '0 9 * * *', maxIntervalMs: DAY + 2 * HOUR },
+    { name: JOB_NAMES.BUSINESS_DOCUMENT_EXPIRY, label: 'Tools: licence and document expiry reminders', schedule: '5 9 * * *', maxIntervalMs: DAY + 2 * HOUR },
 ];

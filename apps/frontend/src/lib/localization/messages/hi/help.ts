@@ -82,6 +82,10 @@ export const helpMessages = {
                     q: "ग्राहक भुगतान और मेयादोत्तीर्ण बकाया कहाँ प्रबंधित करूँ?",
                     a: "बकाया के विरुद्ध प्राप्त धन दर्ज करने के लिए बिक्री → ग्राहक भुगतान, प्रति ग्राहक चालू विवरण के लिए बिक्री → ग्राहक खाता-बही, और कौन कितना और कब से बकाया रखता है यह देखने के लिए ड्यू एजिंग रिपोर्ट (बिक्री → ग्राहक के अंतर्गत) उपयोग करें।",
                 },
+                {
+                    q: 'Can I ask the assistant for today\'s Daily Report / open tills / invoice lines / Mushak 6.2 / write-offs / an exchange or warranty claim?',
+                    a: 'Yes. Ask it for today\'s Daily Report (Sales → Daily Report), whether tills are still open (Sales → Cashier Sessions), which invoices a figure came from (Sales → Sales Line Items or Purchases → Purchase Line Items), Mushak 6.2 VAT totals (Sales → Mushak books), customer debts written off (Sales → Bad Debts), or an exchange or warranty claim (Sales → Sales Exchanges / Warranty Claims). It looks those up; it cannot change them.',
+                },
             ],
         },
         inventory: {
@@ -125,6 +129,10 @@ export const helpMessages = {
                 {
                     q: "आपूर्तिकर्ताओं को कैसे भुगतान करूँ और अपना बकाया कैसे देखूँ?",
                     a: "खरीद → आपूर्तिकर्ता भुगतान के अंतर्गत भुगतान दर्ज करें — आप भुगतान कर या प्राप्त कर सकते हैं, किसी भुगतान को विशिष्ट बिलों में बाँट सकते हैं, और बची राशि बाद में बाँटने के लिए अग्रिम छोड़ सकते हैं। खरीद → आपूर्तिकर्ता खाता-बही हर आपूर्तिकर्ता का चालू शेष दिखाती है, और हर आपूर्तिकर्ता का बिलिंग सारांश और क्रेडिट खाता-बही भी है।",
+                },
+                {
+                    q: 'Can the AI assistant see import shipments, LCs, and duty?',
+                    a: 'Yes. Ask which shipments are still open, which LCs expire soon, or how much duty you paid, and it reads Purchase → Import shipments, the LC register, and the Import duty report. Recording a shipment or paying a duty still happens on those pages.',
                 },
             ],
         },
@@ -170,6 +178,10 @@ export const helpMessages = {
                     q: "फ़ॉलो-अप और बातचीत कैसे काम करते हैं?",
                     a: "फ़ॉलो-अप (CRM → फ़ॉलो-अप) रिमाइंडर की एक ही कतार है — सामान्य, वसूली, जन्मदिन या पुनःऑर्डर — जो ग्राहक या लीड के विवरण पृष्ठ से बनती है, और जन्मदिन तथा पुनःऑर्डर रिमाइंडर अपने आप भी बनते हैं। बातचीत (CRM → बातचीत) आपकी पूरी टीम की लीड पर दर्ज हर संपर्क (कॉल, SMS, WhatsApp, मुलाक़ात इत्यादि) का केवल-पढ़ने योग्य, फ़िल्टर करने योग्य लॉग है; नई बातचीत लीड के विवरण पृष्ठ से दर्ज करें।",
                 },
+                {
+                    q: 'Can the AI assistant see leads, campaigns, follow-ups, and contacts?',
+                    a: 'Yes. Ask how many open leads you have, which campaigns went out, which follow-ups are overdue, or who is in the contact book, and it reads CRM → Leads, Campaigns, Follow-ups, and Contacts. Creating a lead or marking a follow-up done still happens on those pages.',
+                },
             ],
         },
         manufacturing: {
@@ -187,6 +199,10 @@ export const helpMessages = {
                 {
                     q: "कार्य लागत और विक्रय मूल्य कैसे निकाला जाता है?",
                     a: "पूरा होने पर सामग्री लागत हर घटक की नवीनतम लागत से ली जाती है, और आप और लागत लाइनें जोड़ सकते हैं (श्रम, छपाई, परिवहन, ऊपरी व्यय इत्यादि), चाहें तो किसी सेवा खरीद बिल से। फिर कार्य कुल लागत और प्रति इकाई लागत दिखाता है, और पूर्ण कार्यों के लिए मूल्य निर्धारण पैनल लागत-जोड़ विक्रय मूल्य सुझाता है जिसे आप उत्पाद पर लागू कर सकते हैं।",
+                },
+                {
+                    q: 'Can the AI assistant see production jobs, manufactured-product P&L, and BOMs?',
+                    a: 'Yes. Ask what is in production, job cost, whether manufactured products are making money, or what BOMs you have, and it reads Production Jobs, Manufactured product P&L, manufacturing analytics, and Bills of materials. Starting or completing a job still happens on those pages.',
                 },
             ],
         },
@@ -206,6 +222,18 @@ export const helpMessages = {
                     q: "वेतन कैसे दूँ?",
                     a: "HR → वेतन भुगतान → \"वेतन दें\" उपयोग करें, कर्मचारी और वेतन अवधि चुनें, और राशि (उनके मूल वेतन से पहले से भरी) व विधि दर्ज करें। हर भुगतान एक लेखांकन वाउचर दर्ज करता है (वेतन देय डेबिट, भुगतान खाता क्रेडिट)। भुगतान एकल सपाट राशि हैं — अभी कोई पेस्लिप या भत्ता/कटौती विवरण नहीं है।",
                 },
+                {
+                    q: 'Can the AI assistant see leave balance, attendance, and the hiring pipeline?',
+                    a: 'Yes. Ask who has leave left, what attendance looks like this month, or who is in the hiring pipeline, and it reads HR → Leave Balance & Liability, Attendance Summary, and Recruitment applications. Approving leave or hiring someone still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see the wages register, tax, PF, and payroll cost?',
+                    a: 'Yes. Ask for the wages register, tax withheld, provident fund contributions, or what payroll cost, and it reads HR → Wages Register, Tax Deduction Statement, Provident Fund Register, and Payroll Cost Summary. Running payroll still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see items waiting on me to approve?',
+                    a: 'Yes. Ask what is waiting on you, and it reads CRM → Approvals inbox (leave requests, expense claims, and other kinds you may decide). Deciding still happens on that page — the assistant is read-only. Approvals inbox needs Manage HR.',
+                },
             ],
         },
         aiAssistant: {
@@ -214,11 +242,11 @@ export const helpMessages = {
             faqs: [
                 {
                     q: "AI बिज़नेस असिस्टेंट क्या है और इसे कैसे खोलूँ?",
-                    a: "यह एक चैट पैनल है — \"बिज़नेस असिस्टेंट से पूछें\" वाला रोबोट आइकन — जो आपके अपने डेटा के बारे में प्रश्नों का उत्तर देता है: बिक्री, स्टॉक, ग्राहक, प्राप्य और बहुत कुछ। यह पूरी तरह केवल-पढ़ने वाला है: यह चीज़ें देख और समझा सकता है, पर कुछ बदल नहीं सकता। सहायक Premium प्लान की सुविधा है, इसलिए आइकन तभी दिखता है जब आपके प्लान में यह शामिल हो।",
+                    a: "यह एक चैट पैनल है — \"बिज़नेस असिस्टेंट से पूछें\" वाला रोबोट आइकन — जो आपके अपने डेटा के बारे में प्रश्नों का उत्तर देता है: बिक्री, स्टॉक, ग्राहक, प्राप्य और बहुत कुछ। यह आपकी बात से टास्क या लीड भी तैयार कर सकता है; आप कार्ड देखकर सेव दबाने तक कुछ सेव नहीं होता। इसके अलावा यह कुछ बदल नहीं सकता। सहायक Premium प्लान की सुविधा है, इसलिए आइकन तभी दिखता है जब आपके प्लान में यह शामिल हो।",
                 },
                 {
                     q: "यह वास्तव में क्या देख सकता है, और क्या उत्तरों पर भरोसा किया जा सकता है?",
-                    a: "पूछें \"आप क्या कर सकते हैं?\" और यह आपकी शाखाएँ, आपके रिकॉर्ड कितने पीछे तक जाते हैं, और कौन-से टूल यह उपयोग कर सकता है बताता है — इसलिए खाली उत्तर का अर्थ खाली अवधि है, टूटी क्वेरी नहीं। हर उत्तर अपने स्रोत सूचीबद्ध करता है (ठीक वे रिपोर्ट और तिथि सीमाएँ जो उसने उपयोग कीं) ताकि आप जाँच सकें। आप इससे असामान्य लेन-देन जाँचने को भी कह सकते हैं — लागत से कम बिक्री, दोहरे चालान, बड़े मूल्य विचलन — और यदि कोई जाँच पूरी न हो सकी तो यह आपको बताएगा, यह नहीं जताएगा कि सब ठीक है।",
+                    a: "पूछें \"आप क्या कर सकते हैं?\" और यह आपकी शाखाएँ, आपके रिकॉर्ड कितने पीछे तक जाते हैं, और कौन-से टूल यह उपयोग कर सकता है बताता है — इसलिए खाली उत्तर का अर्थ खाली अवधि है, टूटी क्वेरी नहीं। हर उत्तर अपने स्रोत सूचीबद्ध करता है (ठीक वे रिपोर्ट और तिथि सीमाएँ जो उसने उपयोग कीं) ताकि आप जाँच सकें। आप इससे असामान्य लेन-देन जाँचने को भी कह सकते हैं — लागत से कम बिक्री, दोहरे चालान, बड़े मूल्य विचलन — और यदि कोई जाँच पूरी न हो सकी तो यह आपको बताएगा, यह नहीं जताएगा कि सब ठीक है। It can also look up the Daily Report for a branch, today's open and closed tills, invoice and bill lines, Mushak 6.2 totals, written-off customer debts, sales exchanges, warranty claims, online storefront orders, storefront pages and menu, production jobs, manufactured-product P&L and bills of materials, import shipments, the LC register and duty, CRM leads, campaigns, follow-ups and contacts, the approvals inbox, leave balance and attendance, recruitment, and the wages, tax, PF and payroll-cost registers.",
                 },
                 {
                     q: "AI क्रेडिट क्या हैं और और कैसे पाऊँ?",
@@ -267,6 +295,36 @@ export const helpMessages = {
                 {
                     q: "क्या स्टोरफ़्रंट ऑर्डर अपने आप मेरा स्टॉक घटाते हैं?",
                     a: "अभी नहीं। स्टोरफ़्रंट ऑर्डर जाँचता है कि स्टॉक उपलब्ध है पर उसे घटाता नहीं, और ऑर्डर पुष्ट करने से केवल उसकी स्थिति बदलती है — आप स्वयं पूर्ति करते और इन्वेंट्री समायोजित करते हैं। ऑनलाइन ऑर्डर के लिए स्वचालित इन्वेंट्री कटौती भविष्य के रिलीज़ के लिए हमारे रोडमैप पर है।",
+                },
+                {
+                    q: 'Can the AI assistant see my online orders?',
+                    a: 'Yes. Ask the assistant about pending online orders or who ordered what, and it reads Storefront → Online Orders. It is read-only — confirming or cancelling an order still happens on that page.',
+                },
+                {
+                    q: 'Can the AI assistant see storefront pages and the menu?',
+                    a: 'Yes. Ask which pages are on the shop or what is in the storefront menu, and it reads Storefront → Pages and Storefront → Menu. Publishing a page or rearranging the menu still happens on those pages.',
+                },
+            ],
+        },
+        meetings: {
+            title: 'मीटिंग और मिनट्स',
+            icon: '📝',
+            faqs: [
+                {
+                    q: 'मीटिंग मिनट्स कैसे लिखूँ?',
+                    a: 'Tools → Meetings खोलें और New meeting पर क्लिक करें। शीर्षक, तारीख और उपस्थित भरें, फिर प्रत्येक चर्चा जोड़ें — शीर्षक, नोट्स, वैकल्पिक निर्णय, और उससे निकले एक्शन पॉइंट। लिखते समय ड्राफ्ट सहेजें; मिनट तैयार हों तो Finalize करें। ड्राफ्ट कभी ईमेल नहीं भेजते।',
+                },
+                {
+                    q: 'एक्शन पॉइंट और रिमाइंडर कैसे काम करते हैं?',
+                    a: 'हर एक्शन पॉइंट एक चर्चा के नीचे होता है, एक जिम्मेदार व्यक्ति और एक अंतिम तिथि के साथ। वह टीम सदस्य या बाहरी व्यक्ति (नाम और ईमेल) हो सकता है। Finalize के बाद जिम्मेदारों को सूचित किया जाता है। हर सुबह 09:00 बांग्लादेश समय पर सिस्टम अंतिम तिथि से एक दिन पहले रिमाइंडर ईमेल करता है, फिर देरी के अगले दिन और पूरा होने तक साप्ताहिक। रद्द मीटिंग के रिमाइंडर रुक जाते हैं। मिनट लॉक होने के बाद भी जिम्मेदार अपने पॉइंट पूरे कर सकते हैं।',
+                },
+                {
+                    q: 'मिनट्स कैसे साझा या प्रिंट करूँ?',
+                    a: 'अंतिम मीटिंग पर Print से A4 प्रति (मिनट टेबल और हस्ताक्षर पंक्तियाँ) लें, Share से बाद में रद्द करने योग्य सिर्फ़-पढ़ने का सार्वजनिक लिंक बनाएँ, या Email minutes से उपस्थितों को टेबल भेजें। ड्राफ्ट DRAFT वॉटरमार्क के साथ छपता है।',
+                },
+                {
+                    q: 'मीटिंग कौन देख सकता है?',
+                    a: 'आयोजक, उपस्थित और जिन्हें एक्शन पॉइंट मिला है वे खोल सकते हैं। "view all meetings" अनुमति (मालिक और एडमिन) हर मीटिंग दिखाती है। My action points आपकी सूची है; All action points के लिए view-all चाहिए। Meetings अब Tools के अंतर्गत है, और केवल-अकाउंटिंग दुकानों को यह नहीं मिलता।',
                 },
             ],
         },

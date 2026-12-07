@@ -4,6 +4,7 @@ import { PlatformSettingsService } from '../platform-settings/platform-settings.
 import { CircuitBreakerRegistry } from '../system-health/resilience/circuit-breaker.registry';
 import { TenantMessagingIdentityService } from '../tenant-messaging/tenant-messaging-identity.service';
 import { SmsCreditService } from '../sms/sms-credit.service';
+import { TenantSmtpService, TenantSmtpError } from '../tenant-messaging/tenant-smtp.service';
 import { InsufficientMessagingCreditsError } from '../sms/messaging-channel';
 
 describe('EmailService', () => {
@@ -29,6 +30,11 @@ describe('EmailService', () => {
         consume: jest.fn().mockResolvedValue({ allowed: true, balance: 99 }),
     };
 
+    const tenantSmtp = {
+        resolve: jest.fn().mockResolvedValue(null),
+        deliver: jest.fn().mockResolvedValue(undefined),
+    };
+
     beforeEach(async () => {
         process.env = { ...originalEnv };
         global.fetch = jest.fn();
@@ -40,6 +46,7 @@ describe('EmailService', () => {
                 { provide: CircuitBreakerRegistry, useValue: breakers },
                 { provide: TenantMessagingIdentityService, useValue: tenantIdentity },
                 { provide: SmsCreditService, useValue: credits },
+                { provide: TenantSmtpService, useValue: tenantSmtp },
             ],
         }).compile();
 
@@ -50,6 +57,74 @@ describe('EmailService', () => {
         global.fetch = originalFetch;
         process.env = originalEnv;
         jest.clearAllMocks();
+        tenantSmtp.resolve.mockResolvedValue(null);
+    });
+
+    describe("a shop's own mail server", () => {
+        const ownServer = {
+            host: 'smtp.shop.example',
+            port: 587,
+            security: 'starttls',
+            username: 'hello@shop.example',
+            password: 'secret',
+            fromEmail: 'hello@shop.example',
+            fromName: 'Shop',
+            replyTo: null,
+        };
+
+        beforeEach(() => {
+            process.env.BREVO_API_KEY = 'xkeysib-platform';
+            tenantSmtp.resolve.mockImplementation(async (id: string | null) => (id === 'tenant-1' ? ownServer : null));
+        });
+
+        it('carries a metered shop message without spending a credit', async () => {
+            await service.sendCustom('c@example.com', 'Hi', '<p>Hi</p>', { tenantId: 'tenant-1' });
+
+            expect(tenantSmtp.deliver).toHaveBeenCalledWith('tenant-1', ownServer, {
+                to: 'c@example.com',
+                subject: 'Hi',
+                html: '<p>Hi</p>',
+            });
+            expect(credits.consume).not.toHaveBeenCalled();
+            expect(global.fetch).not.toHaveBeenCalled();
+        });
+
+        it('carries a receipt that names only the billed tenant', async () => {
+            await service.sendBillingInvoice('c@example.com', 'Shop', 100, 'BDT', undefined, {
+                billTenantId: 'tenant-1',
+                purpose: 'Sale receipt',
+            });
+
+            expect(tenantSmtp.deliver).toHaveBeenCalledTimes(1);
+            expect(credits.consume).not.toHaveBeenCalled();
+        });
+
+        it('never carries platform mail', async () => {
+            (global.fetch as jest.Mock).mockResolvedValue({ ok: true, status: 201, text: async () => '' });
+            await service.sendPasswordReset('owner@shop.example', 'token');
+
+            expect(tenantSmtp.resolve).toHaveBeenCalledWith(null);
+            expect(tenantSmtp.deliver).not.toHaveBeenCalled();
+            expect(global.fetch).toHaveBeenCalledWith('https://api.brevo.com/v3/smtp/email', expect.anything());
+        });
+
+        it('surfaces the server failure instead of falling back to the platform', async () => {
+            tenantSmtp.deliver.mockRejectedValueOnce(new TenantSmtpError('The server rejected the username or password.'));
+
+            await expect(
+                service.sendCustom('c@example.com', 'Hi', '<p>Hi</p>', { tenantId: 'tenant-1' }),
+            ).rejects.toThrow('The server rejected the username or password.');
+            expect(global.fetch).not.toHaveBeenCalled();
+        });
+
+        it('swallows the failure for fire-and-forget mail', async () => {
+            tenantSmtp.deliver.mockRejectedValueOnce(new TenantSmtpError('down'));
+
+            await expect(
+                service.sendBillingInvoice('c@example.com', 'Shop', 100, 'BDT', undefined, { billTenantId: 'tenant-1' }),
+            ).resolves.toBeUndefined();
+            expect(global.fetch).not.toHaveBeenCalled();
+        });
     });
 
     it('sends verification email via Brevo API when SMTP_PASS is an API key', async () => {
@@ -190,6 +265,22 @@ describe('EmailService', () => {
             await service.sendBillingInvoice('owner@example.com', 'Shop', 500, 'BDT');
 
             expect(credits.consume).not.toHaveBeenCalled();
+        });
+
+        it('sendOperational uses the tenant sender and does not bill credits', async () => {
+            tenantIdentity.resolveEmailIdentity.mockResolvedValueOnce({
+                from: 'hello@shop.com',
+                fromName: 'Shop BD',
+                replyTo: 'support@shop.com',
+            });
+
+            await service.sendOperational('staff@shop.com', 'Minutes', '<p>Hi</p>', { tenantId: 'tenant-1' });
+
+            expect(credits.consume).not.toHaveBeenCalled();
+            expect(tenantIdentity.resolveEmailIdentity).toHaveBeenCalledWith('tenant-1');
+            const body = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body);
+            expect(body.sender).toEqual({ email: 'hello@shop.com', name: 'Shop BD' });
+            expect(body.subject).toBe('Minutes');
         });
 
         it('sendMeet71Invite is unbilled platform mail', async () => {

@@ -82,6 +82,10 @@ export const helpMessages = {
                     q: "گاہکوں کی ادائیگیاں اور بقایا رقوم کہاں سنبھالوں؟",
                     a: "بقایا کے مقابل موصول رقم درج کرنے کے لیے فروخت → گاہک کی ادائیگیاں، ہر گاہک کے چلتے گوشوارے کے لیے فروخت → گاہک کا کھاتہ، اور کون کتنا اور کب سے واجب الادا رکھتا ہے یہ دیکھنے کے لیے واجب الادا مدت کی رپورٹ (فروخت → گاہک کے تحت) استعمال کریں۔",
                 },
+                {
+                    q: 'Can I ask the assistant for today\'s Daily Report / open tills / invoice lines / Mushak 6.2 / write-offs / an exchange or warranty claim?',
+                    a: 'Yes. Ask it for today\'s Daily Report (Sales → Daily Report), whether tills are still open (Sales → Cashier Sessions), which invoices a figure came from (Sales → Sales Line Items or Purchases → Purchase Line Items), Mushak 6.2 VAT totals (Sales → Mushak books), customer debts written off (Sales → Bad Debts), or an exchange or warranty claim (Sales → Sales Exchanges / Warranty Claims). It looks those up; it cannot change them.',
+                },
             ],
         },
         inventory: {
@@ -125,6 +129,10 @@ export const helpMessages = {
                 {
                     q: "سپلائرز کو ادائیگی کیسے کروں اور اپنے واجبات کیسے دیکھوں؟",
                     a: "ادائیگیاں خریداری → سپلائر ادائیگی کے تحت درج کریں — آپ ادا یا وصول کر سکتے ہیں، ایک ادائیگی کو مخصوص بلوں میں تقسیم کر سکتے ہیں، اور بچی ہوئی رقم بعد میں تقسیم کے لیے پیشگی چھوڑ سکتے ہیں۔ خریداری → سپلائر کھاتہ ہر سپلائر کا چلتا بیلنس دکھاتا ہے، اور ہر سپلائر کے پاس بلنگ خلاصہ اور ادھار کھاتہ بھی ہوتا ہے۔",
+                },
+                {
+                    q: 'Can the AI assistant see import shipments, LCs, and duty?',
+                    a: 'Yes. Ask which shipments are still open, which LCs expire soon, or how much duty you paid, and it reads Purchase → Import shipments, the LC register, and the Import duty report. Recording a shipment or paying a duty still happens on those pages.',
                 },
             ],
         },
@@ -170,6 +178,10 @@ export const helpMessages = {
                     q: "فالو اپ اور گفتگو کیسے کام کرتے ہیں؟",
                     a: "فالو اپ (CRM → فالو اپ) یاد دہانیوں کی ایک ہی قطار ہے — عمومی، وصولی، سالگرہ یا دوبارہ آرڈر — جو گاہک یا لیڈ کے تفصیلی صفحے سے بنتی ہے، جبکہ سالگرہ اور دوبارہ آرڈر کی یاد دہانیاں خودکار بھی بنتی ہیں۔ گفتگو (CRM → گفتگو) پوری ٹیم کی جانب سے لیڈز پر درج ہر رابطے (کال، SMS، WhatsApp، ملاقات وغیرہ) کا صرف پڑھنے کے قابل، قابلِ فلٹر ریکارڈ ہے؛ نئی گفتگو لیڈ کے تفصیلی صفحے سے درج کی جاتی ہے۔",
                 },
+                {
+                    q: 'Can the AI assistant see leads, campaigns, follow-ups, and contacts?',
+                    a: 'Yes. Ask how many open leads you have, which campaigns went out, which follow-ups are overdue, or who is in the contact book, and it reads CRM → Leads, Campaigns, Follow-ups, and Contacts. Creating a lead or marking a follow-up done still happens on those pages.',
+                },
             ],
         },
         manufacturing: {
@@ -187,6 +199,10 @@ export const helpMessages = {
                 {
                     q: "کام کی لاگت اور فروخت کی قیمت کیسے شمار ہوتی ہے؟",
                     a: "مکمل ہونے پر ہر جزو کی تازہ ترین لاگت سے مادی لاگت محفوظ ہو جاتی ہے، اور آپ مزید لاگت کی سطریں شامل کر سکتے ہیں (مزدوری، چھپائی، نقل و حمل، اوپری اخراجات وغیرہ)، چاہیں تو کسی خدماتی خریداری بل سے۔ پھر کام کی کل لاگت اور فی یونٹ لاگت نظر آتی ہے، اور مکمل کاموں کے لیے ایک قیمتی پینل لاگت پر منافع جوڑ کر فروخت کی قیمت تجویز کرتا ہے جسے آپ پروڈکٹ پر لاگو کر سکتے ہیں۔",
+                },
+                {
+                    q: 'Can the AI assistant see production jobs, manufactured-product P&L, and BOMs?',
+                    a: 'Yes. Ask what is in production, job cost, whether manufactured products are making money, or what BOMs you have, and it reads Production Jobs, Manufactured product P&L, manufacturing analytics, and Bills of materials. Starting or completing a job still happens on those pages.',
                 },
             ],
         },
@@ -206,6 +222,18 @@ export const helpMessages = {
                     q: "تنخواہیں کیسے ادا کروں؟",
                     a: "HR → تنخواہ کی ادائیگیاں → ”تنخواہ ادا کریں“ استعمال کریں، ملازم اور مدت منتخب کریں، اور رقم (اُن کی بنیادی تنخواہ سے پہلے سے بھری ہوئی) اور طریقہ درج کریں۔ ہر ادائیگی ایک اکاؤنٹنگ واؤچر درج کرتی ہے (تنخواہ واجب الادا ڈیبٹ، ادائیگی کھاتہ کریڈٹ)۔ ادائیگیاں یکمشت رقم ہیں — ابھی تنخواہ کی پرچی یا الاؤنس/کٹوتی کی تفصیل نہیں ہے۔",
                 },
+                {
+                    q: 'Can the AI assistant see leave balance, attendance, and the hiring pipeline?',
+                    a: 'Yes. Ask who has leave left, what attendance looks like this month, or who is in the hiring pipeline, and it reads HR → Leave Balance & Liability, Attendance Summary, and Recruitment applications. Approving leave or hiring someone still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see the wages register, tax, PF, and payroll cost?',
+                    a: 'Yes. Ask for the wages register, tax withheld, provident fund contributions, or what payroll cost, and it reads HR → Wages Register, Tax Deduction Statement, Provident Fund Register, and Payroll Cost Summary. Running payroll still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see items waiting on me to approve?',
+                    a: 'Yes. Ask what is waiting on you, and it reads CRM → Approvals inbox (leave requests, expense claims, and other kinds you may decide). Deciding still happens on that page — the assistant is read-only. Approvals inbox needs Manage HR.',
+                },
             ],
         },
         aiAssistant: {
@@ -214,11 +242,11 @@ export const helpMessages = {
             faqs: [
                 {
                     q: "AI بزنس اسسٹنٹ کیا ہے اور اسے کیسے کھولوں؟",
-                    a: "یہ ایک چیٹ پینل ہے — ”بزنس اسسٹنٹ سے پوچھیں“ والا روبوٹ آئیکن — جو آپ کے اپنے ڈیٹا کے بارے میں سوالوں کے جواب دیتا ہے: فروخت، اسٹاک، گاہک، وصولیاں وغیرہ۔ یہ سختی سے صرف پڑھنے کے لیے ہے: یہ چیزیں دیکھ اور سمجھا سکتا ہے، مگر کچھ تبدیل نہیں کر سکتا۔ اسسٹنٹ پریمیم پلان کی سہولت ہے، اس لیے آئیکن اسی وقت نظر آتا ہے جب آپ کے پلان میں شامل ہو۔",
+                    a: "یہ ایک چیٹ پینل ہے — ”بزنس اسسٹنٹ سے پوچھیں“ والا روبوٹ آئیکن — جو آپ کے اپنے ڈیٹا کے بارے میں سوالوں کے جواب دیتا ہے: فروخت، اسٹاک، گاہک، وصولیاں وغیرہ۔ یہ آپ کی بات سے ٹاسک یا لیڈ بھی تیار کر سکتا ہے؛ آپ کارڈ دیکھ کر محفوظ دبانے تک کچھ محفوظ نہیں ہوتا۔ اس کے علاوہ یہ کچھ تبدیل نہیں کر سکتا۔ اسسٹنٹ پریمیم پلان کی سہولت ہے، اس لیے آئیکن اسی وقت نظر آتا ہے جب آپ کے پلان میں شامل ہو۔",
                 },
                 {
                     q: "یہ اصل میں کیا دیکھ سکتا ہے، اور کیا جوابات پر بھروسہ کیا جا سکتا ہے؟",
-                    a: "پوچھیں ”تم کیا کر سکتے ہو؟“ اور یہ آپ کی شاخیں، آپ کے ریکارڈ کتنے پرانے ہیں، اور کون سے اوزار استعمال کر سکتا ہے، سب بتا دیتا ہے — یعنی خالی جواب کا مطلب خالی مدت ہے، ٹوٹی ہوئی کوئری نہیں۔ ہر جواب اپنے ذرائع (استعمال کی گئی عین رپورٹس اور مدت) دکھاتا ہے تاکہ آپ تصدیق کر سکیں۔ آپ اس سے غیر معمولی لین دین بھی جانچنے کو کہہ سکتے ہیں — لاگت سے کم فروخت، دہرے انوائس، قیمت میں بڑے فرق — اور اگر کوئی جانچ مکمل نہ ہو سکے تو یہ بتا دیتا ہے، سب ٹھیک ہونے کا تاثر نہیں دیتا۔",
+                    a: "پوچھیں ”تم کیا کر سکتے ہو؟“ اور یہ آپ کی شاخیں، آپ کے ریکارڈ کتنے پرانے ہیں، اور کون سے اوزار استعمال کر سکتا ہے، سب بتا دیتا ہے — یعنی خالی جواب کا مطلب خالی مدت ہے، ٹوٹی ہوئی کوئری نہیں۔ ہر جواب اپنے ذرائع (استعمال کی گئی عین رپورٹس اور مدت) دکھاتا ہے تاکہ آپ تصدیق کر سکیں۔ آپ اس سے غیر معمولی لین دین بھی جانچنے کو کہہ سکتے ہیں — لاگت سے کم فروخت، دہرے انوائس، قیمت میں بڑے فرق — اور اگر کوئی جانچ مکمل نہ ہو سکے تو یہ بتا دیتا ہے، سب ٹھیک ہونے کا تاثر نہیں دیتا۔ It can also look up the Daily Report for a branch, today's open and closed tills, invoice and bill lines, Mushak 6.2 totals, written-off customer debts, sales exchanges, warranty claims, online storefront orders, storefront pages and menu, production jobs, manufactured-product P&L and bills of materials, import shipments, the LC register and duty, CRM leads, campaigns, follow-ups and contacts, the approvals inbox, leave balance and attendance, recruitment, and the wages, tax, PF and payroll-cost registers.",
                 },
                 {
                     q: "AI کریڈٹس کیا ہیں اور مزید کیسے حاصل کروں؟",
@@ -267,6 +295,36 @@ export const helpMessages = {
                 {
                     q: "کیا دکان کے آرڈرز میرا اسٹاک خودکار طور پر کم کرتے ہیں؟",
                     a: "ابھی نہیں۔ دکان کا آرڈر جانچتا ہے کہ اسٹاک دستیاب ہے مگر اسے گھٹاتا نہیں، اور آرڈر کی تصدیق صرف اس کی حالت بدلتی ہے — تکمیل اور انوینٹری کی درستی آپ خود کرتے ہیں۔ آن لائن آرڈرز پر خودکار انوینٹری کٹوتی ہمارے آئندہ منصوبے میں شامل ہے۔",
+                },
+                {
+                    q: 'Can the AI assistant see my online orders?',
+                    a: 'Yes. Ask the assistant about pending online orders or who ordered what, and it reads Storefront → Online Orders. It is read-only — confirming or cancelling an order still happens on that page.',
+                },
+                {
+                    q: 'Can the AI assistant see storefront pages and the menu?',
+                    a: 'Yes. Ask which pages are on the shop or what is in the storefront menu, and it reads Storefront → Pages and Storefront → Menu. Publishing a page or rearranging the menu still happens on those pages.',
+                },
+            ],
+        },
+        meetings: {
+            title: 'میٹنگز اور منٹس',
+            icon: '📝',
+            faqs: [
+                {
+                    q: 'میٹنگ منٹس کیسے لکھوں؟',
+                    a: 'Tools → Meetings کھولیں اور New meeting پر کلک کریں۔ عنوان، تاریخ اور حاضرین بھریں، پھر ہر مباحثہ شامل کریں — عنوان، نوٹس، اختیاری فیصلہ، اور اس سے نکلنے والے ایکشن پوائنٹس۔ لکھتے وقت مسودہ محفوظ کریں؛ منٹس تیار ہوں تو Finalize کریں۔ مسودے کبھی ای میل نہیں بھیجتے۔',
+                },
+                {
+                    q: 'ایکشن پوائنٹس اور یاد دہانیاں کیسے کام کرتی ہیں؟',
+                    a: 'ہر ایکشن پوائنٹ ایک مباحثے کے نیچے ہوتا ہے، ایک ذمہ دار شخص اور آخری تاریخ کے ساتھ۔ وہ ٹیم ممبر یا باہر کا شخص (نام اور ای میل) ہو سکتا ہے۔ Finalize کے بعد ذمہ داروں کو اطلاع ملتی ہے۔ ہر صبح 09:00 بنگلہ دیش وقت پر سسٹم آخری تاریخ سے ایک دن پہلے یاد دہانی ای میل کرتا ہے، پھر تاخیر کے اگلے دن اور مکمل ہونے تک ہفتہ وار۔ منسوخ میٹنگز کی یاد دہانیاں رک جاتی ہیں۔ منٹس لاک ہونے کے بعد بھی ذمہ دار اپنے پوائنٹ مکمل کر سکتے ہیں۔',
+                },
+                {
+                    q: 'منٹس کیسے شیئر یا پرنٹ کروں؟',
+                    a: 'حتمی میٹنگ پر Print سے A4 کاپی (منٹس ٹیبل اور دستخط کی سطریں) لیں، Share سے بعد میں منسوخ ہونے والا صرف پڑھنے کا عوامی لنک بنائیں، یا Email minutes سے حاضرین کو ٹیبل بھیجیں۔ مسودہ DRAFT واٹرمارک کے ساتھ چھپتا ہے۔',
+                },
+                {
+                    q: 'میٹنگ کون دیکھ سکتا ہے؟',
+                    a: 'منتظم، حاضرین، اور جنہیں ایکشن پوائنٹ ملا ہے وہ کھول سکتے ہیں۔ "view all meetings" اجازت (مالک اور ایڈمن) ہر میٹنگ دکھاتی ہے۔ My action points آپ کے کام کی فہرست ہے؛ All action points کے لیے view-all چاہیے۔ Meetings اب Tools کے تحت ہے، اور صرف اکاؤنٹنگ دکانوں کو یہ نہیں ملتا۔',
                 },
             ],
         },

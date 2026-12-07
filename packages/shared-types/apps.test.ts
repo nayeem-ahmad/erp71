@@ -95,6 +95,13 @@ describe('resolveAppStates', () => {
         const bookkeeper = resolveAppStates(input({ isOwner: false, permissions: ['VIEW_LEDGER', 'VIEW_PROJECTS'] }));
         expect(bookkeeper.accounting).toBe('available');
         expect(bookkeeper.projects).toBe('available');
+
+        // Meetings is not an app any more — it moved under Tools, so it has no
+        // state here. Its VIEW_MEETINGS gate is a NAV_PERMISSIONS tag now.
+        const minutesClerk = resolveAppStates(input({ isOwner: false, permissions: ['VIEW_MEETINGS'] }));
+        expect(minutesClerk).not.toHaveProperty('meetings');
+        expect(minutesClerk.tools).toBe('available');
+        expect(minutesClerk.projects).toBe('unavailable');
     });
 
     it('hides only business apps the owner switched off, and ignores ids it does not know', () => {
@@ -116,6 +123,12 @@ describe('resolveAppStates', () => {
             .map(([id]) => id)
             .sort();
         expect(shown).toEqual(['account-settings', 'accounting', 'expenses', 'help', 'support']);
+    });
+
+    it('gives every member Tools, with no permission and on every plan', () => {
+        const clerk = resolveAppStates(input({ isOwner: false, permissions: [], planFeatures: {}, planCode: 'FREE' }));
+        expect(clerk.tools).toBe('available');
+        expect(APP_REGISTRY.tools.kind).toBe('utility');
     });
 
     it('keeps the platform console out of the shop shell', () => {

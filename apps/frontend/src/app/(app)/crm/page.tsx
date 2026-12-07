@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { UserPlus, Users, Megaphone, ListChecks, MessageSquare, SlidersHorizontal, Contact, Sparkles, Inbox } from 'lucide-react';
+import { UserPlus, Users, Megaphone, ListChecks, MessageSquare, SlidersHorizontal, Contact, Sparkles, Inbox, TrendingUp, Clock, Hourglass, Activity, Filter, ArrowRightLeft, Ban, Crown, PhoneCall, Cake } from 'lucide-react';
 import ModuleHub, { type HubSectionConfig } from '@/components/ModuleHub';
 import CrmDashboard from '@/components/dashboard/CrmDashboard';
 import { useI18n } from '@/lib/i18n';
@@ -39,17 +39,39 @@ export default function CrmHubPage() {
         result.push({
             sectionKey: 'relationships',
             links: [
-                { href: routes.crm.customers, key: 'customers', icon: Users, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+                { href: routes.sales.customers, key: 'customers', icon: Users, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
             ],
         });
         if (canAccessPremiumCrm) {
+            result.push({
+                sectionKey: 'engagement',
+                links: [
+                    { href: routes.crm.campaigns, key: 'crmCampaigns', icon: Megaphone, accent: 'bg-danger-light text-danger-text border-red-200' },
+                ],
+            });
+        }
+        const reportLinks = [
+            ...(canAccessPremiumCrm
+                ? [
+                    { href: routes.crm.reports.leadSources, key: 'leadSourceReport', icon: TrendingUp, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+                    { href: routes.crm.reports.scorecard, key: 'scorecard', icon: Users, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+                    { href: routes.crm.reports.leadAging, key: 'leadAging', icon: Hourglass, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+                    { href: routes.crm.reports.activitySummary, key: 'activitySummary', icon: Activity, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+                    { href: routes.crm.reports.campaigns, key: 'campaigns', icon: Megaphone, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+                    { href: routes.crm.reports.leadFunnel, key: 'leadFunnel', icon: Filter, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+                    { href: routes.crm.reports.leadMovement, key: 'leadMovement', icon: ArrowRightLeft, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+                    { href: routes.crm.reports.lostLeads, key: 'lostLeads', icon: Ban, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+                    { href: routes.crm.reports.rfm, key: 'rfm', icon: Crown, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+                    { href: routes.crm.reports.contactCoverage, key: 'contactCoverage', icon: PhoneCall, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+                    { href: routes.crm.reports.birthdays, key: 'birthdays', icon: Cake, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+                    { href: routes.crm.reports.followUpCompliance, key: 'followUpCompliance', icon: ListChecks, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+                ]
+                : []),
+            { href: routes.crm.reports.coldCustomers, key: 'coldCustomers', icon: Clock, accent: 'bg-blue-50 text-blue-700 border-blue-100' },
+        ];
+        result.push({ sectionKey: 'reports', links: reportLinks });
+        if (canAccessPremiumCrm) {
             result.push(
-                {
-                    sectionKey: 'engagement',
-                    links: [
-                        { href: routes.crm.campaigns, key: 'crmCampaigns', icon: Megaphone, accent: 'bg-danger-light text-danger-text border-red-200' },
-                    ],
-                },
                 // One entry now: the three lookup lists and the custom fields are all
                 // tabs of CRM Setup, and two of them were previously reachable only
                 // by typing the URL.
@@ -68,6 +90,7 @@ export default function CrmHubPage() {
         pipeline: hub.pipeline,
         relationships: hub.relationships,
         engagement: hub.engagement,
+        reports: hub.reports,
         settings: hub.settings,
     }), [hub]);
 

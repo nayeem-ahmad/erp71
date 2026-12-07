@@ -37,8 +37,12 @@ export type VoiceNavTargetId =
     | 'sprints'
     | 'project-boards'
     | 'hour-logs'
+    | 'staffing'
+    | 'meetings'
+    | 'meeting-actions'
     | 'hr'
     | 'employees'
+    | 'hr-skills'
     | 'attendance'
     | 'leaves'
     | 'salary-payments';
@@ -326,6 +330,33 @@ export const VOICE_NAV_ROUTES: VoiceNavRoute[] = [
         ],
     },
     {
+        id: 'staffing',
+        path: '/projects/staffing',
+        aliases: [
+            'staffing',
+            'who is on which project',
+            'project team',
+            'স্টাফিং',
+        ],
+    },
+    {
+        id: 'meetings',
+        path: '/meetings',
+        aliases: ['meetings', 'meeting', 'meeting minutes', 'minutes', 'মিটিং', 'মিটিং মিনিট', 'mesyuarat'],
+    },
+    {
+        id: 'meeting-actions',
+        path: '/meetings/actions',
+        aliases: [
+            'my action points',
+            'action points',
+            'meeting actions',
+            'my actions',
+            'অ্যাকশন পয়েন্ট',
+            'perkara tindakan',
+        ],
+    },
+    {
         id: 'hr',
         path: '/hr',
         aliases: ['hr', 'human resources', 'এইচআর'],
@@ -334,6 +365,11 @@ export const VOICE_NAV_ROUTES: VoiceNavRoute[] = [
         id: 'employees',
         path: '/hr/employees',
         aliases: ['employees', 'employee', 'employee list', 'staff', 'কর্মচারী', 'pekerja'],
+    },
+    {
+        id: 'hr-skills',
+        path: '/hr/employees/skills',
+        aliases: ['skills', 'skill catalogue', 'employee skills', 'দক্ষতা', 'kemahiran'],
     },
     {
         id: 'attendance',

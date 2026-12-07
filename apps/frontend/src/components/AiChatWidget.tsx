@@ -7,6 +7,7 @@ import type { AiChatConversationSummary, AiChatMessage, AiChatToolCall } from '@
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useBrowserSpeechToText } from '@/hooks/useBrowserSpeechToText';
+import AiCreateDraftCard from '@/components/AiCreateDraftCard';
 import { useI18n } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
@@ -29,6 +30,11 @@ const TOOL_ROUTES: Record<string, string> = {
     top_movers: '/sales/reports/products',
     returns_analysis: '/sales/returns',
     customer_retention: '/sales/customers/reports/due-aging',
+    sales_line_items: '/sales/reports/line-items',
+    daily_report: '/sales/daily-report',
+    cashier_sessions: '/sales/cashier-sessions',
+    mushak_summary: '/sales/reports/mushak',
+    bad_debts: '/sales/customers/reports/bad-debts',
     // Inventory
     low_stock: '/inventory/reports/reorder',
     stock_on_hand: '/inventory/reports/valuation',
@@ -39,6 +45,7 @@ const TOOL_ROUTES: Record<string, string> = {
     purchase_summary: '/purchases/reports/summary',
     purchase_trend: '/purchases/reports/summary',
     purchase_breakdown: '/purchases/reports/summary',
+    purchase_line_items: '/purchases/reports/line-items',
     // Parties
     customer_lookup: '/sales/customers',
     customer_purchase_history: '/sales/customers',
@@ -55,8 +62,16 @@ const TOOL_ROUTES: Record<string, string> = {
     vat_tax_summary: '/accounting/reports/vat-tax',
     cash_position: '/accounting/reports/cashbook',
     // Operations
+    storefront_orders: '/storefront',
+    storefront_content: '/storefront/pages',
+    manufacturing_summary: '/manufacturing/jobs',
+    import_status: '/purchases/imports',
+    crm_pipeline: '/crm/leads',
     open_pipeline: '/sales/orders',
     workforce_summary: '/hr/attendance',
+    approvals_inbox: '/crm/approvals-inbox',
+    hr_reports: '/hr/reports/leave-balance',
+    hr_statutory: '/hr/reports/wages-register',
     loyalty_summary: '/sales/loyalty',
     // Help answers come from the Help Center, so that is the right page to cite.
     search_help: '/help',
@@ -319,6 +334,7 @@ export default function AiChatWidget() {
                                                 m.suggestions.s3,
                                                 m.suggestions.s4,
                                                 m.suggestions.s5,
+                                                m.suggestions.s6,
                                             ]}
                                             onPick={send}
                                         />
@@ -588,7 +604,19 @@ function MessageBubble({
                     <Markdown content={message.content} onNavigate={onNavigate} />
                 </Suspense>
             </div>
-            {message.tool_calls?.length ? <Sources calls={message.tool_calls} label={sourcesLabel} /> : null}
+            {message.tool_calls?.map((call, callIndex) => (
+                call.draft ? (
+                    <AiCreateDraftCard
+                        key={`${message.id}-draft-${callIndex}`}
+                        messageId={message.id}
+                        index={callIndex}
+                        draft={call.draft}
+                    />
+                ) : null
+            ))}
+            {message.tool_calls?.length ? (
+                <Sources calls={message.tool_calls.filter((call) => !call.draft)} label={sourcesLabel} />
+            ) : null}
         </div>
     );
 }

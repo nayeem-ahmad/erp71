@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertCircle, CalendarPlus, CheckCircle2, ClipboardList, Pencil, PhoneCall, X } from 'lucide-react';
 import { Button, Field, Input, Select, Switch, Textarea } from '@/components/ui';
 import ModalShell, { ModalHeader, ModalFooter } from '@/components/ModalShell';
@@ -8,6 +8,8 @@ import CrmActivityComposer from './CrmActivityComposer';
 import CrmMessageTemplatePicker from './CrmMessageTemplatePicker';
 import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import { isPlannedActivityOverdue } from '@/components/crm/crm-activity-layout';
+import { activityHistoryParts, formatActivityMessage } from '@/components/crm/crm-activity-message';
 import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
 import { useCanApproveCrmActivity } from '@/lib/use-can-approve-crm-activity';
@@ -59,6 +61,13 @@ type Props = {
      * looked.
      */
     onChanged?: () => void;
+    /**
+     * One activity to pick out of the timeline — the row the activities list's
+     * side panel was opened on. Stepping to the next row of the same lead moves
+     * the marker without refetching, which is what tells two calls to one lead
+     * apart.
+     */
+    highlightId?: string | null;
 };
 
 const emptyComplete = {
@@ -69,6 +78,9 @@ const emptyComplete = {
     nextDueAt: '',
     nextAssignedTo: '',
 };
+/** The activity the side panel was opened on. A ring, so an overdue card keeps its red border. */
+const highlightRing = 'ring-2 ring-blue-600 ring-offset-1';
+
 const emptyEdit = { subject: '', due_at: '', purpose: '', notes: '', assigned_to: '' };
 
 /**
@@ -100,6 +112,7 @@ export default function CrmActivityPanel({
     draft,
     onDraftConsumed,
     onChanged,
+    highlightId,
 }: Readonly<Props>) {
     const { t } = useI18n();
     const m = t.crm.activities;
@@ -163,6 +176,16 @@ export default function CrmActivityPanel({
     }, [leadId, customerId]);
 
     useEffect(() => { void load(); }, [load]);
+
+    // Brings the picked activity into view once the timeline has drawn it — a
+    // lead with a long history would otherwise leave it below the fold.
+    const listRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (loading || !highlightId) return;
+        const card = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-activity-id]') ?? [])
+            .find((el) => el.dataset.activityId === highlightId);
+        card?.scrollIntoView?.({ block: 'nearest' });
+    }, [loading, highlightId]);
 
     useEffect(() => {
         if (!draft) return;
@@ -334,7 +357,7 @@ export default function CrmActivityPanel({
     };
 
     return (
-        <div className="space-y-4">
+        <div ref={listRef} className="space-y-4">
             <div className="flex flex-wrap justify-end gap-2">
                 <Button
                     variant="secondary"
@@ -365,11 +388,13 @@ export default function CrmActivityPanel({
                             </div>
                         ) : (
                             planned.map((row) => {
-                                const overdue = Boolean(row.due_at) && new Date(row.due_at as string) < new Date();
+                                const overdue = isPlannedActivityOverdue(row.status, row.due_at);
                                 return (
                                     <div
                                         key={row.id}
-                                        className={`rounded-lg border bg-white p-3 ${overdue ? 'border-red-200' : 'border-gray-100'}`}
+                                        data-activity-id={row.id}
+                                        aria-current={row.id === highlightId ? 'true' : undefined}
+                                        className={`rounded-lg border bg-white p-3 ${overdue ? 'border-red-200' : 'border-gray-100'} ${row.id === highlightId ? highlightRing : ''}`}
                                     >
                                         <div className="flex items-start gap-3">
                                             <div className="min-w-0 flex-1">
@@ -390,7 +415,11 @@ export default function CrmActivityPanel({
                                                     {row.due_at ? `${m.due} ${formatDateTime(row.due_at)}` : m.noDate}
                                                     {row.assignee ? ` · ${row.assignee.name || row.assignee.email}` : ''}
                                                 </p>
-                                                {row.notes && <p className="text-xs text-gray-400">{row.notes}</p>}
+                                                {row.notes && (
+                                                    <p className="mt-1 text-xs text-gray-500 whitespace-pre-wrap break-words">
+                                                        {formatActivityMessage(row.notes)}
+                                                    </p>
+                                                )}
                                             </div>
                                             <div className="flex flex-shrink-0 gap-1">
                                                 <Button size="sm" onClick={() => openComplete(row)} icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
@@ -450,10 +479,15 @@ export default function CrmActivityPanel({
                                 <p className="text-sm">{m.noHistory}</p>
                             </div>
                         ) : (
-                            history.map((row) => (
+                            history.map((row) => {
+                                const parts = activityHistoryParts(row);
+                                const cancelled = row.status === 'CANCELLED' ? 'line-through' : '';
+                                return (
                                 <div
                                     key={row.id}
-                                    className={`rounded-lg border border-gray-100 bg-white p-3 ${row.status === 'CANCELLED' ? 'opacity-60' : ''}`}
+                                    data-activity-id={row.id}
+                                    aria-current={row.id === highlightId ? 'true' : undefined}
+                                    className={`rounded-lg border border-gray-100 bg-white p-3 ${row.status === 'CANCELLED' ? 'opacity-60' : ''} ${row.id === highlightId ? highlightRing : ''}`}
                                 >
                                     <div className="flex items-start gap-3">
                                         <div className="min-w-0 flex-1">
@@ -467,16 +501,26 @@ export default function CrmActivityPanel({
                                                     <span className="text-xs text-gray-400">{m.cancelled}</span>
                                                 )}
                                             </div>
-                                            {/* A logged touch has no separate title, so the summary is the
-                                                headline; a completed plan keeps the subject it was scheduled under. */}
-                                            <p className={`text-sm text-gray-800 ${row.status === 'CANCELLED' ? 'line-through' : ''}`}>
-                                                {row.subject ?? row.summary}
-                                            </p>
-                                            {row.subject && row.summary && (
-                                                <p className="mt-0.5 text-xs text-gray-500">{row.summary}</p>
+                                            {/* Title stays a one-line label. The body is the message itself,
+                                                with line breaks kept, and notes that only repeat it are dropped. */}
+                                            {parts.title && (
+                                                <p className={`text-sm font-medium text-gray-800 ${cancelled}`}>
+                                                    {parts.title}
+                                                </p>
                                             )}
-                                            {row.outcome && <p className="mt-0.5 text-xs text-gray-500">{row.outcome}</p>}
-                                            {row.notes && <p className="mt-0.5 text-xs text-gray-500">{row.notes}</p>}
+                                            {parts.body && (
+                                                <p className={`${parts.title ? 'mt-1 text-sm text-gray-700' : 'text-sm text-gray-800'} whitespace-pre-wrap break-words ${cancelled}`}>
+                                                    {parts.body}
+                                                </p>
+                                            )}
+                                            {parts.outcome && (
+                                                <p className="mt-0.5 text-xs text-gray-500">{parts.outcome}</p>
+                                            )}
+                                            {parts.notes && (
+                                                <p className="mt-1 text-xs text-gray-500 whitespace-pre-wrap break-words">
+                                                    {parts.notes}
+                                                </p>
+                                            )}
                                             <p className="mt-0.5 text-xs text-gray-400">
                                                 {row.completed_at ? formatDateTime(row.completed_at) : ''}
                                             </p>
@@ -492,7 +536,8 @@ export default function CrmActivityPanel({
                                         )}
                                     </div>
                                 </div>
-                            ))
+                                );
+                            })
                         )}
                     </section>
                 </>

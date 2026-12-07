@@ -19,6 +19,7 @@ export const OPEN_ROUTES: Record<string, string> = {
     'AiController.draftMessage': "self-scoped conversations; per-tool permission is checked in the chat service", // POST /ai/draft-message
     'AiController.parseVoiceEntry': "self-scoped conversations; per-tool permission is checked in the chat service", // POST /ai/parse-voice-entry
     'AiController.parseVoiceSale': "self-scoped conversations; per-tool permission is checked in the chat service", // POST /ai/parse-voice-sale
+    'AiController.transcribe': "self-scoped: the signed-in member's own Ask recording; the assistant switch and AI credits are checked in the service", // POST /ai/transcribe
     'AiController.chat': "self-scoped conversations; per-tool permission is checked in the chat service", // POST /ai/chat
     'AiController.chatTools': "self-scoped conversations; per-tool permission is checked in the chat service", // GET /ai/chat/tools
     'AiController.listConversations': "self-scoped conversations; per-tool permission is checked in the chat service", // GET /ai/chat/conversations
@@ -75,6 +76,7 @@ export const OPEN_ROUTES: Record<string, string> = {
     'TenantExternalSyncController.uploadSnapshot': "every handler asserts OWNER in the service (assertAllowed)", // POST /tenants/external-sync/snapshots/upload
     'TenantExternalSyncController.deleteSnapshot': "every handler asserts OWNER in the service (assertAllowed)", // DELETE /tenants/external-sync/snapshots/:id
     'FeedbackController.create': "any member may submit feedback", // POST /feedback
+    'PageTimingsController.record': "telemetry: every signed-in browser reports its own page load times; stores no user, tenant or record ids and reads nothing back", // POST /page-timings
     'InvitationsController.listMembers': "permission is enforced in the service layer, not by a decorator", // GET /invitations/members
     'InvitationsController.listPending': "permission is enforced in the service layer, not by a decorator", // GET /invitations/pending
     'InvitationsController.updateMemberRole': "permission is enforced in the service layer, not by a decorator", // PATCH /invitations/members/:userId/role
@@ -90,6 +92,14 @@ export const OPEN_ROUTES: Record<string, string> = {
     'NotificationsController.unreadCount': "self-scoped: acts only on the signed-in member’s own data", // GET /notifications/unread-count
     'NotificationsController.markAllRead': "self-scoped: acts only on the signed-in member’s own data", // PATCH /notifications/read-all
     'NotificationsController.markRead': "self-scoped: acts only on the signed-in member’s own data", // PATCH /notifications/:id/read
+    'NotesController.findAll': "self-scoped: lists only the signed-in member’s own notes in this workspace", // GET /notes
+    'NotesController.create': "self-scoped: creates a note owned by the signed-in member", // POST /notes
+    'OwnerNpsController.prompt': "self-scoped: whether to ask the signed-in owner the ERP71 recommend question; the service answers no for anyone but the owner", // GET /nps/platform/prompt
+    'OwnerNpsController.submit': "self-scoped: records only the signed-in owner's own answer; the service refuses anyone but the owner", // POST /nps/platform
+    'NotesController.uploadImage': "self-scoped: keeps a picture for the signed-in member’s own note, in the tenant’s notes folder", // POST /notes/images
+    'NotesController.findOne': "self-scoped: opens only a note the signed-in member owns", // GET /notes/:id
+    'NotesController.update': "self-scoped: edits only a note the signed-in member owns", // PATCH /notes/:id
+    'NotesController.remove': "self-scoped: deletes only a note the signed-in member owns", // DELETE /notes/:id
     'PreferencesController.get': "self-scoped: acts only on the signed-in member’s own data", // GET /preferences/me
     'PreferencesController.save': "self-scoped: acts only on the signed-in member’s own data", // PATCH /preferences/me/:section
     'PreferencesController.reset': "self-scoped: acts only on the signed-in member’s own data", // DELETE /preferences/me/:section

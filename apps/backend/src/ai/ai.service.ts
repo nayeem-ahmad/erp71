@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, InternalServerErro
 import { DatabaseService } from '../database/database.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { ProductsService } from '../products/products.service';
-import { NarrateReportDto, DraftMessageDto, ParseVoiceEntryDto, VoiceEntryType } from './ai.dto';
+import { NarrateReportDto, DraftMessageDto, ParseVoiceEntryDto, TranscribeAudioDto, VoiceEntryType } from './ai.dto';
 import {
     AI_TOKENS_PER_CREDIT,
     hasPlanEntitlement,
@@ -327,13 +327,14 @@ export class AiService {
 
         let transcript = dto.transcript?.trim() ?? '';
         if (!transcript && dto.audioBase64) {
-            transcript = await this.transcribeAudio(
+            const heard = await this.transcribeAudio(
                 tenantId,
                 dto.audioBase64,
                 dto.audioFormat ?? 'webm',
                 dto.locale,
-                entryType,
+                `voice_${entryType}_transcription`,
             );
+            transcript = heard.text;
         }
         if (!transcript) {
             throw new BadRequestException('Provide a transcript or audio recording.');
@@ -512,6 +513,72 @@ Rules:
     }
 
     /**
+     * Read a photographed purchase bill, cash memo or expense receipt.
+     *
+     * Extraction only, like the business-card scanner: nothing is saved, and
+     * the caller shows every figure in a form a person checks first. Matching
+     * the vendor and the lines to the workspace's own suppliers and products is
+     * the caller's job; this returns what is on the paper, and the credits the
+     * call cost so the screen can show the real charge beside the estimate it
+     * showed before the photo was sent.
+     */
+    async scanBill(
+        tenantId: string,
+        input: { imageBase64: string; mimeType?: string; target: 'purchase' | 'expense'; maxTokens: number },
+    ): Promise<{ fields: Record<string, unknown>; creditsUsed: number }> {
+        await this.enforceCredits(tenantId);
+
+        const { data, mimeType } = this.parseImagePayload(input.imageBase64, input.mimeType);
+        const model = await this.getVisionModel();
+        const kind = input.target === 'purchase' ? 'a supplier\'s bill or cash memo for goods bought' : 'a receipt or bill for a business expense';
+        const systemPrompt = `You read a photograph of ${kind} for a shop in Bangladesh.
+Respond with ONLY valid JSON — no markdown, no explanation.
+
+Schema:
+{
+  "vendor_name": "the shop or company that issued the bill",
+  "vendor_phone": "their phone number",
+  "vendor_address": "their address on one line",
+  "bill_number": "invoice / memo / receipt number",
+  "bill_date": "YYYY-MM-DD",
+  "lines": [{ "description": "item as written", "quantity": number, "unit_price": number, "line_total": number }],
+  "subtotal": number,
+  "discount": number,
+  "tax": number,
+  "freight": number,
+  "total": number,
+  "summary": "a few words saying what was bought or paid for"
+}
+
+Rules:
+- Omit any key you cannot read. Never invent or complete a value.
+- Amounts are Bangladeshi taka: numbers only, no ৳ or Tk, no thousands separators.
+- Read Bangla digits (০-৯) as numbers. Keep Bangla item names in Bangla.
+- "tax" is VAT/tax on the bill; "freight" is delivery, carrying, labour or van charges.
+- A date written DD/MM/YY or DD-MM-YYYY is day first. Convert it to YYYY-MM-DD.
+- If quantity is missing but a line total is shown, use quantity 1.
+- If the image is not a bill or receipt, return {"summary": "<what the image shows>"}.`;
+
+        const { message, usage, model: usedModel } = await this.postVisionChat(model, {
+            max_tokens: input.maxTokens,
+            messages: [
+                { role: 'system', content: systemPrompt },
+                {
+                    role: 'user',
+                    content: [
+                        { type: 'text', text: 'Read this bill.' },
+                        { type: 'image_url', image_url: { url: `data:${mimeType};base64,${data}` } },
+                    ],
+                },
+            ],
+        });
+
+        const creditsUsed = await this.logUsage(tenantId, `bill_scan_${input.target}`, usedModel, usage);
+        const fields = this.extractJson<Record<string, unknown>>(message.content ?? '');
+        return { fields: fields && typeof fields === 'object' ? fields : {}, creditsUsed };
+    }
+
+    /**
      * A vision round-trip that survives a text-only model being configured.
      *
      * `vision_model`, and the `default_model` it falls back to, is a free-text
@@ -669,13 +736,44 @@ Rules:
         return { draft: response };
     }
 
+    /**
+     * Whisper only, for Ask's Better Bangla option. The phone's own recognizer
+     * stays the default; this runs only after someone turns the option on.
+     *
+     * Billed from the same monthly AI credits as chat. When Whisper reports
+     * tokens, that is 1 credit per 1,000 tokens. When it reports only a length,
+     * the charge is the clip's minutes, and never less than 0.05 credits.
+     * Nothing is saved except the usage row.
+     */
+    async transcribe(
+        tenantId: string,
+        dto: TranscribeAudioDto,
+    ): Promise<{ transcript: string; credits_used: number }> {
+        const audio = dto.audioBase64?.trim() ?? '';
+        if (!audio) {
+            throw new BadRequestException('Provide an audio recording.');
+        }
+        await this.enforceCredits(tenantId);
+        const heard = await this.transcribeAudio(
+            tenantId,
+            audio,
+            dto.audioFormat?.trim() || 'm4a',
+            dto.locale,
+            'ask_transcription',
+        );
+        return {
+            transcript: heard.text,
+            credits_used: Math.round(heard.creditsUsed * 100) / 100,
+        };
+    }
+
     private async transcribeAudio(
         tenantId: string,
         audioBase64: string,
         format: string,
-        locale?: string,
-        entryType: VoiceEntryType = 'sale',
-    ): Promise<string> {
+        locale: string | undefined,
+        feature: string,
+    ): Promise<{ text: string; creditsUsed: number }> {
         if (audioBase64.length > MAX_AUDIO_BASE64_LENGTH) {
             throw new BadRequestException('Audio recording is too long. Keep it under 30 seconds.');
         }
@@ -743,7 +841,7 @@ Rules:
         await this.db.aiUsageLog.create({
             data: {
                 tenant_id: tenantId,
-                feature: `voice_${entryType}_transcription`,
+                feature,
                 model: WHISPER_MODEL,
                 input_tokens: usage.input_tokens ?? 0,
                 output_tokens: usage.output_tokens ?? 0,
@@ -752,7 +850,7 @@ Rules:
             },
         });
 
-        return text;
+        return { text, creditsUsed };
     }
 
     private extractJson<T>(raw: string): T {

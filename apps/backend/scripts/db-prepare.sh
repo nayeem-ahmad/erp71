@@ -313,6 +313,40 @@ step sync:expense-reparent \
 step sync:nav-expense-heads \
     npm run sync:nav-layout --workspace=@erp71/database -- --nodes=expenses.heads
 
+# Tools (Notes, URL Shortener, Meet71) is a new top-level utility module. A saved
+# sidebar stays frozen until these ids are merged in. Idempotent.
+step sync:nav-tools \
+    npm run sync:nav-layout --workspace=@erp71/database -- --nodes=tools,tools.notes,tools.url-shortener,tools.meet71
+
+# Meetings moved under Tools, so its ids follow the Tools step that creates the
+# parent they hang from. A saved sidebar naming the retired root `meetings` ids
+# fails validation and is served the code default instead, which needs no merge
+# at all; this covers a layout saved after the move but before these nodes.
+# Idempotent.
+step sync:nav-meetings \
+    npm run sync:nav-layout --workspace=@erp71/database -- --nodes=tools.meetings,tools.meetings.list,tools.meetings.actions,tools.meetings.actions-all
+
+# The 2026-11-22 tools: Cheques, Price checker, Documents, Scan a bill and the
+# Bijoy converter, five new leaves under Tools. Idempotent.
+step sync:nav-tools-2026-11 \
+    npm run sync:nav-layout --workspace=@erp71/database -- --nodes=tools.cheques,tools.price-checker,tools.documents,tools.bill-scan,tools.bijoy
+
+# The 2026-11-23 helpers: Calculators, Unit converter, Amount in words and
+# Note counter, four more leaves under Tools. Idempotent.
+step sync:nav-tools-2026-11b \
+    npm run sync:nav-layout --workspace=@erp71/database -- --nodes=tools.calculators,tools.unit-converter,tools.amount-words,tools.note-counter
+
+# Sign71 neighbor: Tools → Sign opens sign.erp71.com. New leaf. Idempotent.
+step sync:nav-sign71 \
+    npm run sync:nav-layout --workspace=@erp71/database -- --nodes=tools.sign71
+
+# The KPI scorecard: `account-settings.scorecard` under the tenant Admin module
+# (it started as a root `scorecard` module and moved there 2026-11-17) and
+# `admin.kpis` under the admin console's Overview. Same reason as Tools: a
+# saved sidebar never shows them until these ids are merged in. Idempotent.
+step sync:nav-scorecard \
+    npm run sync:nav-layout --workspace=@erp71/database -- --nodes=account-settings.scorecard,admin.kpis
+
 # ---- After db push: fill what the schema just gained -----------------------
 
 # db:seed:platform — NOT db:seed. This runs unattended — before every deploy's
@@ -385,6 +419,15 @@ step sync:document-sequences \
 # assuming they exist) — so it cannot become the reason the backend stops booting.
 step sync:lead-taxonomy \
     npm run sync:lead-taxonomy --workspace=@erp71/database
+
+# sync:lead-status-events backfills a landing for leads that predate
+# LeadStatusEvent (closed at closed_at, still-open at created_at), so the
+# movement report is not empty for past periods and New is not stuck at 0.
+# After sync:lead-taxonomy because that script fills status_id. Idempotent: a
+# lead that already has any event is left alone. Guarded on information_schema
+# so a missing table is a no-op. See prisma/sync-lead-status-events.ts.
+step sync:lead-status-events \
+    npm run sync:lead-status-events --workspace=@erp71/database
 
 # sync:crm-activities mirrors LeadConversation / CustomerInteraction / CrmFollowUp
 # into the unified CrmActivity table and materialises Lead.next_step as a planned
@@ -472,6 +515,14 @@ step sync:cancel-entry-permission \
 step sync:adjust-product-cost-permission \
     npm run sync:adjust-product-cost-permission --workspace=@erp71/database
 
+# sync:project-financials-permission is the same reconciler for
+# VIEW_PROJECT_FINANCIALS (Projects -> Financials), which belongs to Tenant
+# Admin alone among the seeded roles because labour cost is priced from pay.
+# Without it an existing workspace's Tenant Admins get a 403 on a project's
+# Financials while the owner sees it. Same ordering constraint as above.
+step sync:project-financials-permission \
+    npm run sync:project-financials-permission --workspace=@erp71/database
+
 # sync:work-schedules gives every tenant a default work schedule and every
 # employee an assignment to it (HRIS Phase 2). Attendance still works without it
 # — resolveScheduleDays falls back to an in-code default — but the tenant would
@@ -522,6 +573,17 @@ step sync:lead-activity \
 step sync:found-reasons \
     npm run sync:found-reasons --workspace=@erp71/database
 
+# sync:inventory-reasons gives tenants their Product Lost (SHRINKAGE) and
+# stock-take (DISCREPANCY) catalogues, and labels blank custom rows so the
+# Stock Discrepancy picker is not an empty option. REQUIRED: seed.ts writes
+# these only at tenant creation, and unlike FOUND there was no boot-time
+# backfill — a workspace that saved a blank reason from settings (code and
+# label were not required) ends up with type SHRINKAGE rows that have nothing
+# to show. Additive per code, so a tenant that already has Theft keeps it;
+# blank labels become the code, or Unspecified. See prisma/sync-inventory-reasons.ts.
+step sync:inventory-reasons \
+    npm run sync:inventory-reasons --workspace=@erp71/database
+
 # sync:project-members puts each project's manager and creator on its team.
 # REQUIRED for any workspace that created a project before this ran: the task
 # Assignee picker offers a project's roster and nothing else, and projects used
@@ -533,6 +595,15 @@ step sync:found-reasons \
 # prisma/sync-project-members.ts.
 step sync:project-members \
     npm run sync:project-members --workspace=@erp71/database
+
+# sync:time-entry-employee stamps each project hour log with the employee its
+# login is linked to. ProjectTimeEntry.employee_id was never written before
+# 2026-11-19, and project costing prices hours through it. New entries and a
+# fresh link stamp themselves; this fills the entries logged before that. Only
+# fills NULLs, so an hour stays with the card it was logged under. Idempotent.
+# See prisma/sync-time-entry-employee.ts.
+step sync:time-entry-employee \
+    npm run sync:time-entry-employee --workspace=@erp71/database
 
 # sync:crm-activity-approval marks every DONE and CANCELLED CrmActivity approved.
 # REQUIRED for the same reason as sync:lead-activity above: db push adds

@@ -75,6 +75,9 @@ export const APP_REGISTRY: Record<string, AppDefinition> = {
   inventory: { id: 'inventory', kind: 'business' },
   crm: { id: 'crm', kind: 'business' },
   projects: { id: 'projects', kind: 'business', platformFeature: 'projects', permissionsAny: ['VIEW_PROJECTS'] },
+  // Meeting minutes is no longer an app: it moved under Tools as the
+  // `tools.meetings` subgroup, so its `VIEW_MEETINGS` gate is a NAV_PERMISSIONS
+  // tag now instead of an APP_REGISTRY one.
   manufacturing: {
     id: 'manufacturing',
     kind: 'business',
@@ -83,6 +86,9 @@ export const APP_REGISTRY: Record<string, AppDefinition> = {
   },
   hr: { id: 'hr', kind: 'business' },
   chat: { id: 'chat', kind: 'utility', entitlement: 'teamChat' },
+  // Notes and whatever helpers join it. Every plan, every member: each tool
+  // is self-scoped, so there is no module-level permission to hold.
+  tools: { id: 'tools', kind: 'utility' },
   help: { id: 'help', kind: 'utility', platformFeature: 'help', inAccountingOnly: true, railGroup: 'help' },
   support: {
     id: 'support',

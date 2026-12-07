@@ -92,6 +92,10 @@ export const HELP_SECTIONS: HelpSection[] = [
                 q: 'Where do I manage customer payments and overdue balances?',
                 a: 'Use Sales → Customer Payments to record money received against balances, Sales → Customer Ledger for a running statement per customer, and the Due Aging report (under Sales → Customers) to see who owes what and for how long.',
             },
+            {
+                q: 'Can I ask the assistant for today\'s Daily Report / open tills / invoice lines / Mushak 6.2 / write-offs / an exchange or warranty claim?',
+                a: 'Yes. Ask it for today\'s Daily Report (Sales → Daily Report), whether tills are still open (Sales → Cashier Sessions), which invoices a figure came from (Sales → Sales Line Items or Purchases → Purchase Line Items), Mushak 6.2 VAT totals (Sales → Mushak books), customer debts written off (Sales → Bad Debts), or an exchange or warranty claim (Sales → Sales Exchanges / Warranty Claims). It looks those up; it cannot change them.',
+            },
         ],
     },
     {
@@ -140,6 +144,10 @@ export const HELP_SECTIONS: HelpSection[] = [
                 q: 'How do I pay suppliers and see what I owe?',
                 a: 'Record payments under Purchase → Supplier Payment — you can pay or receive, allocate a payment across specific bills, and leave any remainder as an advance to allocate later. Purchase → Supplier Ledger shows each supplier\'s running balance, and every supplier also has a billing summary and credit ledger.',
             },
+            {
+                q: 'Can the AI assistant see import shipments, LCs, and duty?',
+                a: 'Yes. Ask which shipments are still open, which LCs expire soon, or how much duty you paid, and it reads Purchase → Import shipments, the LC register, and the Import duty report. Recording a shipment or paying a duty still happens on those pages.',
+            },
         ],
     },
     {
@@ -184,6 +192,10 @@ export const HELP_SECTIONS: HelpSection[] = [
                 q: 'How do Follow-ups and Conversations work?',
                 a: 'Follow-ups (CRM → Follow-ups) are a single queue of reminders — General, Collection, Birthday, or Reorder — created from a customer\'s or a lead\'s detail page, with Birthday and Reorder reminders also generated automatically. Conversations (CRM → Conversations) is a read-only, filterable log of every touchpoint (call, SMS, WhatsApp, visit, and so on) recorded against leads across your whole team; you log a new one from the lead\'s detail page.',
             },
+            {
+                q: 'Can the AI assistant see leads, campaigns, follow-ups, and contacts?',
+                a: 'Yes. Ask how many open leads you have, which campaigns went out, which follow-ups are overdue, or who is in the contact book, and it reads CRM → Leads, Campaigns, Follow-ups, and Contacts. Creating a lead or marking a follow-up done still happens on those pages.',
+            },
         ],
     },
     {
@@ -201,6 +213,10 @@ export const HELP_SECTIONS: HelpSection[] = [
             {
                 q: 'How is job cost and selling price calculated?',
                 a: 'On completion, material cost is snapshotted from each component\'s latest cost, and you can add further cost lines (labour, printing, transport, overhead, and so on), optionally drawn from a service purchase bill. The job then shows a total cost and cost per unit, and for completed jobs a Pricing panel suggests a cost-plus sale price you can apply to the product.',
+            },
+            {
+                q: 'Can the AI assistant see production jobs, manufactured-product P&L, and BOMs?',
+                a: 'Yes. Ask what is in production, job cost, whether manufactured products are making money, or what BOMs you have, and it reads Production Jobs, Manufactured product P&L, manufacturing analytics, and Bills of materials. Starting or completing a job still happens on those pages.',
             },
         ],
     },
@@ -220,6 +236,18 @@ export const HELP_SECTIONS: HelpSection[] = [
                 q: 'How do I pay salaries?',
                 a: 'Use HR → Salary Payments → "Pay Salary", pick the employee and pay period, and record the amount (pre-filled from their basic salary) and method. Each payment posts an accounting voucher (debit Salary Payable, credit the payment account). Payments are single flat amounts — there are no payslips or allowance/deduction breakdowns yet.',
             },
+            {
+                q: 'Can the AI assistant see leave balance, attendance, and the hiring pipeline?',
+                a: 'Yes. Ask who has leave left, what attendance looks like this month, or who is in the hiring pipeline, and it reads HR → Leave Balance & Liability, Attendance Summary, and Recruitment applications. Approving leave or hiring someone still happens on those pages.',
+            },
+            {
+                q: 'Can the AI assistant see the wages register, tax, PF, and payroll cost?',
+                a: 'Yes. Ask for the wages register, tax withheld, provident fund contributions, or what payroll cost, and it reads HR → Wages Register, Tax Deduction Statement, Provident Fund Register, and Payroll Cost Summary. Running payroll still happens on those pages.',
+            },
+            {
+                q: 'Can the AI assistant see items waiting on me to approve?',
+                a: 'Yes. Ask what is waiting on you, and it reads CRM → Approvals inbox (leave requests, expense claims, and other kinds you may decide). Deciding still happens on that page — the assistant is read-only. Approvals inbox needs Manage HR.',
+            },
         ],
     },
     {
@@ -228,11 +256,11 @@ export const HELP_SECTIONS: HelpSection[] = [
         faqs: [
             {
                 q: 'What is the AI business assistant and how do I open it?',
-                a: 'It is a chat panel — the "Ask the business assistant" robot icon — that answers questions about your own data: sales, stock, customers, receivables, and more. It is strictly read-only: it can look things up and explain them, but it cannot change anything. The assistant is a Premium-plan feature, so the icon only appears when your plan includes it.',
+                a: 'It is a chat panel — the "Ask the business assistant" robot icon — that answers questions about your own data: sales, stock, customers, receivables, and more. It can also prepare a task or a lead from what you say, in English or Bangla; nothing is saved until you review the card and press Save. It cannot change anything else. The assistant is a Premium-plan feature, so the icon only appears when your plan includes it.',
             },
             {
                 q: 'What can it actually see, and can I trust the answers?',
-                a: 'Ask "what can you do?" and it reports your branches, how far back your records go, and which tools it can use — so an empty answer means an empty period, not a broken query. Every answer lists its Sources (the exact reports and date ranges it used) so you can verify it. You can also ask it to check for unusual transactions — sales below cost, duplicate invoices, big price outliers — and it will tell you if any check could not complete rather than implying all is clean.',
+                a: 'Ask "what can you do?" and it reports your branches, how far back your records go, and which tools it can use — so an empty answer means an empty period, not a broken query. Every answer lists its Sources (the exact reports and date ranges it used) so you can verify it. You can also ask it to check for unusual transactions — sales below cost, duplicate invoices, big price outliers — and it will tell you if any check could not complete rather than implying all is clean. It can also look up the Daily Report for a branch, today\'s open and closed tills, invoice and bill lines, Mushak 6.2 totals, written-off customer debts, sales exchanges, warranty claims, online storefront orders, storefront pages and menu, production jobs, manufactured-product P&L and bills of materials, import shipments, the LC register and duty, CRM leads, campaigns, follow-ups and contacts, the approvals inbox, leave balance and attendance, recruitment, and the wages, tax, PF and payroll-cost registers.',
             },
             {
                 q: 'What are AI credits and how do I get more?',
@@ -281,6 +309,36 @@ export const HELP_SECTIONS: HelpSection[] = [
             {
                 q: 'Do storefront orders reduce my stock automatically?',
                 a: 'Not yet. A storefront order checks that stock is available but does not deduct it, and confirming an order only changes its status — you fulfil and adjust inventory yourself. Automatic inventory deduction for online orders is on our roadmap for a future release.',
+            },
+            {
+                q: 'Can the AI assistant see my online orders?',
+                a: 'Yes. Ask the assistant about pending online orders or who ordered what, and it reads Storefront → Online Orders. It is read-only — confirming or cancelling an order still happens on that page.',
+            },
+            {
+                q: 'Can the AI assistant see storefront pages and the menu?',
+                a: 'Yes. Ask which pages are on the shop or what is in the storefront menu, and it reads Storefront → Pages and Storefront → Menu. Publishing a page or rearranging the menu still happens on those pages.',
+            },
+        ],
+    },
+    {
+        id: 'meetings',
+        title: 'Meetings & Minutes',
+        faqs: [
+            {
+                q: 'How do I record meeting minutes?',
+                a: 'Open Meetings → Meetings and click New meeting. Fill in the title, date and attendees, then add each discussion with its title, notes, an optional decision, and any action points that came out of it. Save as a draft while you write; Finalize when the minutes are ready. Drafts never email anyone.',
+            },
+            {
+                q: 'How do action points and reminders work?',
+                a: 'Every action point sits under a discussion and has one person responsible plus a deadline. That person can be a team member or an outsider (name and email). After you finalize, assignees are notified. Each morning at 09:00 Bangladesh time the system emails a reminder the day before a deadline, then again the day after it is overdue and weekly until it is done. Cancelled meetings stop reminders. Assignees can mark their own points done even after the minutes are locked.',
+            },
+            {
+                q: 'How do I share or print minutes?',
+                a: 'On a finalized meeting use Print for an A4 copy with the minutes table and signature lines, Share for a read-only public link you can revoke later, or Email minutes to send the table to attendees. A draft prints with a DRAFT watermark.',
+            },
+            {
+                q: 'Who can see a meeting?',
+                a: 'The organizer, attendees, and anyone assigned an action point can open it. A "view all meetings" permission (owners and admins) shows every meeting. My action points lists what is assigned to you; All action points needs the view-all permission. Accounting-only shops do not get the Meetings module.',
             },
         ],
     },
@@ -335,6 +393,9 @@ const SYNONYMS: Record<string, string[]> = {
     subscription: ['plan', 'billing'],
     plan: ['subscription', 'billing'],
     sms: ['text', 'message'],
+    minutes: ['meeting'],
+    meeting: ['minutes'],
+    reminder: ['action'],
 };
 
 function tokenize(text: string): string[] {

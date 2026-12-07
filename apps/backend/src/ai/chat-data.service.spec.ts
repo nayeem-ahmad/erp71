@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DatabaseService } from '../database/database.service';
+import { ProjectAccessService } from '../projects/project-access.service';
 import { ChatDataService } from './chat-data.service';
 
 const TENANT = 'tenant-1';
@@ -35,18 +36,30 @@ function makeDb() {
         voucher: model(),
         voucherDetail: model(),
         lead: model(),
+        crmContact: model(),
+        salesExchange: model(),
+        warrantyClaim: model(),
         deliveryOrder: model(),
         cashierSession: model(),
         attendanceRecord: model(),
         salaryPayment: model(),
         inventoryMovement: model(),
         tenant: model(),
+        project: model(),
+        tenantUser: model(),
     };
 }
 
-async function makeService(db: any) {
+async function makeService(db: any, access?: { projectFilter: jest.Mock }) {
     const module: TestingModule = await Test.createTestingModule({
-        providers: [ChatDataService, { provide: DatabaseService, useValue: db }],
+        providers: [
+            ChatDataService,
+            { provide: DatabaseService, useValue: db },
+            {
+                provide: ProjectAccessService,
+                useValue: access ?? { projectFilter: jest.fn().mockResolvedValue({}) },
+            },
+        ],
     }).compile();
     return module.get(ChatDataService);
 }
@@ -67,13 +80,13 @@ describe('ChatDataService.resolveEntity', () => {
      * assistant.
      */
     it('scopes every entity search to the caller\'s tenant', async () => {
-        for (const type of ['product', 'customer', 'supplier', 'branch', 'warehouse', 'category', 'brand', 'employee', 'account'] as const) {
+        for (const type of ['product', 'customer', 'supplier', 'branch', 'warehouse', 'category', 'brand', 'employee', 'account', 'lead', 'contact'] as const) {
             await service.resolveEntity(TENANT, type, 'anything');
         }
 
         const calls = [
             db.product, db.customer, db.supplier, db.store,
-            db.warehouse, db.productGroup, db.brand, db.employee, db.account,
+            db.warehouse, db.productGroup, db.brand, db.employee, db.account, db.lead, db.crmContact,
         ];
         for (const model of calls) {
             expect(model.findMany).toHaveBeenCalledWith(
@@ -116,6 +129,144 @@ describe('ChatDataService.resolveEntity', () => {
         expect(await service.resolveEntity(TENANT, 'customer', 'karim')).toEqual([
             { id: 'c1', label: 'Karim', detail: 'CUS-9' },
         ]);
+    });
+
+    it('matches a lead on name, mobile or email', async () => {
+        db.lead.findMany.mockResolvedValue([{ id: 'l1', name: 'Rahim', mobile: '0171', email: null }]);
+
+        expect(await service.resolveEntity(TENANT, 'lead', 'Rahim')).toEqual([
+            { id: 'l1', label: 'Rahim', detail: '0171' },
+        ]);
+        const where = db.lead.findMany.mock.calls[0][0].where;
+        expect(where.tenant_id).toBe(TENANT);
+        expect(where.OR).toEqual([
+            { name: { contains: 'Rahim', mode: 'insensitive' } },
+            { mobile: { contains: 'Rahim', mode: 'insensitive' } },
+            { email: { contains: 'Rahim', mode: 'insensitive' } },
+        ]);
+    });
+
+    it('matches a contact on name, mobile or email and uses mobile or email as detail', async () => {
+        db.crmContact.findMany.mockResolvedValue([
+            { id: 'ct1', name: 'Nadia', mobile: '0181', email: 'n@acme.test' },
+        ]);
+
+        expect(await service.resolveEntity(TENANT, 'contact', 'Nadia')).toEqual([
+            { id: 'ct1', label: 'Nadia', detail: '0181' },
+        ]);
+        const where = db.crmContact.findMany.mock.calls[0][0].where;
+        expect(where.tenant_id).toBe(TENANT);
+        expect(where.deleted_at).toBeUndefined();
+        expect(where.OR).toEqual([
+            { name: { contains: 'Nadia', mode: 'insensitive' } },
+            { mobile: { contains: 'Nadia', mode: 'insensitive' } },
+            { email: { contains: 'Nadia', mode: 'insensitive' } },
+        ]);
+    });
+
+    it('falls back to a contact email when no mobile is recorded', async () => {
+        db.crmContact.findMany.mockResolvedValue([
+            { id: 'ct2', name: 'Karim', mobile: null, email: 'k@shop.test' },
+        ]);
+
+        expect(await service.resolveEntity(TENANT, 'contact', 'Karim')).toEqual([
+            { id: 'ct2', label: 'Karim', detail: 'k@shop.test' },
+        ]);
+    });
+
+    it('does not search projects without a viewer, so a private project cannot leak', async () => {
+        expect(await service.resolveEntity(TENANT, 'project', 'showroom')).toEqual([]);
+        expect(db.project.findMany).not.toHaveBeenCalled();
+    });
+
+    it('scopes a project search to the tenant and the visibility filter', async () => {
+        const visibility = { OR: [{ visibility: 'PUBLIC' }, { manager_id: 'user-1' }] };
+        const access = { projectFilter: jest.fn().mockResolvedValue(visibility) };
+        const scoped = await makeService(db, access);
+        db.project.findMany.mockResolvedValue([{ id: 'prj-1', name: 'Showroom', code: 'SH' }]);
+
+        const rows = await scoped.resolveEntity(TENANT, 'project', 'show', 10, {
+            tenantId: TENANT,
+            userId: 'user-1',
+            userRole: 'CASHIER',
+        });
+
+        expect(rows).toEqual([{ id: 'prj-1', label: 'Showroom', detail: 'SH' }]);
+        expect(access.projectFilter).toHaveBeenCalledWith(expect.objectContaining({ tenantId: TENANT, userId: 'user-1' }));
+        const where = db.project.findMany.mock.calls[0][0].where;
+        expect(where.tenant_id).toBe(TENANT);
+        expect(where.deleted_at).toBeNull();
+        expect(where.AND).toEqual([visibility]);
+        expect(where.OR).toEqual([
+            { name: { contains: 'show', mode: 'insensitive' } },
+            { code: { contains: 'show', mode: 'insensitive' } },
+        ]);
+    });
+
+    it('lists only the projects the caller can see', async () => {
+        const visibility = { OR: [{ manager_id: 'user-2' }] };
+        const access = { projectFilter: jest.fn().mockResolvedValue(visibility) };
+        const scoped = await makeService(db, access);
+        db.project.findMany.mockResolvedValue([]);
+
+        await scoped.listVisibleProjects({ tenantId: TENANT, userId: 'user-2' });
+
+        const where = db.project.findMany.mock.calls[0][0].where;
+        expect(where.tenant_id).toBe(TENANT);
+        expect(where.AND).toEqual([visibility]);
+        expect(where.OR).toBeUndefined();
+    });
+});
+
+describe('ChatDataService.resolveAssignees', () => {
+    it('returns a login and an employee as separate matches and stays in the tenant', async () => {
+        const db = makeDb();
+        const service = await makeService(db);
+        db.tenantUser.findMany.mockResolvedValue([
+            { user: { id: 'user-9', name: 'Karim', email: 'karim@shop.test' } },
+        ]);
+        db.employee.findMany.mockResolvedValue([
+            { id: 'emp-9', name: 'Karim', employee_code: 'E-9' },
+        ]);
+
+        const rows = await service.resolveAssignees(TENANT, 'Karim');
+
+        expect(rows).toEqual([
+            { id: 'user-9', label: 'Karim', detail: 'karim@shop.test', kind: 'user' },
+            { id: 'emp-9', label: 'Karim', detail: 'E-9', kind: 'employee' },
+        ]);
+        expect(db.tenantUser.findMany.mock.calls[0][0].where.tenant_id).toBe(TENANT);
+        expect(db.employee.findMany.mock.calls[0][0].where.tenant_id).toBe(TENANT);
+        expect(db.employee.findMany.mock.calls[0][0].where.deleted_at).toBeNull();
+    });
+
+    it('does not search on a one-letter name', async () => {
+        const db = makeDb();
+        const service = await makeService(db);
+        expect(await service.resolveAssignees(TENANT, 'K')).toEqual([]);
+        expect(db.tenantUser.findMany).not.toHaveBeenCalled();
+    });
+});
+
+describe('ChatDataService.tenantName', () => {
+    it('returns the tenant name', async () => {
+        const db = makeDb();
+        db.tenant.findUnique.mockResolvedValue({ name: 'Karim Electronics' });
+        const service = await makeService(db);
+
+        expect(await service.tenantName(TENANT)).toBe('Karim Electronics');
+        expect(db.tenant.findUnique).toHaveBeenCalledWith({
+            where: { id: TENANT },
+            select: { name: true },
+        });
+    });
+
+    it('returns an empty string when the tenant row is missing', async () => {
+        const db = makeDb();
+        db.tenant.findUnique.mockResolvedValue(null);
+        const service = await makeService(db);
+
+        expect(await service.tenantName(TENANT)).toBe('');
     });
 });
 
@@ -204,16 +355,69 @@ describe('ChatDataService.listDocuments', () => {
     });
 
     it('scopes every document type to the tenant', async () => {
-        const types = ['sale', 'sales_return', 'purchase', 'purchase_return', 'sales_order', 'purchase_order', 'quotation', 'expense', 'voucher'] as const;
+        const types = ['sale', 'sales_return', 'purchase', 'purchase_return', 'sales_order', 'purchase_order', 'quotation', 'expense', 'voucher', 'sales_exchange', 'warranty_claim'] as const;
         for (const type of types) {
             await service.listDocuments(TENANT, { type, limit: 5 });
         }
 
-        for (const model of [db.sale, db.salesReturn, db.purchase, db.purchaseReturn, db.salesOrder, db.purchaseOrder, db.quotation, db.expenseEntry, db.voucher]) {
+        for (const model of [db.sale, db.salesReturn, db.purchase, db.purchaseReturn, db.salesOrder, db.purchaseOrder, db.quotation, db.expenseEntry, db.voucher, db.salesExchange, db.warrantyClaim]) {
             expect(model.findMany).toHaveBeenCalledWith(
                 expect.objectContaining({ where: expect.objectContaining({ tenant_id: TENANT }) }),
             );
         }
+    });
+
+    it('normalises a sales exchange into the shared document shape', async () => {
+        db.salesExchange.findMany.mockResolvedValue([
+            {
+                id: 'e1',
+                exchange_number: 'EX-1',
+                difference: 250.5,
+                status: 'COMPLETED',
+                created_at: new Date('2026-07-02T10:00:00Z'),
+                store: { name: 'Gulshan' },
+                sale: { customer: { name: 'Karim' } },
+            },
+        ]);
+
+        const rows: any = await service.listDocuments(TENANT, { type: 'sales_exchange', limit: 10 });
+
+        expect(rows[0]).toEqual({
+            id: 'e1',
+            number: 'EX-1',
+            date: '2026-07-02',
+            party: 'Karim',
+            branch: 'Gulshan',
+            amount: 250.5,
+            status: 'COMPLETED',
+        });
+    });
+
+    it('normalises a warranty claim into the shared document shape', async () => {
+        db.warrantyClaim.findMany.mockResolvedValue([
+            {
+                id: 'w1',
+                claim_number: 'WC-1',
+                serial_number: 'SN-9',
+                status: 'SUBMITTED',
+                created_at: new Date('2026-07-03T10:00:00Z'),
+                store: { name: 'Gulshan' },
+                customer: { name: 'Nadia' },
+                product: { name: 'Phone' },
+            },
+        ]);
+
+        const rows: any = await service.listDocuments(TENANT, { type: 'warranty_claim', limit: 10 });
+
+        expect(rows[0]).toEqual({
+            id: 'w1',
+            number: 'WC-1',
+            date: '2026-07-03',
+            party: 'Nadia',
+            branch: 'Gulshan',
+            status: 'SUBMITTED',
+            detail: 'Phone · SN-9',
+        });
     });
 });
 

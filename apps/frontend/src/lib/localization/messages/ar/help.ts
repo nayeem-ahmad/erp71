@@ -82,6 +82,10 @@ export const helpMessages = {
                     q: "أين أدير دفعات العملاء والأرصدة المتأخرة؟",
                     a: "استخدم المبيعات ← دفعات العملاء لتسجيل المبالغ المستلمة مقابل الأرصدة، والمبيعات ← دفتر أستاذ العملاء لكشف حساب متجدّد لكل عميل، وتقرير أعمار المستحقات (ضمن المبيعات ← العملاء) لمعرفة من عليه ماذا ومنذ متى.",
                 },
+                {
+                    q: 'Can I ask the assistant for today\'s Daily Report / open tills / invoice lines / Mushak 6.2 / write-offs / an exchange or warranty claim?',
+                    a: 'Yes. Ask it for today\'s Daily Report (Sales → Daily Report), whether tills are still open (Sales → Cashier Sessions), which invoices a figure came from (Sales → Sales Line Items or Purchases → Purchase Line Items), Mushak 6.2 VAT totals (Sales → Mushak books), customer debts written off (Sales → Bad Debts), or an exchange or warranty claim (Sales → Sales Exchanges / Warranty Claims). It looks those up; it cannot change them.',
+                },
             ],
         },
         inventory: {
@@ -125,6 +129,10 @@ export const helpMessages = {
                 {
                     q: "كيف أدفع للمورّدين وأرى ما عليّ؟",
                     a: "سجّل الدفعات من الشراء ← دفعة مورّد — يمكنك الدفع أو الاستلام، وتوزيع الدفعة على فواتير محددة، وترك الباقي دفعة مقدّمة لتوزيعها لاحقًا. ويعرض الشراء ← دفتر أستاذ المورّدين الرصيد المتجدّد لكل مورّد، ولكل مورّد أيضًا ملخص فوترة ودفتر ائتمان.",
+                },
+                {
+                    q: 'Can the AI assistant see import shipments, LCs, and duty?',
+                    a: 'Yes. Ask which shipments are still open, which LCs expire soon, or how much duty you paid, and it reads Purchase → Import shipments, the LC register, and the Import duty report. Recording a shipment or paying a duty still happens on those pages.',
                 },
             ],
         },
@@ -170,6 +178,10 @@ export const helpMessages = {
                     q: "كيف تعمل المتابعات والمحادثات؟",
                     a: "المتابعات (CRM ← المتابعات) قائمة انتظار واحدة للتذكيرات — عامة أو تحصيل أو عيد ميلاد أو إعادة طلب — تُنشأ من صفحة عميل أو عميل محتمل، وتُنشأ تذكيرات عيد الميلاد وإعادة الطلب تلقائيًا كذلك. أما المحادثات (CRM ← المحادثات) فسجل للقراءة فقط وقابل للتصفية لكل نقطة تواصل (مكالمة، رسالة نصية، WhatsApp، زيارة وغيرها) سُجّلت على العملاء المحتملين عبر فريقك كله؛ وتسجّل محادثة جديدة من صفحة العميل المحتمل.",
                 },
+                {
+                    q: 'Can the AI assistant see leads, campaigns, follow-ups, and contacts?',
+                    a: 'Yes. Ask how many open leads you have, which campaigns went out, which follow-ups are overdue, or who is in the contact book, and it reads CRM → Leads, Campaigns, Follow-ups, and Contacts. Creating a lead or marking a follow-up done still happens on those pages.',
+                },
             ],
         },
         manufacturing: {
@@ -187,6 +199,10 @@ export const helpMessages = {
                 {
                     q: "كيف تُحتسب تكلفة الأمر وسعر البيع؟",
                     a: "عند الإتمام تُلتقط تكلفة المواد من أحدث تكلفة لكل مكوّن، ويمكنك إضافة أسطر تكلفة أخرى (عمالة، طباعة، نقل، مصروفات غير مباشرة وغيرها)، مسحوبة اختياريًا من فاتورة شراء خدمة. عندها يعرض الأمر إجمالي التكلفة وتكلفة الوحدة، ولأوامر مكتملة تقترح لوحة التسعير سعر بيع بهامش فوق التكلفة يمكنك تطبيقه على المنتج.",
+                },
+                {
+                    q: 'Can the AI assistant see production jobs, manufactured-product P&L, and BOMs?',
+                    a: 'Yes. Ask what is in production, job cost, whether manufactured products are making money, or what BOMs you have, and it reads Production Jobs, Manufactured product P&L, manufacturing analytics, and Bills of materials. Starting or completing a job still happens on those pages.',
                 },
             ],
         },
@@ -206,6 +222,18 @@ export const helpMessages = {
                     q: "كيف أدفع الرواتب؟",
                     a: "استخدم الموارد البشرية ← دفعات الرواتب ← ”صرف راتب“، واختر الموظف وفترة الصرف، وسجّل المبلغ (يُملأ مسبقًا من راتبه الأساسي) وطريقة الدفع. وتسجّل كل دفعة قيدًا محاسبيًا (مدين: رواتب مستحقة، دائن: حساب الدفع). والدفعات مبالغ مقطوعة — ولا توجد بعد قسائم رواتب ولا تفصيل للبدلات والاستقطاعات.",
                 },
+                {
+                    q: 'Can the AI assistant see leave balance, attendance, and the hiring pipeline?',
+                    a: 'Yes. Ask who has leave left, what attendance looks like this month, or who is in the hiring pipeline, and it reads HR → Leave Balance & Liability, Attendance Summary, and Recruitment applications. Approving leave or hiring someone still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see the wages register, tax, PF, and payroll cost?',
+                    a: 'Yes. Ask for the wages register, tax withheld, provident fund contributions, or what payroll cost, and it reads HR → Wages Register, Tax Deduction Statement, Provident Fund Register, and Payroll Cost Summary. Running payroll still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see items waiting on me to approve?',
+                    a: 'Yes. Ask what is waiting on you, and it reads CRM → Approvals inbox (leave requests, expense claims, and other kinds you may decide). Deciding still happens on that page — the assistant is read-only. Approvals inbox needs Manage HR.',
+                },
             ],
         },
         aiAssistant: {
@@ -214,11 +242,11 @@ export const helpMessages = {
             faqs: [
                 {
                     q: "ما مساعد الأعمال بالذكاء الاصطناعي وكيف أفتحه؟",
-                    a: "هو لوحة محادثة — أيقونة الروبوت ”اسأل مساعد الأعمال“ — تجيب عن أسئلة حول بياناتك أنت: المبيعات والمخزون والعملاء والذمم المدينة وغيرها. وهو للقراءة فقط بصرامة: يستطيع البحث والشرح، لكنه لا يستطيع تغيير أي شيء. والمساعد ميزة في باقة بريميوم، فلا تظهر الأيقونة إلا إذا كانت باقتك تشملها.",
+                    a: "هو لوحة محادثة — أيقونة الروبوت ”اسأل مساعد الأعمال“ — تجيب عن أسئلة حول بياناتك أنت: المبيعات والمخزون والعملاء والذمم المدينة وغيرها. ويمكنه أيضًا تجهيز مهمة أو عميل محتمل مما تقوله؛ لا يُحفظ شيء حتى تراجع البطاقة وتضغط حفظ. ولا يستطيع تغيير أي شيء آخر. والمساعد ميزة في باقة بريميوم، فلا تظهر الأيقونة إلا إذا كانت باقتك تشملها.",
                 },
                 {
                     q: "ماذا يرى فعليًا، وهل يمكن الوثوق بإجاباته؟",
-                    a: "اسأله ”ماذا تستطيع أن تفعل؟“ فيخبرك بفروعك، وإلى أي مدى تعود سجلاتك، وأي الأدوات يستطيع استخدامها — فالإجابة الفارغة تعني فترة فارغة لا استعلامًا معطلًا. وكل إجابة تُدرج مصادرها (التقارير والفترات الزمنية التي استخدمها بالضبط) لتتحقق منها بنفسك. ويمكنك أيضًا أن تطلب منه فحص المعاملات غير المعتادة — بيع دون التكلفة، فواتير مكرّرة، انحرافات سعرية كبيرة — وسيخبرك إن تعذّر إتمام أي فحص بدل أن يوحي بأن كل شيء سليم.",
+                    a: "اسأله ”ماذا تستطيع أن تفعل؟“ فيخبرك بفروعك، وإلى أي مدى تعود سجلاتك، وأي الأدوات يستطيع استخدامها — فالإجابة الفارغة تعني فترة فارغة لا استعلامًا معطلًا. وكل إجابة تُدرج مصادرها (التقارير والفترات الزمنية التي استخدمها بالضبط) لتتحقق منها بنفسك. ويمكنك أيضًا أن تطلب منه فحص المعاملات غير المعتادة — بيع دون التكلفة، فواتير مكرّرة، انحرافات سعرية كبيرة — وسيخبرك إن تعذّر إتمام أي فحص بدل أن يوحي بأن كل شيء سليم. It can also look up the Daily Report for a branch, today's open and closed tills, invoice and bill lines, Mushak 6.2 totals, written-off customer debts, sales exchanges, warranty claims, online storefront orders, storefront pages and menu, production jobs, manufactured-product P&L and bills of materials, import shipments, the LC register and duty, CRM leads, campaigns, follow-ups and contacts, the approvals inbox, leave balance and attendance, recruitment, and the wages, tax, PF and payroll-cost registers.",
                 },
                 {
                     q: "ما أرصدة الذكاء الاصطناعي وكيف أحصل على المزيد؟",
@@ -267,6 +295,36 @@ export const helpMessages = {
                 {
                     q: "هل تخصم طلبات المتجر مخزوني تلقائيًا؟",
                     a: "ليس بعد. يتحقق طلب المتجر من توفر المخزون لكنه لا يخصمه، وتأكيد الطلب يغيّر حالته فقط — أما التنفيذ وتعديل المخزون فتتولاهما بنفسك. والخصم التلقائي للمخزون في الطلبات الإلكترونية مدرج في خطتنا لإصدار قادم.",
+                },
+                {
+                    q: 'Can the AI assistant see my online orders?',
+                    a: 'Yes. Ask the assistant about pending online orders or who ordered what, and it reads Storefront → Online Orders. It is read-only — confirming or cancelling an order still happens on that page.',
+                },
+                {
+                    q: 'Can the AI assistant see storefront pages and the menu?',
+                    a: 'Yes. Ask which pages are on the shop or what is in the storefront menu, and it reads Storefront → Pages and Storefront → Menu. Publishing a page or rearranging the menu still happens on those pages.',
+                },
+            ],
+        },
+        meetings: {
+            title: 'الاجتماعات والمحاضر',
+            icon: '📝',
+            faqs: [
+                {
+                    q: 'كيف أسجّل محضر اجتماع؟',
+                    a: 'افتح Tools → Meetings ثم New meeting. أدخل العنوان والتاريخ والحضور، ثم أضف كل نقاش بعنوانه وملاحظاته وقرار اختياري ونقاط العمل الناتجة عنه. احفظ كمسودة أثناء الكتابة، ثم Finalize عندما يكون المحضر جاهزاً. المسودات لا ترسل أي بريد.',
+                },
+                {
+                    q: 'كيف تعمل نقاط العمل والتذكيرات؟',
+                    a: 'كل نقطة عمل تتبع نقاشاً ولها شخص مسؤول وموعد. يمكن أن يكون موظفاً أو شخصاً خارجياً (اسم وبريد). بعد الاعتماد يُبلَّغ المسؤولون. كل صباح في 09:00 بتوقيت بنغلاديش يرسل النظام تذكيراً قبل الموعد بيوم، ثم في اليوم التالي للتأخير وأسبوعياً حتى الإنجاز. الاجتماعات الملغاة توقف التذكيرات. يمكن للمسؤول تعليم نقطه منجزة حتى بعد قفل المحضر.',
+                },
+                {
+                    q: 'كيف أشارك أو أطبع المحضر؟',
+                    a: 'في اجتماع معتمد استخدم Print لنسخة A4 بجدول المحضر وتواقيع، وShare لرابط عام للقراءة يمكن إلغاؤه لاحقاً، أو Email minutes لإرسال الجدول للحاضرين. المسودة تُطبع بعلامة DRAFT.',
+                },
+                {
+                    q: 'من يمكنه رؤية اجتماع؟',
+                    a: 'المنظّم والحاضرون وكل من أُسندت إليه نقطة عمل يمكنهم فتحه. صلاحية "view all meetings" (المالكون والمسؤولون) تعرض كل الاجتماعات. My action points يعرض ما أُسند إليك؛ All action points يحتاج صلاحية العرض الكامل. تقع Meetings تحت Tools، والمتاجر المحاسبية فقط لا تحصل عليها.',
                 },
             ],
         },

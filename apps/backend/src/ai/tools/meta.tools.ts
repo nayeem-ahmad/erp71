@@ -11,6 +11,9 @@ const ENTITY_TYPES = [
     'brand',
     'employee',
     'account',
+    'lead',
+    'contact',
+    'project',
 ] as const;
 
 const DOCUMENT_TYPES = [
@@ -23,6 +26,8 @@ const DOCUMENT_TYPES = [
     'quotation',
     'expense',
     'voucher',
+    'sales_exchange',
+    'warranty_claim',
 ] as const;
 
 export const META_TOOLS: ChatTool[] = [
@@ -35,9 +40,10 @@ export const META_TOOLS: ChatTool[] = [
         permission: StorePermission.VIEW_PRODUCT_CATALOG,
         description:
             'Turn a name the user typed into the id other tools need. Search products, customers, suppliers, branches, ' +
-            'warehouses, categories, brands, employees or ledger accounts. ' +
+            'warehouses, categories, brands, employees, ledger accounts, leads, contacts or projects. ' +
+            'Projects are limited to the ones this person can see. ' +
             'Call this FIRST whenever a question names something specific and you need to filter by it — ' +
-            'never guess or invent an id.',
+            'never guess or invent an id. More than one match means ask, do not pick.',
         parameters: {
             type: 'object',
             properties: {
@@ -47,7 +53,14 @@ export const META_TOOLS: ChatTool[] = [
             required: ['type', 'query'],
         },
         handler: async (ctx, args, deps) => {
-            const matches = await deps.data.resolveEntity(ctx.tenantId, args.type, String(args.query ?? ''), 10);
+            const matches = await deps.data.resolveEntity(ctx.tenantId, args.type, String(args.query ?? ''), 10, {
+                tenantId: ctx.tenantId,
+                userId: ctx.userId,
+                userRole: ctx.userRole,
+                storeId: ctx.storeId,
+                timezone: ctx.timezone,
+                recordScope: ctx.recordScope,
+            });
             if (matches.length === 0) {
                 return {
                     matchCount: 0,
@@ -70,7 +83,7 @@ export const META_TOOLS: ChatTool[] = [
         permission: StorePermission.VIEW_FINANCIAL_REPORTS,
         description:
             'Individual documents rather than totals: invoices, sales returns, purchases, purchase returns, sales ' +
-            'orders, purchase orders, quotations, expenses or vouchers. Each row has its number, date, party, amount ' +
+            'orders, purchase orders, quotations, expenses, vouchers, sales exchanges or warranty claims. Each row has its number, date, party, amount ' +
             'and outstanding balance. Use to drill into an aggregate ("which invoices make up that due balance"), ' +
             'to look up one document by number, or for "show me the last N ...".',
         parameters: {

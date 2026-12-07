@@ -95,6 +95,8 @@ function makeService(overrides: {
     const chatData: any = {
         getDataCoverage: jest.fn().mockResolvedValue({}),
         resolveEntity: jest.fn().mockResolvedValue([]),
+        listVisibleProjects: jest.fn().mockResolvedValue([]),
+        resolveAssignees: jest.fn().mockResolvedValue([]),
     };
 
     const webSearch: any = {
@@ -121,43 +123,54 @@ function makeService(overrides: {
         }),
     };
 
+    const toolDeps = {
+        build: () => ({
+            salesReports,
+            inventoryReports: {} as any,
+            purchaseReports: {} as any,
+            customers: {} as any,
+            suppliers: {} as any,
+            expenses: {} as any,
+            accounting: {} as any,
+            data: chatData,
+            web: webSearch,
+            anomalies,
+        }),
+    };
+    const timezones = {
+        for: jest.fn(async () => 'Asia/Dhaka'),
+        forMany: jest.fn(async () => new Map()),
+        prime: jest.fn(),
+        invalidate: jest.fn(),
+    } as any;
     const service = new ChatService(
         db,
         ai,
         platformSettings,
         planEntitlements,
-        salesReports,
-        {} as any, // inventoryReports
-        {} as any, // purchaseReports
-        {} as any, // customers
-        {} as any, // suppliers
-        {} as any, // expenses
-        {} as any, // accounting
-        chatData,
-        webSearch,
-        anomalies,
-        {
-            for: jest.fn(async () => 'Asia/Dhaka'),
-            forMany: jest.fn(async () => new Map()),
-            prime: jest.fn(),
-            invalidate: jest.fn(),
-        } as any, // timezones
+        toolDeps as any,
+        timezones,
         new AuthCacheService({ ttlMs: 0 }),
     );
 
     return { service, db, ai, platformSettings, planEntitlements, salesReports, chatData, webSearch, anomalies };
 }
 
-const FLAGGED_TOOLS = CHAT_TOOLS.filter((tool) => tool.featureFlag);
-
 describe('ChatService.resolveTools', () => {
     it('gives an OWNER every unflagged tool without consulting per-store grants', async () => {
         const { service, db } = makeService();
-        const { tools } = await service.resolveTools(OWNER_CTX);
+        const { tools, modules } = await service.resolveTools(OWNER_CTX);
 
         // Feature-flagged tools are excluded: an owner's permissions are total, but
         // a capability the platform operator has not switched on is nobody's.
-        expect(tools).toHaveLength(CHAT_TOOLS.length - FLAGGED_TOOLS.length);
+        // Module-gated tools follow the plan, so manufacturing stays off until
+        // premiumManufacturing is entitled.
+        const expected = CHAT_TOOLS.filter((tool) => {
+            if (tool.featureFlag) return false;
+            if (!tool.modules?.length) return true;
+            return tool.modules.some((m) => modules.has(m));
+        });
+        expect(tools.map((t) => t.name)).toEqual(expected.map((t) => t.name));
         expect(db.userStorePermission.findFirst).not.toHaveBeenCalled();
     });
 
@@ -210,6 +223,32 @@ describe('ChatService.resolveTools', () => {
         expect(names).not.toContain('receivables_aging');
         expect(names).not.toContain('financial_statement');
         expect(names).not.toContain('customer_lookup');
+        expect(names).not.toContain('propose_create_task');
+        expect(names).not.toContain('propose_create_lead');
+    });
+
+    it('offers a task draft only to someone who can manage tasks', async () => {
+        const without = makeService({ grantedPermissions: [StorePermission.VIEW_PROJECTS] });
+        const withTask = makeService({ grantedPermissions: [StorePermission.MANAGE_PROJECT_TASKS] });
+
+        expect((await without.service.resolveTools(STAFF_CTX)).tools.map((t) => t.name)).not.toContain('propose_create_task');
+        expect((await withTask.service.resolveTools(STAFF_CTX)).tools.map((t) => t.name)).toContain('propose_create_task');
+    });
+
+    it('offers a lead draft only with CRM write and the CRM plan', async () => {
+        const planOnly = makeService({
+            grantedPermissions: [StorePermission.VIEW_LEADS],
+            planFeatures: { premiumCrm: true },
+        });
+        const writeNoPlan = makeService({ grantedPermissions: [StorePermission.MANAGE_LEADS] });
+        const both = makeService({
+            grantedPermissions: [StorePermission.CREATE_CRM_INTERACTIONS],
+            planFeatures: { premiumCrm: true },
+        });
+
+        expect((await planOnly.service.resolveTools(STAFF_CTX)).tools.map((t) => t.name)).not.toContain('propose_create_lead');
+        expect((await writeNoPlan.service.resolveTools(STAFF_CTX)).tools.map((t) => t.name)).not.toContain('propose_create_lead');
+        expect((await both.service.resolveTools(STAFF_CTX)).tools.map((t) => t.name)).toContain('propose_create_lead');
     });
 
     it('gives a staff user with no grants no tools at all', async () => {
@@ -231,6 +270,9 @@ describe('ChatService.resolveTools', () => {
         expect(names).not.toContain('low_stock');
         expect(names).not.toContain('stock_on_hand');
         expect(names).not.toContain('sales_summary');
+        expect(names).not.toContain('storefront_orders');
+        expect(names).not.toContain('storefront_content');
+        expect(names).not.toContain('import_status');
         expect(names).toContain('financial_statement');
         expect(names).toContain('payables_aging');
         // The tools that carry no module tag stay available to everyone.
@@ -245,6 +287,45 @@ describe('ChatService.resolveTools', () => {
         const names = (await service.resolveTools(OWNER_CTX)).tools.map((t) => t.name);
 
         expect(names).toContain('sales_summary');
+    });
+
+    it('withholds crm-only tools when premiumCrm is off', async () => {
+        const { service } = makeService({ planFeatures: {} });
+        const { modules, tools } = await service.resolveTools(OWNER_CTX);
+        expect(modules.has('crm')).toBe(false);
+        expect(modules.has('storefront')).toBe(true);
+        expect(modules.has('imports')).toBe(true);
+        // customer_lookup is tagged retail+crm, so BASIC still sees it.
+        expect(tools.map((t) => t.name)).toContain('customer_lookup');
+        expect(tools.map((t) => t.name)).not.toContain('crm_pipeline');
+    });
+
+    it('adds crm when premiumCrm is on', async () => {
+        const { service } = makeService({ planFeatures: { premiumCrm: true } });
+        const { modules, tools } = await service.resolveTools(OWNER_CTX);
+        expect(modules.has('crm')).toBe(true);
+        expect(tools.map((t) => t.name)).toContain('crm_pipeline');
+    });
+
+    it('withholds storefront and imports from an accounting-only tenant', async () => {
+        const { service } = makeService({ planFeatures: { accountingOnly: true } });
+        const { modules, tools } = await service.resolveTools(OWNER_CTX);
+        expect(modules.has('storefront')).toBe(false);
+        expect(modules.has('imports')).toBe(false);
+        expect(modules.has('retail')).toBe(false);
+        expect(tools.map((t) => t.name)).not.toContain('import_status');
+    });
+
+    it('withholds manufacturing_summary when premiumManufacturing is off', async () => {
+        const { service } = makeService({ planFeatures: {} });
+        const names = (await service.resolveTools(OWNER_CTX)).tools.map((t) => t.name);
+        expect(names).not.toContain('manufacturing_summary');
+    });
+
+    it('offers manufacturing_summary when premiumManufacturing is on', async () => {
+        const { service } = makeService({ planFeatures: { premiumManufacturing: true } });
+        const names = (await service.resolveTools(OWNER_CTX)).tools.map((t) => t.name);
+        expect(names).toContain('manufacturing_summary');
     });
 });
 
@@ -370,6 +451,82 @@ describe('ChatService.chat', () => {
 
         expect(result.content).toBe('Sorry, I could not read that report.');
         expect(result.toolCalls[0].error).toBe('db exploded');
+    });
+
+    it('refuses a tool at execution when the caller lacks permission, even if the model names it', async () => {
+        const { service, salesReports } = makeService({
+            grantedPermissions: [StorePermission.VIEW_PRODUCT_CATALOG],
+            replies: [
+                {
+                    content: '',
+                    tool_calls: [
+                        { id: 'c1', type: 'function', function: { name: 'sales_summary', arguments: '{}' } },
+                    ],
+                },
+                { content: 'I cannot look that up.' },
+            ],
+        });
+
+        const result = await service.chat(STAFF_CTX, 'sales?');
+
+        expect(salesReports.getSalesSummary).not.toHaveBeenCalled();
+        expect(result.toolCalls[0].error).toBe('permission');
+        expect(result.toolCalls[0].draft).toBeUndefined();
+    });
+
+    it('does not build a task draft for someone who cannot manage tasks', async () => {
+        const { service, chatData } = makeService({
+            grantedPermissions: [],
+            replies: [
+                {
+                    content: '',
+                    tool_calls: [
+                        { id: 'c1', type: 'function', function: { name: 'propose_create_task', arguments: '{"title":"Call"}' } },
+                    ],
+                },
+                { content: 'I cannot create that.' },
+            ],
+        });
+
+        const result = await service.chat(STAFF_CTX, 'create a task');
+
+        expect(chatData.resolveEntity).not.toHaveBeenCalled();
+        expect(chatData.listVisibleProjects).not.toHaveBeenCalled();
+        expect(result.toolCalls[0].error).toBe('permission');
+        expect(result.toolCalls[0].draft).toBeUndefined();
+    });
+
+    it('stores a task draft from a permitted caller and leaves the assignee empty', async () => {
+        const { service, chatData } = makeService({
+            replies: [
+                {
+                    content: '',
+                    tool_calls: [
+                        {
+                            id: 'c1',
+                            type: 'function',
+                            function: {
+                                name: 'propose_create_task',
+                                arguments: '{"title":"Call supplier","project":"Showroom","dueDate":"2026-11-15"}',
+                            },
+                        },
+                    ],
+                },
+                { content: 'Review the card and press Save.' },
+            ],
+        });
+        chatData.resolveEntity.mockResolvedValue([{ id: 'p1', label: 'Showroom', detail: 'SH' }]);
+
+        const result = await service.chat(OWNER_CTX, 'create a task');
+
+        expect(result.toolCalls[0].error).toBeUndefined();
+        expect(result.toolCalls[0].draft).toMatchObject({
+            kind: 'task',
+            status: 'ready',
+            fields: { title: 'Call supplier', projectId: 'p1', dueDate: '2026-11-15' },
+        });
+        expect(result.toolCalls[0].draft?.fields.assigneeId).toBeUndefined();
+        expect(JSON.stringify(result.toolCalls[0].draft)).not.toMatch(/saved":true/);
     });
 
     it('records an unknown tool name without throwing', async () => {

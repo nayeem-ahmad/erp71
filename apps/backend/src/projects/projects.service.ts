@@ -55,6 +55,10 @@ const MEMBER_INCLUDE = {
     employee: { select: { id: true, name: true, employee_code: true } },
 } as const;
 
+const PROJECT_SKILL_INCLUDE = {
+    skill: { select: { id: true, name: true, category: true, is_active: true } },
+} as const;
+
 @Injectable()
 export class ProjectsService {
     constructor(
@@ -213,6 +217,27 @@ export class ProjectsService {
         return paginate(items, total, page, limit);
     }
 
+    /**
+     * A budget split by category on Financials is the sum of its lines, so the
+     * project form may send that same figure back (it always sends the field)
+     * but not a different one — that would leave the lines and the total
+     * disagreeing with nothing to say which is right.
+     */
+    private async assertBudgetNotSplit(tenantId: string, projectId: string, budgetAmount: number | null | undefined) {
+        const split = await this.db.projectBudgetLine.aggregate({
+            where: { tenant_id: tenantId, project_id: projectId },
+            _sum: { amount: true },
+            _count: { _all: true },
+        });
+        if (!split?._count?._all) return;
+        const total = Math.round(Number(split._sum.amount ?? 0) * 100) / 100;
+        if (budgetAmount === null || budgetAmount === undefined || Math.round(budgetAmount * 100) / 100 !== total) {
+            throw new BadRequestException(
+                "This project's budget is split by category. Change it on the project's Financials page.",
+            );
+        }
+    }
+
     async findOne(viewer: ProjectViewer, id: string) {
         const tenantId = viewer.tenantId;
         const project = await this.db.project.findFirst({
@@ -233,6 +258,11 @@ export class ProjectsService {
                     orderBy: { created_at: 'asc' },
                 },
                 milestones: { orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }] },
+                skills: {
+                    include: { skill: { select: { id: true, name: true, category: true, is_active: true } } },
+                    orderBy: { created_at: 'asc' },
+                },
+                _count: { select: { budgetLines: true } },
             },
         });
         if (!project) throw new NotFoundException('Project not found');
@@ -240,7 +270,9 @@ export class ProjectsService {
         // Percent complete is derived, never stored — a stored copy drifts the
         // moment a task moves and nobody recalculates it.
         const progress = await this.progress(tenantId, id);
-        return { ...project, progress };
+        const { _count, ...rest } = project as typeof project & { _count?: { budgetLines?: number } };
+        // Split by category on Financials, the budget is set there, not on the form.
+        return { ...rest, budget_by_category: (_count?.budgetLines ?? 0) > 0, progress };
     }
 
     /**
@@ -414,6 +446,9 @@ export class ProjectsService {
                         start_date: this.toDate(dto.startDate) ?? null,
                         target_end_date: this.toDate(dto.targetEndDate) ?? null,
                         budget_amount: dto.budgetAmount ?? null,
+                        billing_type: dto.billingType ?? 'INTERNAL',
+                        contract_value: dto.contractValue ?? null,
+                        bill_rate: dto.billRate ?? null,
                         created_by: userId,
                     },
                 });
@@ -465,6 +500,8 @@ export class ProjectsService {
             }
         }
 
+        if (dto.budgetAmount !== undefined) await this.assertBudgetNotSplit(tenantId, id, dto.budgetAmount);
+
         const updated = await this.db.project.update({
             where: { id },
             data: {
@@ -488,6 +525,9 @@ export class ProjectsService {
                     ? { actual_end_date: this.toDate(dto.actualEndDate) ?? null }
                     : {}),
                 ...(dto.budgetAmount !== undefined ? { budget_amount: dto.budgetAmount ?? null } : {}),
+                ...(dto.billingType !== undefined ? { billing_type: dto.billingType } : {}),
+                ...(dto.contractValue !== undefined ? { contract_value: dto.contractValue } : {}),
+                ...(dto.billRate !== undefined ? { bill_rate: dto.billRate } : {}),
             },
         });
 
@@ -656,6 +696,74 @@ export class ProjectsService {
         });
     }
 
+    async addSkill(
+        viewer: ProjectViewer,
+        projectId: string,
+        dto: { skillId: string; requirement?: string; minProficiency?: string | null },
+    ) {
+        const tenantId = viewer.tenantId;
+        await this.assertProject(viewer, projectId);
+        const skill = await this.db.skill.findFirst({
+            where: { id: dto.skillId, tenant_id: tenantId, deleted_at: null },
+        });
+        if (!skill) throw new BadRequestException('Skill not found.');
+        if (skill.is_active === false) throw new BadRequestException('This skill is inactive.');
+
+        const existing = await this.db.projectSkill.findFirst({
+            where: { tenant_id: tenantId, project_id: projectId, skill_id: skill.id },
+        });
+        const data = {
+            requirement: (dto.requirement ?? 'REQUIRED') as never,
+            min_proficiency: (dto.minProficiency ?? null) as never,
+        };
+        if (existing) {
+            return this.db.projectSkill.update({
+                where: { id: existing.id },
+                data,
+                include: PROJECT_SKILL_INCLUDE,
+            });
+        }
+        return this.db.projectSkill.create({
+            data: {
+                tenant_id: tenantId,
+                project_id: projectId,
+                skill_id: skill.id,
+                ...data,
+            },
+            include: PROJECT_SKILL_INCLUDE,
+        });
+    }
+
+    async updateSkill(
+        viewer: ProjectViewer,
+        projectId: string,
+        assignmentId: string,
+        dto: { requirement?: string; minProficiency?: string | null },
+    ) {
+        await this.assertProject(viewer, projectId);
+        const row = await this.db.projectSkill.findFirst({
+            where: { id: assignmentId, tenant_id: viewer.tenantId, project_id: projectId },
+        });
+        if (!row) throw new NotFoundException('Skill assignment not found.');
+        return this.db.projectSkill.update({
+            where: { id: assignmentId },
+            data: {
+                ...(dto.requirement !== undefined ? { requirement: dto.requirement as never } : {}),
+                ...(dto.minProficiency !== undefined ? { min_proficiency: dto.minProficiency as never } : {}),
+            },
+            include: PROJECT_SKILL_INCLUDE,
+        });
+    }
+
+    async removeSkill(viewer: ProjectViewer, projectId: string, assignmentId: string) {
+        await this.assertProject(viewer, projectId);
+        const result = await this.db.projectSkill.deleteMany({
+            where: { tenant_id: viewer.tenantId, project_id: projectId, id: assignmentId },
+        });
+        if (result.count === 0) throw new NotFoundException('Skill assignment not found.');
+        return { success: true };
+    }
+
     /** Keyed on the member row, not the user — an employee member has no user id. */
     async removeMember(viewer: ProjectViewer, projectId: string, memberId: string) {
         const tenantId = viewer.tenantId;
@@ -678,6 +786,7 @@ export class ProjectsService {
                 name: dto.name.trim(),
                 target_date: this.toDate(dto.targetDate) ?? null,
                 sort_order: dto.sortOrder ?? 0,
+                amount: dto.amount ?? null,
             },
         });
     }
@@ -696,6 +805,7 @@ export class ProjectsService {
                     ? { completed_at: dto.isCompleted ? (milestone.completed_at ?? new Date()) : null }
                     : {}),
                 ...(dto.sortOrder !== undefined ? { sort_order: dto.sortOrder } : {}),
+                ...(dto.amount !== undefined ? { amount: dto.amount } : {}),
             },
         });
     }

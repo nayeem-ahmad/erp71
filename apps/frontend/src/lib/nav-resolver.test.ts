@@ -194,6 +194,7 @@ describe('nav-resolver', () => {
             '/hr/employees/departments',
             '/hr/employees/designations',
             '/hr/employees/designation-levels',
+            '/hr/employees/skills',
             '/hr/schedules',
         ]);
     });
@@ -220,6 +221,33 @@ describe('nav-resolver', () => {
         const labels = group && 'children' in group ? group.children.map((link) => link.label) : [];
         expect(labels.some((label) => label.includes('.'))).toBe(false);
         expect(labels).toContain('Wages Register');
+    });
+
+    it('puts CRM Reports above CRM Setup with every report reachable', () => {
+        const crm = buildNavModulesFromLayout(DEFAULT_TENANT_NAV_LAYOUT, enMessages as Record<string, unknown>)
+            .find((mod) => mod.key === 'crm');
+        const group = (crm?.children ?? [])
+            .find((child) => 'type' in child && child.type === 'subgroup' && child.label === 'CRM Reports');
+
+        expect(group && 'children' in group ? group.children.map((link) => link.href) : []).toEqual([
+            '/crm/reports/lead-sources',
+            '/crm/reports/scorecard',
+            '/crm/reports/lead-aging',
+            '/crm/reports/activity-summary',
+            '/crm/reports/follow-up-compliance',
+            '/crm/reports/cold-customers',
+            '/crm/reports/campaigns',
+            '/crm/reports/lead-funnel',
+            '/crm/reports/lead-movement',
+            '/crm/reports/lost-leads',
+            '/crm/reports/rfm',
+            '/crm/reports/contact-coverage',
+            '/crm/reports/birthdays',
+        ]);
+
+        const labels = group && 'children' in group ? group.children.map((link) => link.label) : [];
+        expect(labels.some((label) => label.includes('.'))).toBe(false);
+        expect(labels).toContain('Lead source performance');
     });
 
     it('does not gate HR Reports behind the Advanced toggle', () => {
@@ -257,6 +285,8 @@ describe('nav-resolver', () => {
         const admin = modules.find((mod) => mod.key === 'admin');
         expect((admin?.children ?? []).map((child) => child.label)).toEqual([
             'Overview',
+            // The platform's own KPIs, read right after the overview they deepen.
+            'KPI Scorecard',
             'Tenant Management',
             'Platform Accounting',
             'Inbox',

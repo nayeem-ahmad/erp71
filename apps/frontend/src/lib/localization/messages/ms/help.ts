@@ -82,6 +82,10 @@ export const helpMessages = {
                     q: 'Di mana saya menguruskan pembayaran pelanggan dan baki tertunggak?',
                     a: 'Gunakan Jualan → Pembayaran Pelanggan untuk merekodkan wang yang diterima terhadap baki, Jualan → Lejar Pelanggan untuk penyata berjalan bagi setiap pelanggan, dan laporan Penuaan Tunggakan (di bawah Jualan → Pelanggan) untuk melihat siapa berhutang apa dan berapa lama.',
                 },
+                {
+                    q: 'Can I ask the assistant for today\'s Daily Report / open tills / invoice lines / Mushak 6.2 / write-offs / an exchange or warranty claim?',
+                    a: 'Yes. Ask it for today\'s Daily Report (Sales → Daily Report), whether tills are still open (Sales → Cashier Sessions), which invoices a figure came from (Sales → Sales Line Items or Purchases → Purchase Line Items), Mushak 6.2 VAT totals (Sales → Mushak books), customer debts written off (Sales → Bad Debts), or an exchange or warranty claim (Sales → Sales Exchanges / Warranty Claims). It looks those up; it cannot change them.',
+                },
             ],
         },
         inventory: {
@@ -125,6 +129,10 @@ export const helpMessages = {
                 {
                     q: 'Bagaimana saya membayar pembekal dan melihat apa yang saya berhutang?',
                     a: 'Rekodkan pembayaran di bawah Pembelian → Pembayaran Pembekal — anda boleh membayar atau menerima, memperuntukkan pembayaran merentasi bil tertentu, dan meninggalkan sebarang baki sebagai pendahuluan untuk diperuntukkan kemudian. Pembelian → Lejar Pembekal menunjukkan baki berjalan setiap pembekal, dan setiap pembekal juga mempunyai ringkasan pengebilan dan lejar kredit.',
+                },
+                {
+                    q: 'Can the AI assistant see import shipments, LCs, and duty?',
+                    a: 'Yes. Ask which shipments are still open, which LCs expire soon, or how much duty you paid, and it reads Purchase → Import shipments, the LC register, and the Import duty report. Recording a shipment or paying a duty still happens on those pages.',
                 },
             ],
         },
@@ -170,6 +178,10 @@ export const helpMessages = {
                     q: 'Bagaimana Susulan dan Perbualan berfungsi?',
                     a: 'Susulan (CRM → Susulan) ialah satu baris gilir peringatan — Umum, Kutipan, Hari Lahir, atau Pesanan Semula — dicipta dari halaman butiran pelanggan atau prospek, dengan peringatan Hari Lahir dan Pesanan Semula turut dijana secara automatik. Perbualan (CRM → Perbualan) ialah log baca sahaja yang boleh ditapis bagi setiap titik sentuh (panggilan, SMS, WhatsApp, lawatan, dan sebagainya) yang direkodkan terhadap prospek merentasi seluruh pasukan anda; anda log yang baharu dari halaman butiran prospek.',
                 },
+                {
+                    q: 'Can the AI assistant see leads, campaigns, follow-ups, and contacts?',
+                    a: 'Yes. Ask how many open leads you have, which campaigns went out, which follow-ups are overdue, or who is in the contact book, and it reads CRM → Leads, Campaigns, Follow-ups, and Contacts. Creating a lead or marking a follow-up done still happens on those pages.',
+                },
             ],
         },
         manufacturing: {
@@ -187,6 +199,10 @@ export const helpMessages = {
                 {
                     q: 'Bagaimana kos kerja dan harga jualan dikira?',
                     a: 'Pada penyelesaian, kos bahan diambil syot kilat daripada kos terkini setiap komponen, dan anda boleh menambah baris kos lanjut (buruh, percetakan, pengangkutan, overhed, dan sebagainya), yang boleh diambil daripada bil pembelian perkhidmatan. Kerja itu kemudian menunjukkan jumlah kos dan kos seunit, dan bagi kerja yang selesai panel Penetapan Harga mencadangkan harga jualan kos-tambah yang boleh anda terapkan pada produk.',
+                },
+                {
+                    q: 'Can the AI assistant see production jobs, manufactured-product P&L, and BOMs?',
+                    a: 'Yes. Ask what is in production, job cost, whether manufactured products are making money, or what BOMs you have, and it reads Production Jobs, Manufactured product P&L, manufacturing analytics, and Bills of materials. Starting or completing a job still happens on those pages.',
                 },
             ],
         },
@@ -206,6 +222,18 @@ export const helpMessages = {
                     q: 'Bagaimana saya membayar gaji?',
                     a: 'Gunakan HR → Pembayaran Gaji → "Pay Salary", pilih pekerja dan tempoh pembayaran, dan rekodkan jumlah (diisi dahulu daripada gaji asas mereka) dan kaedah. Setiap pembayaran mengepos baucar perakaunan (debit Gaji Belum Bayar, kredit akaun pembayaran). Pembayaran adalah jumlah rata tunggal — belum ada slip gaji atau pecahan elaun/potongan lagi.',
                 },
+                {
+                    q: 'Can the AI assistant see leave balance, attendance, and the hiring pipeline?',
+                    a: 'Yes. Ask who has leave left, what attendance looks like this month, or who is in the hiring pipeline, and it reads HR → Leave Balance & Liability, Attendance Summary, and Recruitment applications. Approving leave or hiring someone still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see the wages register, tax, PF, and payroll cost?',
+                    a: 'Yes. Ask for the wages register, tax withheld, provident fund contributions, or what payroll cost, and it reads HR → Wages Register, Tax Deduction Statement, Provident Fund Register, and Payroll Cost Summary. Running payroll still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see items waiting on me to approve?',
+                    a: 'Yes. Ask what is waiting on you, and it reads CRM → Approvals inbox (leave requests, expense claims, and other kinds you may decide). Deciding still happens on that page — the assistant is read-only. Approvals inbox needs Manage HR.',
+                },
             ],
         },
         aiAssistant: {
@@ -214,11 +242,11 @@ export const helpMessages = {
             faqs: [
                 {
                     q: 'Apakah pembantu perniagaan AI dan bagaimana saya membukanya?',
-                    a: 'Ia ialah panel sembang — ikon robot "Ask the business assistant" — yang menjawab soalan tentang data anda sendiri: jualan, stok, pelanggan, penghutang, dan banyak lagi. Ia baca sahaja secara ketat: ia boleh mencari perkara dan menerangkannya, tetapi ia tidak boleh mengubah apa-apa. Pembantu ini ialah ciri pelan Premium, jadi ikon hanya muncul apabila pelan anda menyertakannya.',
+                    a: 'Ia ialah panel sembang — ikon robot "Ask the business assistant" — yang menjawab soalan tentang data anda sendiri: jualan, stok, pelanggan, penghutang, dan banyak lagi. Ia juga boleh sediakan tugasan atau prospek daripada apa yang anda katakan; tiada apa disimpan sehingga anda semak kad dan tekan Simpan. Selain itu ia tidak boleh mengubah apa-apa. Pembantu ini ialah ciri pelan Premium, jadi ikon hanya muncul apabila pelan anda menyertakannya.',
                 },
                 {
                     q: 'Apa yang sebenarnya boleh dilihatnya, dan bolehkah saya mempercayai jawapannya?',
-                    a: 'Tanya "what can you do?" dan ia melaporkan cawangan anda, sejauh mana rekod anda terkebelakang, dan alat mana yang boleh digunakannya — jadi jawapan kosong bermaksud tempoh kosong, bukan pertanyaan yang rosak. Setiap jawapan menyenaraikan Sumbernya (laporan dan julat tarikh tepat yang digunakannya) supaya anda boleh mengesahkannya. Anda juga boleh memintanya menyemak transaksi luar biasa — jualan di bawah kos, invois pendua, sisihan harga besar — dan ia akan memberitahu anda jika mana-mana semakan tidak dapat diselesaikan dan bukannya menyiratkan semuanya bersih.',
+                    a: 'Tanya "what can you do?" dan ia melaporkan cawangan anda, sejauh mana rekod anda terkebelakang, dan alat mana yang boleh digunakannya — jadi jawapan kosong bermaksud tempoh kosong, bukan pertanyaan yang rosak. Setiap jawapan menyenaraikan Sumbernya (laporan dan julat tarikh tepat yang digunakannya) supaya anda boleh mengesahkannya. Anda juga boleh memintanya menyemak transaksi luar biasa — jualan di bawah kos, invois pendua, sisihan harga besar — dan ia akan memberitahu anda jika mana-mana semakan tidak dapat diselesaikan dan bukannya menyiratkan semuanya bersih. It can also look up the Daily Report for a branch, today\'s open and closed tills, invoice and bill lines, Mushak 6.2 totals, written-off customer debts, sales exchanges, warranty claims, online storefront orders, storefront pages and menu, production jobs, manufactured-product P&L and bills of materials, import shipments, the LC register and duty, CRM leads, campaigns, follow-ups and contacts, the approvals inbox, leave balance and attendance, recruitment, and the wages, tax, PF and payroll-cost registers.',
                 },
                 {
                     q: 'Apakah kredit AI dan bagaimana saya mendapatkan lebih banyak?',
@@ -267,6 +295,36 @@ export const helpMessages = {
                 {
                     q: 'Adakah pesanan kedai mengurangkan stok saya secara automatik?',
                     a: 'Belum lagi. Pesanan kedai menyemak bahawa stok tersedia tetapi tidak menolaknya, dan mengesahkan pesanan hanya menukar statusnya — anda menunaikan dan melaraskan inventori sendiri. Potongan inventori automatik untuk pesanan dalam talian berada dalam peta jalan kami untuk keluaran akan datang.',
+                },
+                {
+                    q: 'Can the AI assistant see my online orders?',
+                    a: 'Yes. Ask the assistant about pending online orders or who ordered what, and it reads Storefront → Online Orders. It is read-only — confirming or cancelling an order still happens on that page.',
+                },
+                {
+                    q: 'Can the AI assistant see storefront pages and the menu?',
+                    a: 'Yes. Ask which pages are on the shop or what is in the storefront menu, and it reads Storefront → Pages and Storefront → Menu. Publishing a page or rearranging the menu still happens on those pages.',
+                },
+            ],
+        },
+        meetings: {
+            title: 'Mesyuarat & minit',
+            icon: '📝',
+            faqs: [
+                {
+                    q: 'Bagaimana saya merekod minit mesyuarat?',
+                    a: 'Buka Tools → Meetings dan klik New meeting. Isi tajuk, tarikh dan hadirin, kemudian tambah setiap perbincangan dengan tajuk, nota, keputusan pilihan, dan titik tindakan yang timbul. Simpan sebagai draf semasa menulis; Finalize apabila minit sedia. Draf tidak pernah menghantar e-mel.',
+                },
+                {
+                    q: 'Bagaimana titik tindakan dan peringatan berfungsi?',
+                    a: 'Setiap titik tindakan berada di bawah perbincangan dan mempunyai seorang yang bertanggungjawab plus tarikh akhir. Orang itu boleh jadi ahli pasukan atau orang luar (nama dan e-mel). Selepas dimuktamadkan, penerima tugas dimaklumkan. Setiap pagi jam 09:00 waktu Bangladesh sistem e-mel peringatan sehari sebelum tarikh akhir, kemudian sehari selepas tertunggak dan setiap minggu sehingga selesai. Mesyuarat yang dibatalkan menghentikan peringatan. Penerima tugas boleh menanda titik mereka selesai walaupun minit dikunci.',
+                },
+                {
+                    q: 'Bagaimana saya berkongsi atau mencetak minit?',
+                    a: 'Pada mesyuarat yang dimuktamadkan gunakan Print untuk salinan A4 dengan jadual minit dan baris tandatangan, Share untuk pautan awam baca sahaja yang boleh ditarik balik kemudian, atau Email minutes untuk menghantar jadual kepada hadirin. Draf dicetak dengan tera air DRAFT.',
+                },
+                {
+                    q: 'Siapa boleh melihat mesyuarat?',
+                    a: 'Penganjur, hadirin, dan sesiapa yang diberi titik tindakan boleh membukanya. Kebenaran "view all meetings" (pemilik dan pentadbir) menunjukkan setiap mesyuarat. My action points menyenaraikan tugasan anda; All action points memerlukan kebenaran lihat semua. Meetings kini di bawah Tools, dan kedai perakaunan sahaja tidak mendapatnya.',
                 },
             ],
         },

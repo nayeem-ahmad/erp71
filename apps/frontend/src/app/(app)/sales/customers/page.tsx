@@ -2,11 +2,13 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { Users, Plus, Eye, Pencil, BookOpen, RefreshCw, Crown, AlertTriangle, Upload, UserPlus, HandCoins, Wallet } from 'lucide-react';
+import { Users, Plus, Eye, Pencil, BookOpen, RefreshCw, Crown, AlertTriangle, Upload, UserPlus, HandCoins, Wallet, SlidersHorizontal } from 'lucide-react';
 import { api, type CustomerListFilterParams, type CustomerListSummary } from '@/lib/api';
 import { formatBDT, formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import CustomerFormModal from './CustomerFormModal';
+import SegmentRulesModal from './SegmentRulesModal';
+import { toast } from '@/lib/toast';
 import { createColumnHelper, type ColumnDef } from '@tanstack/react-table';
 import { DataTable, createdAtColumn, type ListFilter, type ListFilterOption, type ListStat } from '@/components/data-table';
 import { RowActions, RowActionButton } from '@/components/table';
@@ -54,6 +56,8 @@ interface Customer {
     segment_category?: string | null;
     loyalty_points?: number | null;
     due_balance?: string | number | null;
+    /** Stamped by CRM activities and interactions; null for a customer never contacted. */
+    last_contacted_at?: string | null;
     created_at: string;
     customerGroup?: { name: string } | null;
     territory?: { name: string } | null;
@@ -87,12 +91,13 @@ const NONE = 'none';
 const columnHelper = createColumnHelper<Customer>();
 
 export default function CustomersPage() {
-    const { t, locale } = useI18n();
+    const { t, locale, fmt } = useI18n();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editTarget, setEditTarget] = useState<Customer | null>(null);
     const [importOpen, setImportOpen] = useState(false);
     const [importBranch, setImportBranch] = useState('');
     const [runningSegmentation, setRunningSegmentation] = useState(false);
+    const [segmentRulesOpen, setSegmentRulesOpen] = useState(false);
     // The tenant admin's Sales Settings switch: adds each customer's credit
     // limit under their due. Off until it reads true, so the limit never
     // flashes in for a shop that has it off.
@@ -193,10 +198,11 @@ export default function CustomersPage() {
     const handleRunSegmentation = async () => {
         setRunningSegmentation(true);
         try {
-            await api.runCustomerSegmentation();
+            const result = await api.runCustomerSegmentation();
+            toast.success(fmt(t.customers.segmentationComplete, { count: Number(result?.updated ?? 0) }));
             await refresh();
-        } catch (error) {
-            console.error('Failed to run segmentation', error);
+        } catch (error: any) {
+            toast.error(error?.message || t.customers.evaluateFailed);
         } finally {
             setRunningSegmentation(false);
         }
@@ -288,29 +294,42 @@ export default function CustomersPage() {
                 meta: { align: 'end' },
             }),
             columnHelper.accessor((row) => row.last_sale?.sale_date ?? '', {
-                id: 'last_sale',
-                header: t.customers.columns.lastSale,
-                // Computed per page on the server, not a customer column, so
-                // it cannot be sorted there.
-                enableSorting: false,
+                id: 'last_sale_date',
+                header: t.customers.columns.lastSaleDate,
                 cell: (info) => {
                     const sale = info.row.original.last_sale;
                     if (!sale) return <span className="text-gray-400">{t.customers.columns.noSales}</span>;
+                    return formatDate(sale.sale_date, locale);
+                },
+                size: 130,
+                meta: { hideOnMobile: true },
+            }),
+            columnHelper.accessor((row) => row.last_sale?.total_amount ?? '', {
+                id: 'last_sale_amount',
+                header: t.customers.columns.lastSaleAmount,
+                enableSorting: false,
+                cell: (info) => {
+                    const sale = info.row.original.last_sale;
+                    if (!sale) return <span className="text-gray-400">—</span>;
+                    return formatBDT(Number(sale.total_amount || 0), { locale });
+                },
+                size: 130,
+                meta: { hideOnMobile: true, align: 'end' },
+            }),
+            columnHelper.accessor((row) => row.last_sale?.serial_number ?? '', {
+                id: 'last_sale_invoice',
+                header: t.customers.columns.lastSaleInvoice,
+                enableSorting: false,
+                cell: (info) => {
+                    const sale = info.row.original.last_sale;
+                    if (!sale) return <span className="text-gray-400">—</span>;
                     return (
-                        <>
-                            <span className="block">
-                                {formatDate(sale.sale_date, locale)} · {formatBDT(Number(sale.total_amount || 0), { locale })}
-                            </span>
-                            <Link
-                                href={routes.sales.detail(sale.id)}
-                                className="block text-blue-600 hover:underline"
-                            >
-                                {sale.serial_number}
-                            </Link>
-                        </>
+                        <Link href={routes.sales.detail(sale.id)} className="text-blue-600 hover:underline">
+                            {sale.serial_number}
+                        </Link>
                     );
                 },
-                size: 170,
+                size: 140,
                 meta: { hideOnMobile: true },
             }),
             columnHelper.accessor('due_balance', {
@@ -354,6 +373,16 @@ export default function CustomersPage() {
                         </StatusBadge>
                     );
                 },
+                size: 130,
+                meta: { hideOnMobile: true },
+            }),
+            columnHelper.accessor('last_contacted_at', {
+                header: t.customers.columns.lastContacted,
+                cell: (info) => {
+                    const value = info.getValue();
+                    return value ? formatDate(value, locale) : <span className="text-gray-400">—</span>;
+                },
+                sortingFn: 'datetime',
                 size: 130,
                 meta: { hideOnMobile: true },
             }),
@@ -508,6 +537,15 @@ export default function CustomersPage() {
                             <Button
                                 type="button"
                                 variant="secondary"
+                                onClick={() => setSegmentRulesOpen(true)}
+                                title={t.customers.segmentRulesTitle}
+                                icon={<SlidersHorizontal className="w-4 h-4" />}
+                            >
+                                {t.customers.segmentRules}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="secondary"
                                 onClick={handleRunSegmentation}
                                 disabled={runningSegmentation}
                                 title={t.customers.runSegmentationTitle}
@@ -538,6 +576,12 @@ export default function CustomersPage() {
                     branches={branch.hidden ? undefined : branch.branches}
                     canSetBranch={branch.canSeeAll}
                     defaultBranchId={branch.headerBranchId}
+                />
+
+                <SegmentRulesModal
+                    open={segmentRulesOpen}
+                    onClose={() => setSegmentRulesOpen(false)}
+                    onSaved={refresh}
                 />
 
                 <ImportDialog

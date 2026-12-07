@@ -76,7 +76,9 @@ import { printBranch } from '@/lib/print/print-branch';
 import { resolvePrintPaper } from '@/lib/hooks/useSalePrintPrefs';
 import BulkActionBar, { type BulkAction } from './BulkActionBar';
 import ExportDialog, { type ExportFormat, type ExportRowScope } from './ExportDialog';
+import AnchoredDropdown from '@/components/document-entry/AnchoredDropdown';
 import { toast } from '@/lib/toast';
+import { useUiStyle } from '@/lib/ui-theme';
 
 declare module '@tanstack/react-table' {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -193,6 +195,12 @@ export interface DataTableProps<T> {
      */
     filterLayout?: 'wrap' | 'row';
     /**
+     * Keep the one-row filters on a phone and let that row scroll, instead of
+     * folding them into the Filters sheet. The More menu is portaled, so the
+     * scroll does not clip it.
+     */
+    scrollFilterRow?: boolean;
+    /**
      * Figures over the rows the filters match, in a strip of tiles above the
      * list — counted by the page, usually from the server. A Σ button in the
      * toolbar folds the strip away, and this browser remembers it.
@@ -239,6 +247,9 @@ export interface DataTableProps<T> {
 }
 
 /** Whether a click started on something with a click of its own inside a row. */
+/** How many columns a phone card shows under its title; the rest stay a tap away on the detail page. */
+const PHONE_CARD_FIELDS = 6;
+
 function isFromControl(target: EventTarget | null): boolean {
     return target instanceof Element
         && !!target.closest('button, a, input, select, textarea, label, [role="button"], [role="menuitem"]');
@@ -249,9 +260,8 @@ const SELECT_HIT_AREA =
     'inline-flex cursor-pointer items-center justify-center max-md:min-h-touch max-md:min-w-touch';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100, 500];
-/** Mirrors the backend `PaginationDto` hard cap on `take` (e.g. crm-leads.service.ts). Server-mode
- *  page-size options must not exceed this, or requesting a larger size silently gets clamped
- *  server-side while the client still believes it fetched that many rows. */
+/** Mirrors the backend `PaginationDto` `@Max(100)` on `limit`. Server-mode
+ *  page-size options must not exceed this: a request above it 400s the list. */
 const SERVER_MAX_PAGE_SIZE = 100;
 
 /* --------------------------------------------------------------- */
@@ -273,6 +283,11 @@ const TEXT_ALIGN_CLASS: Record<ColumnAlign, string> = {
     end: 'text-end tabular-nums whitespace-nowrap text-ellipsis',
 };
 
+/** String headers keep their full name for export; this is what hover can show. */
+function columnHeaderTitle(header: { column: { columnDef: { header?: unknown } } }): string | undefined {
+    return typeof header.column.columnDef.header === 'string' ? header.column.columnDef.header : undefined;
+}
+
 /**
  * The label and its sort control — identical whether the cell is draggable.
  * An end-aligned column puts the arrow before the label, so the label ends
@@ -281,13 +296,16 @@ const TEXT_ALIGN_CLASS: Record<ColumnAlign, string> = {
 function HeaderLabel({ header, align = 'start' }: { header: any; align?: ColumnAlign }) {
     const canSort = header.column.getCanSort();
     const sorted = header.column.getIsSorted();
+    const title = columnHeaderTitle(header);
 
     return (
         <button
+            type="button"
+            title={title}
             onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
-            className={`flex items-center gap-1 ${align === 'end' ? 'flex-row-reverse' : ''} ${canSort ? 'cursor-pointer hover:text-gray-600' : ''}`}
+            className={`flex min-w-0 max-w-full items-center gap-1 ${align === 'end' ? 'flex-row-reverse' : ''} ${canSort ? 'cursor-pointer hover:text-gray-600' : ''}`}
         >
-            <span>
+            <span className="min-w-0 truncate">
                 {header.isPlaceholder
                     ? null
                     : flexRender(header.column.columnDef.header, header.getContext())}
@@ -375,11 +393,12 @@ function SortableHeader({
         <th
             ref={setNodeRef}
             data-column-id={header.column.id}
+            title={columnHeaderTitle(header)}
             style={{
                 ...style,
                 ...widthStyle,
             }}
-            className={`${headerClassName} ${TEXT_ALIGN_CLASS[align]}`}
+            className={`${headerClassName} ${TEXT_ALIGN_CLASS[align]} overflow-hidden`}
         >
             {floatingGrip ? (
                 <>
@@ -392,12 +411,12 @@ function SortableHeader({
                     >
                         <GripVertical className="w-2.5 h-3" />
                     </span>
-                    <div className={`flex items-center ${JUSTIFY_CLASS[align]}`}>
+                    <div className={`flex min-w-0 items-center ${JUSTIFY_CLASS[align]}`}>
                         <HeaderLabel header={header} align={align} />
                     </div>
                 </>
             ) : (
-                <div className={`flex items-center space-x-1 rtl:space-x-reverse ${JUSTIFY_CLASS[align]}`}>
+                <div className={`flex min-w-0 items-center space-x-1 rtl:space-x-reverse ${JUSTIFY_CLASS[align]}`}>
                     <span {...attributes} {...listeners} className="cursor-grab opacity-0 group-hover:opacity-40 transition-opacity">
                         <GripVertical className="w-3 h-3" />
                     </span>
@@ -431,13 +450,14 @@ function PinnedHeader({
     return (
         <th
             data-column-id={header.column.id}
+            title={columnHeaderTitle(header)}
             style={{
                 position: 'relative',
                 ...widthStyle,
             }}
-            className={`${headerClassName} ${TEXT_ALIGN_CLASS[align]}`}
+            className={`${headerClassName} ${TEXT_ALIGN_CLASS[align]} overflow-hidden`}
         >
-            <div className={`flex items-center ${JUSTIFY_CLASS[align]}`}>
+            <div className={`flex min-w-0 items-center ${JUSTIFY_CLASS[align]}`}>
                 <HeaderLabel header={header} align={align} />
             </div>
             <ResizeHandle header={header} onAutoFit={onAutoFit} />
@@ -481,6 +501,7 @@ export default function DataTable<T>({
     viewLayout,
     filters,
     filterLayout = 'wrap',
+    scrollFilterRow = false,
     stats,
     footerLabel,
 }: DataTableProps<T>) {
@@ -502,6 +523,9 @@ export default function DataTable<T>({
      */
     const personEntryKey = prefs.personColumns ? JSON.stringify(prefs.personColumns[tableId] ?? null) : null;
     const isMdUp = useIsMdUp();
+    // Outside CLASSIC a phone gets one card per row instead of a table that scrolls sideways.
+    const { polished } = useUiStyle();
+    const phoneCards = polished && !isMdUp;
     const { settings: view } = useTableViewSettings(tableId);
     const rowToneClass = viewOptions
         ? view.striped ? TABLE_ROW_CLASSES.striped : TABLE_ROW_CLASSES.plain
@@ -651,8 +675,9 @@ export default function DataTable<T>({
     const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
     const [activePreset, setActivePreset] = useState<string | null>(null);
 
-    // Refs for click-outside
+    // The button, and the portalled panel — a click on the list is not "outside".
     const columnSelectorRef = useRef<HTMLDivElement>(null);
+    const columnSelectorPanelRef = useRef<HTMLDivElement>(null);
     const tableScrollRef = useRef<HTMLDivElement>(null);
     const tableRef = useRef<HTMLTableElement>(null);
     const [tableCanScroll, setTableCanScroll] = useState(false);
@@ -872,16 +897,38 @@ export default function DataTable<T>({
         };
     }, [data, effectiveColumnVisibility, isLoading, effectiveColumnOrder, fitWidth]);
 
-    // Click outside handlers
+    // Outside click, Escape, and a scroll that moves the button. The panel is
+    // portalled, so it is not inside the button's box. Scrolling the column
+    // list itself, or the table under it, is not a reason to shut it — hiding
+    // a column can nudge the table scroller, and that must not dismiss the menu
+    // mid-tick. The page shell is the app's scroller (`overflow-y-auto` on
+    // PageShell), and that one does contain the button.
     useEffect(() => {
-        function handleClickOutside(e: MouseEvent) {
-            if (columnSelectorRef.current && !columnSelectorRef.current.contains(e.target as Node)) {
-                setShowColumnSelector(false);
-            }
-        }
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, []);
+        if (!showColumnSelector) return;
+        const onPointer = (event: MouseEvent) => {
+            const target = event.target as Node;
+            if (columnSelectorRef.current?.contains(target) || columnSelectorPanelRef.current?.contains(target)) return;
+            setShowColumnSelector(false);
+        };
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setShowColumnSelector(false);
+        };
+        const onScroll = (event: Event) => {
+            const target = event.target as Node | null;
+            const panel = columnSelectorPanelRef.current;
+            if (target && panel && (target === panel || panel.contains(target))) return;
+            const anchor = columnSelectorRef.current;
+            if (target && anchor && target.contains(anchor)) setShowColumnSelector(false);
+        };
+        document.addEventListener('mousedown', onPointer);
+        document.addEventListener('keydown', onKey);
+        window.addEventListener('scroll', onScroll, true);
+        return () => {
+            document.removeEventListener('mousedown', onPointer);
+            document.removeEventListener('keydown', onKey);
+            window.removeEventListener('scroll', onScroll, true);
+        };
+    }, [showColumnSelector]);
 
     // DnD column reorder
     const handleDragEnd = (event: DragEndEvent) => {
@@ -967,8 +1014,8 @@ export default function DataTable<T>({
         });
         return { label: footerLabel, cells };
     };
-    /** The one-row toolbar, on a screen wide enough to hold it. */
-    const rowLayout = filterLayout === 'row' && isMdUp;
+    /** The one-row toolbar. A phone keeps the sheet unless the page asks the row to scroll. */
+    const rowLayout = filterLayout === 'row' && (isMdUp || scrollFilterRow);
     const iconOnlyToolbar = isCompact || rowLayout;
     const statsHidden = stats ? prefs.isStatsHidden(tableId) : false;
 
@@ -1113,10 +1160,10 @@ export default function DataTable<T>({
         <div className={`bg-white ${d.wrapper} shadow-sm border border-gray-100`}>
             {/* ── Toolbar ─────────────────────────────────────────── */}
             <div className={d.toolbar}>
-                <div className={rowLayout ? 'flex flex-nowrap items-center gap-2' : 'flex items-center justify-between gap-3 flex-wrap'}>
+                <div className={rowLayout ? `flex flex-nowrap items-center gap-2 ${scrollFilterRow ? 'overflow-x-auto' : ''}` : 'flex items-center justify-between gap-3 flex-wrap'}>
                     {/* Search */}
                     {showSearch && (
-                        <div className={rowLayout ? 'relative w-44 shrink-0 lg:w-56 xl:w-64' : 'relative flex-1 min-w-[200px] max-w-md'}>
+                        <div className={rowLayout ? (scrollFilterRow ? 'relative w-36 shrink-0 sm:w-44 lg:w-56' : 'relative w-44 shrink-0 lg:w-56 xl:w-64') : 'relative flex-1 min-w-[200px] max-w-md'}>
                             <Search className={`absolute top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 ${isCompact ? 'start-2.5' : 'start-3'}`} />
                             <input
                                 type="text"
@@ -1181,24 +1228,39 @@ export default function DataTable<T>({
                             </button>
                         )}
 
-                        {/* Column Selector */}
+                        {/* Column Selector. Portaled and fixed, same as the filter
+                            More menu: the toolbar row scrolls (`scrollFilterRow`)
+                            and the table scroller paints over an in-flow z-50
+                            panel, so the list was clipped under the header. */}
                         <div className="relative" ref={columnSelectorRef}>
                             <button
+                                type="button"
                                 onClick={() => setShowColumnSelector(!showColumnSelector)}
                                 className={toolbarBtnBase}
                                 title={t.common.dataTable.columns}
+                                aria-expanded={showColumnSelector}
+                                aria-haspopup="dialog"
                             >
                                 <Columns3 className="w-3.5 h-3.5" />
                                 <span className={iconOnlyToolbar ? 'sr-only' : undefined}>{t.common.dataTable.columns}</span>
                             </button>
                             {showColumnSelector && (
-                                <div className="absolute end-0 top-full mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-200 py-2 z-50 max-h-72 overflow-y-auto">
+                                <AnchoredDropdown
+                                    anchorRef={columnSelectorRef}
+                                    panelRef={columnSelectorPanelRef}
+                                    matchAnchorWidth={false}
+                                    align={typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? 'start' : 'end'}
+                                    role="dialog"
+                                    aria-label={t.common.dataTable.columns}
+                                    maxHeight={288}
+                                    className="w-56 rounded-xl border-gray-200 py-2"
+                                >
                                     {table.getAllLeafColumns()
                                         .filter((c) => c.id !== PINNED_FIRST_COLUMN_ID)
                                         .map((column) => (
                                             <label
                                                 key={column.id}
-                                                className="flex items-center px-3 py-1.5 hover:bg-gray-50 cursor-pointer"
+                                                className="flex items-center px-3 py-1.5 hover:bg-gray-50 cursor-pointer max-md:min-h-touch"
                                             >
                                                 <div className={`w-4 h-4 rounded border me-2.5 flex items-center justify-center transition-colors ${
                                                     column.getIsVisible()
@@ -1220,7 +1282,7 @@ export default function DataTable<T>({
                                                 </span>
                                             </label>
                                         ))}
-                                </div>
+                                </AnchoredDropdown>
                             )}
                         </div>
 
@@ -1361,6 +1423,52 @@ export default function DataTable<T>({
                             {resolvedEmptyMessage}
                         </p>
                     </div>
+                ) : phoneCards ? (
+                    /* The first data column is the card's title, the next few visible
+                       columns become label/value pairs, and the row actions get a
+                       footer of their own so they never squeeze the title. */
+                    <ul className="divide-y divide-gray-100" data-testid="data-table-cards">
+                        {table.getRowModel().rows.map((row) => {
+                            const cells = row.getVisibleCells();
+                            const select = cells.find((c) => c.column.id === PINNED_FIRST_COLUMN_ID);
+                            const actions = cells.find((c) => c.column.id === PINNED_LAST_COLUMN_ID);
+                            const [primary, ...rest] = cells.filter((c) => c !== select && c !== actions);
+                            return (
+                                <li
+                                    key={row.id}
+                                    className={`px-3 py-3 ${onRowClick ? 'cursor-pointer active:bg-gray-50' : ''} ${rowClassName?.(row.original) ?? ''}`}
+                                    onClick={onRowClick ? (event) => {
+                                        if (isFromControl(event.target)) return;
+                                        onRowClick(row.original);
+                                    } : undefined}
+                                >
+                                    <div className="flex items-start gap-2">
+                                        {select ? <div className="pt-0.5">{flexRender(select.column.columnDef.cell, select.getContext())}</div> : null}
+                                        <div className="min-w-0 flex-1 text-sm font-medium text-gray-900">
+                                            {primary ? flexRender(primary.column.columnDef.cell, primary.getContext()) : null}
+                                        </div>
+                                    </div>
+                                    {rest.length ? (
+                                        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
+                                            {rest.slice(0, PHONE_CARD_FIELDS).map((cell) => (
+                                                <div key={cell.id} className="min-w-0">
+                                                    <dt className="truncate text-xs text-gray-500">{exportableColumnLabel(cell.column)}</dt>
+                                                    <dd className="truncate tabular-nums text-gray-900">
+                                                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                                    </dd>
+                                                </div>
+                                            ))}
+                                        </dl>
+                                    ) : null}
+                                    {actions ? (
+                                        <div className="mt-2 flex justify-end border-t border-gray-100 pt-1.5">
+                                            {flexRender(actions.column.columnDef.cell, actions.getContext())}
+                                        </div>
+                                    ) : null}
+                                </li>
+                            );
+                        })}
+                    </ul>
                 ) : (
                     <DndContext
                         sensors={sensors}

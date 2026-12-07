@@ -8,6 +8,39 @@ export const UserRole = {
 } as const;
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
+/** Tenant skill catalogue. Same strings as the Prisma `SkillCategory` enum. */
+export const SkillCategory = {
+  TECHNICAL: "TECHNICAL",
+  LANGUAGE: "LANGUAGE",
+  SOFT: "SOFT",
+  TOOL: "TOOL",
+  CERTIFICATION: "CERTIFICATION",
+  OTHER: "OTHER",
+} as const;
+export type SkillCategory = (typeof SkillCategory)[keyof typeof SkillCategory];
+export const SKILL_CATEGORY_VALUES = Object.values(SkillCategory) as SkillCategory[];
+
+/** How well a person holds a skill. Same strings as Prisma `SkillProficiency`. */
+export const SkillProficiency = {
+  BEGINNER: "BEGINNER",
+  INTERMEDIATE: "INTERMEDIATE",
+  ADVANCED: "ADVANCED",
+  EXPERT: "EXPERT",
+} as const;
+export type SkillProficiency = (typeof SkillProficiency)[keyof typeof SkillProficiency];
+export const SKILL_PROFICIENCY_VALUES = Object.values(SkillProficiency) as SkillProficiency[];
+
+/** Whether a project needs the skill or merely prefers it. */
+export const ProjectSkillRequirement = {
+  REQUIRED: "REQUIRED",
+  NICE_TO_HAVE: "NICE_TO_HAVE",
+} as const;
+export type ProjectSkillRequirement =
+  (typeof ProjectSkillRequirement)[keyof typeof ProjectSkillRequirement];
+export const PROJECT_SKILL_REQUIREMENT_VALUES = Object.values(
+  ProjectSkillRequirement,
+) as ProjectSkillRequirement[];
+
 /**
  * Payment method types — the single source of truth for both the backend DTO
  * validator and the settings form. These exact strings are what get stored in
@@ -102,6 +135,7 @@ export const StorePermission = {
   VIEW_PAYROLL: "VIEW_PAYROLL",
   MANAGE_HR: "MANAGE_HR",
 
+
   // Loans
   VIEW_LOANS: "VIEW_LOANS",
   MANAGE_LOANS: "MANAGE_LOANS",
@@ -118,6 +152,15 @@ export const StorePermission = {
   LOG_PROJECT_TIME: "LOG_PROJECT_TIME",
   MANAGE_SPRINTS: "MANAGE_SPRINTS",
   MANAGE_PROJECT_SETTINGS: "MANAGE_PROJECT_SETTINGS",
+  // Hours are priced from salaries, so labour cost reveals pay. In no module
+  // template: Tenant Admin holds it, and an owner grants it to a project
+  // manager on purpose, as with VIEW_ALL_PROJECTS.
+  VIEW_PROJECT_FINANCIALS: "VIEW_PROJECT_FINANCIALS",
+
+  // Meetings
+  VIEW_MEETINGS: "VIEW_MEETINGS",
+  VIEW_ALL_MEETINGS: "VIEW_ALL_MEETINGS",
+  MANAGE_MEETINGS: "MANAGE_MEETINGS",
 
   // Imports (LC)
   VIEW_IMPORTS: "VIEW_IMPORTS",
@@ -208,6 +251,8 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, StorePermission[]> = {
     StorePermission.LOG_PROJECT_TIME,
     StorePermission.MANAGE_SPRINTS,
     StorePermission.MANAGE_PROJECT_SETTINGS,
+    StorePermission.VIEW_MEETINGS,
+    StorePermission.MANAGE_MEETINGS,
     StorePermission.MANAGE_SHORT_LINKS,
     StorePermission.VIEW_BLOG,
     StorePermission.MANAGE_BLOG,
@@ -225,6 +270,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, StorePermission[]> = {
     StorePermission.SWITCH_STORES,
     StorePermission.VIEW_LEDGER,
     StorePermission.USE_TEAM_CHAT,
+    StorePermission.VIEW_MEETINGS,
   ],
   [UserRole.ACCOUNTANT]: [
     StorePermission.VIEW_PRODUCT_CATALOG,
@@ -239,6 +285,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, StorePermission[]> = {
     StorePermission.VIEW_INVESTORS,
     StorePermission.MANAGE_INVESTORS,
     StorePermission.USE_TEAM_CHAT,
+    StorePermission.VIEW_MEETINGS,
   ],
 };
 
@@ -426,6 +473,14 @@ export interface TenantRoleTemplate {
 const CHAT: StorePermission[] = [StorePermission.USE_TEAM_CHAT];
 
 /**
+ * Every sign-in role can see the meetings they organized, attended, or hold an
+ * action point in. VIEW_ALL_MEETINGS stays owner/admin-only, like VIEW_ALL_PROJECTS.
+ * Project templates omit this spread so a projects-only member still lands on
+ * the projects dashboard.
+ */
+const MEETINGS_VIEW: StorePermission[] = [StorePermission.VIEW_MEETINGS];
+
+/**
  * The roles every new tenant is seeded with, on top of the three legacy system
  * roles (Manager, Cashier, Accountant) that `SYSTEM_TENANT_ROLE_TO_USER_ROLE`
  * still maps.
@@ -438,7 +493,8 @@ const CHAT: StorePermission[] = [StorePermission.USE_TEAM_CHAT];
  *
  * VIEW_ALL_PROJECTS is deliberately in none of them, including Project Manager:
  * it overrides per-project privacy, so it stays a grant an owner makes on
- * purpose. Same reasoning as `sync-role-permissions.ts`.
+ * purpose. Same reasoning as `sync-role-permissions.ts`. VIEW_ALL_MEETINGS is
+ * the same for minutes.
  */
 export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
   /* ----------------------------- Administration ---------------------------- */
@@ -466,7 +522,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.MANAGE_STORES,
       StorePermission.MANAGE_COUNTERS,
       StorePermission.SWITCH_STORES,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
 
@@ -492,7 +548,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.MANAGE_COUNTERS,
       StorePermission.SWITCH_STORES,
       StorePermission.VIEW_CONSOLIDATED_REPORTS,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
   {
@@ -510,7 +566,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.CREATE_SALES_ORDER,
       StorePermission.CREATE_QUOTATION,
       StorePermission.VIEW_CUSTOMER_CREDIT,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
 
@@ -532,7 +588,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.APPROVE_PRODUCT_DEMAND,
       StorePermission.SWITCH_STORES,
       StorePermission.VIEW_CONSOLIDATED_REPORTS,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
   {
@@ -547,7 +603,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.VIEW_PRODUCT_CATALOG,
       StorePermission.CREATE_PURCHASE,
       StorePermission.CREATE_PRODUCT_DEMAND,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
 
@@ -570,7 +626,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.APPROVE_PRODUCT_DEMAND,
       StorePermission.SWITCH_STORES,
       StorePermission.VIEW_CONSOLIDATED_REPORTS,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
   {
@@ -587,7 +643,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.CREATE_GOODS_TRANSFER,
       StorePermission.STOCK_TAKE,
       StorePermission.CREATE_PRODUCT_DEMAND,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
 
@@ -606,7 +662,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.EDIT_PRODUCT_PRICES,
       StorePermission.EDIT_BRANDS,
       StorePermission.EDIT_SUPPLIERS,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
   {
@@ -620,7 +676,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
     permissions: [
       StorePermission.VIEW_PRODUCT_CATALOG,
       StorePermission.EDIT_PRODUCTS,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
 
@@ -645,7 +701,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.WRITE_OFF_CUSTOMER_DEBT,
       StorePermission.SWITCH_STORES,
       StorePermission.VIEW_CONSOLIDATED_REPORTS,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
   {
@@ -662,7 +718,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.VIEW_FINANCIAL_REPORTS,
       StorePermission.CREATE_FUND_TRANSFER,
       StorePermission.VIEW_CUSTOMER_CREDIT,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
 
@@ -686,7 +742,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.CREATE_LEAD_CONVERSATIONS,
       StorePermission.MANAGE_CRM_SETTINGS,
       StorePermission.VIEW_CUSTOMER_CREDIT,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
   {
@@ -704,7 +760,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.VIEW_LEADS,
       StorePermission.VIEW_LEAD_CONVERSATIONS,
       StorePermission.CREATE_LEAD_CONVERSATIONS,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
 
@@ -721,7 +777,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.VIEW_HR,
       StorePermission.MANAGE_HR,
       StorePermission.VIEW_PAYROLL,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
   {
@@ -732,7 +788,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
     description:
       "Reads employee records and attendance. Salary figures need a deliberate grant.",
     coarseRoles: [UserRole.CASHIER],
-    permissions: [StorePermission.VIEW_HR, ...CHAT],
+    permissions: [StorePermission.VIEW_HR, ...CHAT, ...MEETINGS_VIEW],
   },
 
   /* -------------------------------- Projects ------------------------------- */
@@ -770,6 +826,32 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
     ],
   },
 
+  /* -------------------------------- Meetings ------------------------------- */
+  {
+    key: "meetings_manager",
+    name: "Meetings Manager",
+    module: "Meetings",
+    level: TenantRoleLevel.MANAGER,
+    description:
+      "Writes, finalizes, shares and emails meeting minutes, and follows up action points.",
+    coarseRoles: [UserRole.CASHIER],
+    permissions: [
+      StorePermission.VIEW_MEETINGS,
+      StorePermission.MANAGE_MEETINGS,
+      ...CHAT,
+    ],
+  },
+  {
+    key: "meetings_user",
+    name: "Meetings User",
+    module: "Meetings",
+    level: TenantRoleLevel.USER,
+    description:
+      "Sees the meetings they organized, attended or hold an action point in, and updates their own action points.",
+    coarseRoles: [UserRole.CASHIER],
+    permissions: [StorePermission.VIEW_MEETINGS, ...CHAT],
+  },
+
   /* -------------------------------- Imports -------------------------------- */
   {
     key: "imports_manager",
@@ -783,7 +865,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.VIEW_IMPORTS,
       StorePermission.MANAGE_IMPORTS,
       StorePermission.MANAGE_IMPORT_COSTS,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
   {
@@ -797,7 +879,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
     permissions: [
       StorePermission.VIEW_IMPORTS,
       StorePermission.MANAGE_IMPORTS,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
 
@@ -812,7 +894,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
     permissions: [
       StorePermission.VIEW_LOANS,
       StorePermission.MANAGE_LOANS,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
   {
@@ -822,7 +904,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
     level: TenantRoleLevel.USER,
     description: "Reads the loan book without changing it.",
     coarseRoles: [UserRole.CASHIER],
-    permissions: [StorePermission.VIEW_LOANS, ...CHAT],
+    permissions: [StorePermission.VIEW_LOANS, ...CHAT, ...MEETINGS_VIEW],
   },
 
   /* ------------------------------- Investors ------------------------------- */
@@ -836,7 +918,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
     permissions: [
       StorePermission.VIEW_INVESTORS,
       StorePermission.MANAGE_INVESTORS,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
   {
@@ -846,7 +928,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
     level: TenantRoleLevel.USER,
     description: "Reads investor balances and payouts without changing them.",
     coarseRoles: [UserRole.CASHIER],
-    permissions: [StorePermission.VIEW_INVESTORS, ...CHAT],
+    permissions: [StorePermission.VIEW_INVESTORS, ...CHAT, ...MEETINGS_VIEW],
   },
 
   /* ------------------------------- Marketing ------------------------------- */
@@ -864,7 +946,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.PUBLISH_BLOG,
       StorePermission.MANAGE_STOREFRONT_PAGES,
       StorePermission.MANAGE_SHORT_LINKS,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
   {
@@ -879,7 +961,7 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.VIEW_BLOG,
       StorePermission.MANAGE_BLOG,
       StorePermission.MANAGE_SHORT_LINKS,
-      ...CHAT,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
 ];
@@ -978,7 +1060,7 @@ export const STORE_PERMISSION_LABELS: Record<StorePermission, string> = {
   [StorePermission.MANAGE_CRM_SETTINGS]: "Manage CRM custom fields & settings",
   [StorePermission.VIEW_HR]: "View employees & attendance",
   [StorePermission.VIEW_PAYROLL]: "View salary & payroll figures",
-  [StorePermission.MANAGE_HR]: "Create & edit employees, departments & designations",
+  [StorePermission.MANAGE_HR]: "Create & edit employees, departments, designations & skills",
   [StorePermission.VIEW_LOANS]: "View loans",
   [StorePermission.MANAGE_LOANS]: "Manage loans",
   [StorePermission.VIEW_INVESTORS]: "View investors & profit shares",
@@ -988,8 +1070,12 @@ export const STORE_PERMISSION_LABELS: Record<StorePermission, string> = {
   [StorePermission.MANAGE_PROJECTS]: "Create & edit projects",
   [StorePermission.MANAGE_PROJECT_TASKS]: "Manage project tasks",
   [StorePermission.LOG_PROJECT_TIME]: "Log time on tasks",
+  [StorePermission.VIEW_PROJECT_FINANCIALS]: "See project labour cost & budget use",
   [StorePermission.MANAGE_SPRINTS]: "Plan & run sprints",
   [StorePermission.MANAGE_PROJECT_SETTINGS]: "Manage project types & board columns",
+  [StorePermission.VIEW_MEETINGS]: "View meetings you organized, attended or hold an action point in",
+  [StorePermission.VIEW_ALL_MEETINGS]: "View every meeting without being an attendee",
+  [StorePermission.MANAGE_MEETINGS]: "Create, edit, finalize and share meeting minutes",
   [StorePermission.VIEW_IMPORTS]: "View import shipments",
   [StorePermission.MANAGE_IMPORTS]: "Create & edit import shipments",
   [StorePermission.MANAGE_IMPORT_COSTS]: "Record import costs & receive shipments",
@@ -1101,6 +1187,15 @@ export const STORE_PERMISSION_GROUPS: { label: string; permissions: StorePermiss
       StorePermission.LOG_PROJECT_TIME,
       StorePermission.MANAGE_SPRINTS,
       StorePermission.MANAGE_PROJECT_SETTINGS,
+      StorePermission.VIEW_PROJECT_FINANCIALS,
+    ],
+  },
+  {
+    label: "Meetings",
+    permissions: [
+      StorePermission.VIEW_MEETINGS,
+      StorePermission.VIEW_ALL_MEETINGS,
+      StorePermission.MANAGE_MEETINGS,
     ],
   },
   {
@@ -1195,7 +1290,10 @@ export type BusinessType = (typeof BusinessType)[keyof typeof BusinessType];
 export const BUSINESS_TYPE_VALUES = Object.values(BusinessType) as BusinessType[];
 
 /** Business types that have a starter product catalog under packages/database/prisma/templates/. */
-export const BUSINESS_TYPES_WITH_TEMPLATE: BusinessType[] = [BusinessType.SURGICAL_MEDICAL];
+export const BUSINESS_TYPES_WITH_TEMPLATE: BusinessType[] = [
+  BusinessType.SURGICAL_MEDICAL,
+  BusinessType.COMPUTER_HARDWARE,
+];
 
 export const BUSINESS_TYPE_LABELS: Record<BusinessType, string> = {
   SURGICAL_MEDICAL: 'Surgical / Medical',
@@ -1944,9 +2042,59 @@ export interface AiUsageLogEntry {
 // ---------------------------------------------------------------------------
 
 /**
- * One tool the assistant ran while answering. Deliberately carries no result
- * payload — enough to show the user (and an auditor) what was looked at, not a
- * second copy of the business data itself.
+ * One person the assistant matched, or one option on the confirmation card.
+ * `kind` distinguishes a login (`user`) from a team member with no login
+ * (`employee`) when the card is assigning a task.
+ */
+export interface AiDraftChoice {
+  id: string;
+  label: string;
+  detail?: string | null;
+  kind?: "user" | "employee";
+}
+
+/**
+ * A task or lead the assistant understood but did not save. The card edits
+ * these fields and the existing create endpoint saves them on confirm.
+ */
+export interface AiCreateDraftFields {
+  title?: string;
+  description?: string;
+  projectId?: string;
+  projectName?: string;
+  projectChoices?: AiDraftChoice[];
+  assigneeId?: string;
+  assigneeEmployeeId?: string;
+  assigneeName?: string;
+  assigneeChoices?: AiDraftChoice[];
+  /** The user named someone and it did not resolve to one person. */
+  assigneeUnresolved?: boolean;
+  dueDate?: string;
+  priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  name?: string;
+  mobile?: string;
+  email?: string;
+  remarks?: string;
+}
+
+/**
+ * Proposed create. `needs_input` means a required decision is still open
+ * (no project, two people with the same name). The card, not the model, saves.
+ */
+export interface AiCreateDraft {
+  kind: "task" | "lead";
+  status: "ready" | "needs_input";
+  /** Which decisions are still open: `title`, `project`, `assignee`, `name`, `email`. */
+  missing: string[];
+  warnings: string[];
+  fields: AiCreateDraftFields;
+}
+
+/**
+ * One tool the assistant ran while answering. Lookup traces carry no result
+ * payload — enough to show what was looked at, not a second copy of the
+ * business data. A create draft is the exception: it is the form the user
+ * asked for, and the card needs it when the conversation is reopened.
  */
 export interface AiChatToolCall {
   name: string;
@@ -1960,6 +2108,8 @@ export interface AiChatToolCall {
   urls?: string[];
   ms?: number;
   error?: string;
+  /** Present only for propose_create_task / propose_create_lead. Nothing was saved. */
+  draft?: AiCreateDraft;
 }
 
 export interface AiChatMessage {
@@ -1994,14 +2144,57 @@ export interface AiChatConversationDetail extends AiChatConversationSummary {
 
 /** Tool names the assistant may expose, in the order they are offered to the model. */
 export const AI_CHAT_TOOL_NAMES = [
+  "resolve_entity",
+  "list_documents",
+  "describe_capabilities",
+  "propose_create_task",
+  "propose_create_lead",
+  "search_help",
   "sales_summary",
-  "top_products",
+  "sales_trend",
+  "sales_breakdown",
+  "top_movers",
+  "returns_analysis",
+  "customer_retention",
+  "sales_line_items",
   "low_stock",
   "stock_on_hand",
-  "customer_lookup",
-  "receivables_aging",
-  "expense_summary",
+  "stock_aging",
+  "stock_movements",
+  "shrinkage_summary",
   "purchase_summary",
+  "purchase_trend",
+  "purchase_breakdown",
+  "purchase_line_items",
+  "customer_lookup",
+  "customer_purchase_history",
+  "receivables_aging",
+  "payables_aging",
+  "supplier_lookup",
+  "customer_segments",
+  "bad_debts",
+  "expense_summary",
+  "financial_statement",
+  "budget_vs_actual",
+  "vat_tax_summary",
+  "cash_position",
+  "mushak_summary",
+  "daily_report",
+  "cashier_sessions",
+  "manufacturing_summary",
+  "storefront_orders",
+  "storefront_content",
+  "import_status",
+  "crm_pipeline",
+  "open_pipeline",
+  "workforce_summary",
+  "approvals_inbox",
+  "hr_reports",
+  "hr_statutory",
+  "loyalty_summary",
+  "transaction_anomalies",
+  "web_search",
+  "fetch_web_page",
 ] as const;
 
 export type AiChatToolName = (typeof AI_CHAT_TOOL_NAMES)[number];
@@ -2026,7 +2219,9 @@ export * from './careers';
 export * from './locales';
 export * from './terms';
 export * from './password-policy';
+export * from './ui-theme';
 export * from './storefront-orders';
+export * from './storefront-payments';
 export * from './board-background';
 export * from './placeholder-email';
 export * from './mushak';
@@ -2038,3 +2233,6 @@ export * from './document-numbering';
 export * from './platform-roles';
 export * from './record-history';
 export * from './payment-layout';
+export * from './kpis';
+export * from './tools';
+export * from './product-variants';

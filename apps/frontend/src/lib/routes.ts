@@ -5,6 +5,8 @@
 export const routes = {
     home: '/dashboard',
     onboarding: '/dashboard/onboarding',
+    /** The CEO KPI scorecard — see `@erp71/shared-types` `kpis.ts`. */
+    scorecard: '/scorecard',
     profile: '/profile',
     selectAccount: '/select-account',
     /**
@@ -186,6 +188,8 @@ export const routes = {
 
     crm: {
         root: '/crm',
+        // Superseded by `sales.customers`, which this path now redirects to; the
+        // route stays so old bookmarks and saved sidebar layouts keep resolving.
         customers: '/crm/customers',
         leads: '/crm/leads',
         leadNew: '/crm/leads/new' as const,
@@ -201,11 +205,51 @@ export const routes = {
         conversations: '/crm/conversations',
         followUps: '/crm/follow-ups',
         campaigns: '/crm/campaigns',
+        reports: {
+            leadSources: '/crm/reports/lead-sources',
+            scorecard: '/crm/reports/scorecard',
+            leadAging: '/crm/reports/lead-aging',
+            activitySummary: '/crm/reports/activity-summary',
+            campaigns: '/crm/reports/campaigns',
+            birthdays: '/crm/reports/birthdays',
+            contactCoverage: '/crm/reports/contact-coverage',
+            rfm: '/crm/reports/rfm',
+            leadFunnel: '/crm/reports/lead-funnel',
+            leadMovement: '/crm/reports/lead-movement',
+            lostLeads: '/crm/reports/lost-leads',
+            followUpCompliance: '/crm/reports/follow-up-compliance',
+            coldCustomers: '/crm/reports/cold-customers',
+        },
         setup: '/crm/setup',
         // The two old single-list settings pages. Both now redirect into the tabs
         // of /crm/setup; kept as constants so nothing has to hardcode a stale path.
         customFields: '/crm/settings/custom-fields',
         leadTaxonomy: '/crm/settings/lead-taxonomy',
+    },
+
+    tools: {
+        root: '/tools',
+        notes: '/tools/notes',
+        cheques: '/tools/cheques',
+        priceChecker: '/tools/price-checker',
+        documents: '/tools/documents',
+        billScan: '/tools/scan',
+        bijoy: '/tools/bijoy',
+        calculators: '/tools/calculators',
+        units: '/tools/units',
+        amountWords: '/tools/amount-in-words',
+        noteCounter: '/tools/note-counter',
+    },
+
+    meetings: {
+        root: '/meetings',
+        new: '/meetings/new',
+        detail: (id: string) => `/meetings/${id}` as const,
+        edit: (id: string) => `/meetings/${id}/edit` as const,
+        print: (id: string) => `/meetings/${id}/print` as const,
+        actions: '/meetings/actions',
+        actionsAll: '/meetings/actions/all',
+        public: (token: string) => `/m/${token}` as const,
     },
 
     projects: {
@@ -218,6 +262,8 @@ export const routes = {
         columns: (id: string) => `/projects/${id}/columns` as const,
         backlog: (id: string) => `/projects/${id}/backlog` as const,
         edit: (id: string) => `/projects/${id}/edit` as const,
+        /** Labour cost against budget — VIEW_PROJECT_FINANCIALS. */
+        financials: (id: string) => `/projects/${id}/financials` as const,
         tasks: '/projects/tasks',
         // A card is normally a modal opened from a list or a board. This is the
         // same card as a page, so a link to one task can be pasted somewhere.
@@ -243,6 +289,9 @@ export const routes = {
         sprintDetail: (id: string) => `/projects/sprints/${id}` as const,
         hourLogs: '/projects/hour-logs',
         hourLogReport: '/projects/hour-logs/report',
+        /** Every project's cost, revenue and margin — VIEW_PROJECT_FINANCIALS. */
+        profitability: '/projects/profitability',
+        staffing: '/projects/staffing',
         settings: '/projects/settings',
     },
 
@@ -250,9 +299,12 @@ export const routes = {
         root: '/hr',
         employees: '/hr/employees',
         employeeDetail: (id: string) => `/hr/employees/${id}` as const,
+        /** Bulk "which login is which employee" — static, so it wins over `[id]`. */
+        employeeLinkLogins: '/hr/employees/link-logins',
         departments: '/hr/employees/departments',
         designations: '/hr/employees/designations',
         designationLevels: '/hr/employees/designation-levels',
+        skills: '/hr/employees/skills',
         attendance: '/hr/attendance',
         attendancePunches: '/hr/attendance/punches',
         schedules: '/hr/schedules',
@@ -306,6 +358,7 @@ export const routes = {
         loyalty: '/settings/loyalty',
         sms: '/settings/sms',
         reports: '/settings/reports',
+        email: '/settings/email',
         discountCodes: '/settings/discount-codes',
         urlShortener: '/settings/url-shortener',
         paymentMethods: '/settings/payment-methods',
@@ -335,6 +388,7 @@ export const routes = {
         creditTopups: '/admin/credit-topups',
         users: '/admin/users',
         meet71: '/admin/meet71',
+        kpis: '/admin/kpis',
         // The platform's own books. Deliberately `/admin/accounting`, not a
         // second entrance to `/accounting` — that one is a shop's ledger and
         // needs a workspace, a plan and a store; this one needs none of them.
@@ -360,6 +414,7 @@ export const routes = {
             sms: '/admin/platform-settings/sms',
             whatsapp: '/admin/platform-settings/whatsapp',
             payments: '/admin/platform-settings/payments',
+            storefrontPayments: '/admin/platform-settings/storefront-payments',
             ai: '/admin/platform-settings/ai',
             navigation: '/admin/platform-settings/navigation',
             plans: '/admin/platform-settings/plans',

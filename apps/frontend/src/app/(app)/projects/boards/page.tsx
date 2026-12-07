@@ -1,22 +1,34 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Plus, Trash2 } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { LayoutGrid, Plus, Trash2 } from 'lucide-react';
 import {
     PageShell,
     PageHeader,
     Button,
     Input,
-    Select,
     Textarea,
     Field,
     ConfirmDialog,
 } from '@/components/ui';
-import DataTable from '@/components/data-table/DataTable';
+import { DataTable, type ListFilter, type ListStat } from '@/components/data-table';
+import { RowActions, RowActionButton } from '@/components/table';
 import ModalShell, { ModalHeader, ModalFooter } from '@/components/ModalShell';
 import { api } from '@/lib/api';
 import { toast } from '@/lib/toast';
+import { fetchMe } from '@/hooks/use-me';
+import { useFilterUrl } from '@/components/projects/use-filter-url';
+import {
+    EMPTY_BOARD_FILTERS,
+    boardFiltersToQuery,
+    boardRange,
+    filterBoards,
+    parseBoardFilters,
+    type BoardFilterDimension,
+    type BoardFilterState,
+} from '@/components/projects/work-list-filters';
 import { useI18n } from '@/lib/i18n';
 import { routes } from '@/lib/routes';
 import { useRememberedFilters } from '@/lib/use-remembered-filters';
@@ -31,14 +43,25 @@ interface BoardSummary {
     background_color?: string | null;
     background_image_url?: string | null;
     card_count: number;
+    created_at?: string | null;
+    updated_at?: string | null;
+    created_by?: string | null;
+    creator?: { id: string; name?: string | null; email?: string | null } | null;
+    project_ids?: string[];
 }
 
-/** `''` is every board; the other two split on whether the board holds cards. */
-type CardsFilter = '' | 'with' | 'empty';
+const TABLE_ID = 'project-boards';
 
-export default function BoardsPage() {
-    const { t } = useI18n();
+function BoardsList() {
+    const { t, locale } = useI18n();
     const m = t.projects.boards;
+    const listUi = m.listUi;
+    const copy = t.projects.sprint.filters;
+    const work = t.projects.workList;
+    const searchParams = useSearchParams();
+    // Read once, at mount: from here on the controls own these.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const initial = useMemo(() => parseBoardFilters(searchParams), []);
 
     const [boards, setBoards] = useState<BoardSummary[]>([]);
     const [loading, setLoading] = useState(true);
@@ -46,11 +69,19 @@ export default function BoardsPage() {
      * Remembered for the tab, so opening a board and coming back lands on the
      * same slice rather than on every board again.
      */
-    const [filters, setFilter, filtersReady] = useRememberedFilters('project-boards', {
-        search: '',
-        cardsFilter: '' as CardsFilter,
-    });
-    const { search, cardsFilter } = filters;
+    const [filters, setFilter, filtersReady] = useRememberedFilters<BoardFilterState>(
+        'project-boards',
+        {
+            ...EMPTY_BOARD_FILTERS,
+            ...initial.filters,
+            // The previous slice stored this as `cardsFilter`.
+            cards: initial.filters.cards,
+        },
+        initial.owned,
+    );
+    const [userId, setUserId] = useState<string | null>(null);
+    const [projects, setProjects] = useState<{ id: string; code: string; name: string }[]>([]);
+    useFilterUrl(filtersReady, filters, boardFiltersToQuery);
     const [creating, setCreating] = useState(false);
     const [saving, setSaving] = useState(false);
     const [name, setName] = useState('');
@@ -75,20 +106,22 @@ export default function BoardsPage() {
         void load();
     }, [load]);
 
+    useEffect(() => {
+        api.getProjects({ limit: 100 })
+            .then((res) => setProjects((res?.items ?? []) as { id: string; code: string; name: string }[]))
+            .catch(() => setProjects([]));
+        void Promise.resolve().then(() => fetchMe()).then((me) => setUserId(me?.id ?? null)).catch(() => setUserId(null));
+    }, []);
+
     // The boards endpoint returns the whole list, so the filters run here rather
-    // than as another round trip.
-    const filtered = useMemo(() => {
-        const term = search.trim().toLowerCase();
-        return boards.filter((board) => {
-            if (cardsFilter === 'with' && board.card_count === 0) return false;
-            if (cardsFilter === 'empty' && board.card_count > 0) return false;
-            if (!term) return true;
-            return (
-                board.name.toLowerCase().includes(term)
-                || (board.description ?? '').toLowerCase().includes(term)
-            );
-        });
-    }, [boards, search, cardsFilter]);
+    // than as another round trip. The payload now carries owner, dates and the
+    // projects of its cards, which is what those filters read.
+    const filtered = useMemo(
+        () => filterBoards(boards, filters, userId),
+        [boards, filters, userId],
+    );
+    const countBoards = (omit: BoardFilterDimension, pick: (board: BoardSummary) => boolean) =>
+        filterBoards(boards, filters, userId, omit).filter(pick).length;
 
     const closeModal = () => {
         setCreating(false);
@@ -134,6 +167,111 @@ export default function BoardsPage() {
         }
     };
 
+    const listFilters = useMemo<ListFilter[]>(() => {
+        const owners = new Map<string, string>();
+        for (const board of boards) {
+            if (board.creator?.id) owners.set(board.creator.id, board.creator.name || board.creator.email || board.creator.id);
+        }
+        return [
+            {
+                id: 'project',
+                type: 'multi-select',
+                label: t.projects.fields.project,
+                value: filters.projectIds,
+                onChange: (projectIds) => setFilter('projectIds', projectIds),
+                options: projects.map((project) => ({
+                    value: project.id,
+                    label: `${project.code} · ${project.name}`,
+                    count: countBoards('project', (board) => (board.project_ids ?? []).includes(project.id)),
+                })),
+            },
+            {
+                id: 'cards',
+                type: 'select',
+                label: m.cards,
+                value: filters.cards || null,
+                onChange: (next) => setFilter('cards', (next ?? '') as BoardFilterState['cards']),
+                options: [
+                    { value: 'with', label: m.withCards, count: countBoards('cards', (board) => board.card_count > 0) },
+                    { value: 'empty', label: m.emptyOnly, count: countBoards('cards', (board) => board.card_count === 0) },
+                ],
+            },
+            {
+                id: 'owner',
+                type: 'multi-select',
+                label: work.owner,
+                more: true,
+                value: filters.ownerIds,
+                onChange: (ownerIds) => setFilter('ownerIds', ownerIds),
+                options: [
+                    { value: 'me', label: copy.me, count: countBoards('owner', (board) => (board.creator?.id ?? board.created_by) === userId) },
+                    { value: 'none', label: work.noOwner, count: countBoards('owner', (board) => !(board.creator?.id ?? board.created_by)) },
+                    ...[...owners.entries()].map(([value, label]) => ({
+                        value,
+                        label,
+                        count: countBoards('owner', (board) => (board.creator?.id ?? board.created_by) === value),
+                    })),
+                ],
+            },
+            {
+                id: 'created',
+                type: 'date-range',
+                label: work.createdBetween,
+                more: true,
+                value: boardRange(filters, 'created'),
+                presets: [],
+                onChange: (next) => {
+                    setFilter('createdFrom', next?.from ?? '');
+                    setFilter('createdTo', next?.to ?? '');
+                },
+            },
+            {
+                id: 'updated',
+                type: 'date-range',
+                label: copy.updatedBetween,
+                more: true,
+                value: boardRange(filters, 'updated'),
+                presets: [],
+                onChange: (next) => {
+                    setFilter('updatedFrom', next?.from ?? '');
+                    setFilter('updatedTo', next?.to ?? '');
+                },
+            },
+        ];
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [m, work, copy, t.projects.fields.project, filters, projects, boards, userId, setFilter]);
+
+    const stats = useMemo(() => {
+        const n = (value: number) => value.toLocaleString(locale);
+        const items: ListStat[] = [
+            {
+                id: 'count',
+                icon: <LayoutGrid aria-hidden />,
+                label: listUi.stats.boards,
+                value: n(filtered.length),
+            },
+            {
+                id: 'withCards',
+                icon: <LayoutGrid aria-hidden />,
+                label: listUi.stats.withCards,
+                value: n(filtered.filter((board) => board.card_count > 0).length),
+            },
+            {
+                id: 'empty',
+                icon: <LayoutGrid aria-hidden />,
+                label: listUi.stats.empty,
+                value: n(filtered.filter((board) => board.card_count === 0).length),
+            },
+            {
+                id: 'cards',
+                icon: <LayoutGrid aria-hidden />,
+                label: listUi.stats.cards,
+                value: n(filtered.reduce((sum, board) => sum + board.card_count, 0)),
+            },
+        ];
+        return { items, loading: loading || !filtersReady, label: listUi.statsLabel };
+    }, [filtered, loading, filtersReady, locale, listUi]);
+
     const columns = useMemo(
         () => [
             {
@@ -167,28 +305,33 @@ export default function BoardsPage() {
                 id: 'card_count',
                 header: m.cards,
                 accessorKey: 'card_count',
-                cell: ({ row }: { row: { original: BoardSummary } }) => row.original.card_count,
+                meta: { align: 'end' as const },
+                cell: ({ row }: { row: { original: BoardSummary } }) => (
+                    <span className="tabular-nums">{row.original.card_count}</span>
+                ),
             },
             {
                 id: 'actions',
                 header: t.projects.fields.actions,
+                enableSorting: false,
+                enableColumnFilter: false,
+                enableResizing: false,
                 cell: ({ row }: { row: { original: BoardSummary } }) => (
-                    <div className="flex items-center justify-end">
-                        <button
-                            type="button"
-                            aria-label={t.common.delete}
-                            title={m.deleteBoard}
+                    <RowActions>
+                        <RowActionButton
+                            icon={<Trash2 />}
+                            label={m.deleteBoard}
+                            intent="danger"
                             onClick={() => setPendingDelete(row.original)}
-                            className="min-h-touch min-w-touch rounded-lg p-1.5 text-red-600 transition-colors hover:bg-red-50"
-                        >
-                            <Trash2 className="mx-auto h-4 w-4" />
-                        </button>
-                    </div>
+                        />
+                    </RowActions>
                 ),
             },
         ],
-        [m, t.common.delete, t.projects.fields.actions],
+        [m, t.projects.fields.actions],
     );
+
+    const anyFilter = filtered.length !== boards.length || Boolean(filters.search.trim());
 
     return (
         <PageShell>
@@ -209,37 +352,28 @@ export default function BoardsPage() {
                 }
             />
 
-            <div className="flex flex-col gap-2 md:flex-row md:items-center">
-                <Input
-                    value={search}
-                    onChange={(event) => setFilter('search', event.target.value)}
-                    placeholder={m.searchPlaceholder}
-                    className="md:max-w-xs"
-                />
-                <Select
-                    value={cardsFilter}
-                    onChange={(event) => setFilter('cardsFilter', event.target.value as CardsFilter)}
-                    className="md:w-44"
-                >
-                    <option value="">{m.allBoards}</option>
-                    <option value="with">{m.withCards}</option>
-                    <option value="empty">{m.emptyOnly}</option>
-                </Select>
-            </div>
-
             {/* The table stays on screen with nothing in it: an empty workspace still
                 shows the columns, the filters and the toolbar rather than one line of grey text. */}
             <DataTable
                 title={m.title}
-                tableId="project-boards"
+                tableId={TABLE_ID}
                 columns={columns as never}
                 data={filtered}
                 // Filtering happens here rather than on the server, so the rows are
                 // held in the loading state until the remembered filters are in —
                 // otherwise the unfiltered list paints first.
                 isLoading={loading || !filtersReady}
-                showSearch={false}
-                emptyMessage={search.trim() || cardsFilter ? m.emptyFiltered : m.empty}
+                emptyMessage={anyFilter ? m.emptyFiltered : m.empty}
+                emptyIcon={<LayoutGrid className="h-16 w-16 text-gray-200" />}
+                searchPlaceholder={m.searchPlaceholder}
+                searchValue={filters.search}
+                onSearchChange={(value) => setFilter('search', value)}
+                filters={listFilters}
+                filterLayout="row"
+                scrollFilterRow
+                stats={stats}
+                enableColumnFilters={false}
+                viewOptions
             />
 
             {creating ? (
@@ -288,5 +422,13 @@ export default function BoardsPage() {
                 onCancel={() => setPendingDelete(null)}
             />
         </PageShell>
+    );
+}
+
+export default function BoardsPage() {
+    return (
+        <Suspense fallback={null}>
+            <BoardsList />
+        </Suspense>
     );
 }

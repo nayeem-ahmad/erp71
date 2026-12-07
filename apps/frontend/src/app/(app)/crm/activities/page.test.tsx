@@ -2,7 +2,8 @@
 import { act, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { renderWithQueryClient } from '@/test-utils/query-client';
 import ActivitiesPage from './page';
-import { tenantDateOnly } from '@/lib/created-range';
+import { addCalendarDays, tenantDateOnly } from '@/lib/created-range';
+import { formatDate, setActiveTimeZone } from '@/lib/format';
 import { useTableViewStore } from '@/components/table';
 
 jest.mock('next/link', () => {
@@ -11,6 +12,9 @@ jest.mock('next/link', () => {
     return MockLink;
 });
 
+const push = jest.fn();
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: jest.fn() }) }));
+
 jest.mock('@/hooks/useMediaQuery', () => ({
     useMediaQuery: () => true,
     useIsMdUp: () => true,
@@ -18,6 +22,7 @@ jest.mock('@/hooks/useMediaQuery', () => ({
 
 jest.mock('@/lib/api', () => ({
     api: {
+        getCrmActivities: jest.fn(),
         getAllCrmActivities: jest.fn(),
         getCrmActivitySummary: jest.fn(),
         getLeadTaxonomy: jest.fn().mockResolvedValue([]),
@@ -31,6 +36,10 @@ jest.mock('@/lib/api', () => ({
         cancelCrmActivity: jest.fn(),
         completeCrmActivity: jest.fn(),
         updateCrmActivity: jest.fn(),
+        deleteCrmActivity: jest.fn(),
+        getLead: jest.fn(),
+        getCustomFields: jest.fn().mockResolvedValue([]),
+        deleteLead: jest.fn(),
     },
 }));
 jest.mock('@/lib/toast', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
@@ -71,18 +80,70 @@ const withMembersLoaded = (label: string) =>
         return select;
     });
 
-const lastCall = () => api.getAllCrmActivities.mock.calls.at(-1)[0];
+/** A chip on the one-row toolbar that opens an editor — the Due date, More. */
+const filterChip = (name: RegExp) =>
+    screen.getAllByRole('button', { name }).find((button) => button.getAttribute('aria-haspopup') === 'dialog')!;
+
+/**
+ * The rarely used filters — approval, purpose, channel, lead owner, created —
+ * live behind the toolbar's More button. Opens it, and the named filter in it,
+ * so a select there can be found by its name like the ones on the row.
+ */
+function openInMore(label: string): HTMLElement {
+    if (!screen.queryByRole('dialog', { name: 'More' })) {
+        fireEvent.click(filterChip(/^More/));
+    }
+    const more = screen.getByRole('dialog', { name: 'More' });
+    fireEvent.click(within(more).getByRole('button', { name: new RegExp(`^${label}`) }));
+    return more;
+}
+
+/** The list endpoint is server-paged: one page of rows in the usual envelope. */
+const pageOf = (items: unknown[]) => ({ items, total: items.length, page: 1, limit: 10, pages: 1 });
+
+const lastCall = () => api.getCrmActivities.mock.calls.at(-1)[0];
 
 describe('CrmActivitiesPage — owner and due-date filters', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        api.getAllCrmActivities.mockResolvedValue([activity]);
+        api.getCrmActivities.mockResolvedValue(pageOf([activity]));
         api.getCrmActivitySummary.mockResolvedValue({ dueToday: 1, overdue: 0, total: 1 });
         api.getCrmAssignees.mockResolvedValue([
             { userId: 'user-1', name: 'Nayeem' },
             { userId: 'user-2', name: 'Rifat' },
         ]);
         api.getMe.mockResolvedValue({ id: 'user-1', name: 'Nayeem' });
+    });
+    afterEach(() => setActiveTimeZone(undefined));
+
+    it('does not paint a plan due today as overdue after the scheduled hour has passed', async () => {
+        setActiveTimeZone('Asia/Dhaka');
+        const today = tenantDateOnly();
+        // UTC midnight of the workspace's today is 06:00 in Dhaka. Instant
+        // comparison would already be overdue for the rest of the day.
+        const dueAt = `${today}T00:00:00.000Z`;
+        api.getCrmActivities.mockResolvedValue(pageOf([{ ...activity, due_at: dueAt }]));
+
+        renderWithQueryClient(<ActivitiesPage />);
+        await screen.findByText('Call about pricing');
+
+        const due = screen.getByText(formatDate(dueAt));
+        expect(due.closest('span')?.className).not.toContain('text-red-600');
+        expect(screen.queryByTestId('alerttriangle-icon')).not.toBeInTheDocument();
+    });
+
+    it('paints a plan due yesterday as overdue', async () => {
+        setActiveTimeZone('Asia/Dhaka');
+        const yesterday = addCalendarDays(tenantDateOnly(), -1);
+        const dueAt = `${yesterday}T06:00:00.000Z`;
+        api.getCrmActivities.mockResolvedValue(pageOf([{ ...activity, due_at: dueAt }]));
+
+        renderWithQueryClient(<ActivitiesPage />);
+        await screen.findByText('Call about pricing');
+
+        const due = screen.getByText(formatDate(dueAt));
+        expect(due.closest('span')?.className).toContain('text-red-600');
+        expect(screen.getByTestId('alerttriangle-icon')).toBeInTheDocument();
     });
 
     it('opens on today, so the list is the day\'s agenda rather than everything ever planned', async () => {
@@ -98,6 +159,7 @@ describe('CrmActivitiesPage — owner and due-date filters', () => {
     it('filters by the owner of the related lead', async () => {
         renderWithQueryClient(<ActivitiesPage />);
         await screen.findByText('Call about pricing');
+        openInMore('Lead Owner');
         const owners = await withMembersLoaded('Lead Owner');
 
         fireEvent.change(owners, { target: { value: 'user-2' } });
@@ -111,6 +173,7 @@ describe('CrmActivitiesPage — owner and due-date filters', () => {
         renderWithQueryClient(<ActivitiesPage />);
         await screen.findByText('Call about pricing');
 
+        openInMore('Lead Owner');
         fireEvent.change(selectByName('Lead Owner'), { target: { value: 'unassigned' } });
 
         await waitFor(() => expect(lastCall()).toEqual(
@@ -139,6 +202,7 @@ describe('CrmActivitiesPage — owner and due-date filters', () => {
         renderWithQueryClient(<ActivitiesPage />);
         await screen.findByText('Call about pricing');
 
+        openInMore('Lead Owner');
         const owners = await withMembersLoaded('Lead Owner');
         const values = optionValues(owners);
 
@@ -174,7 +238,7 @@ describe('CrmActivitiesPage — owner and due-date filters', () => {
         fireEvent.click(overdue);
         await waitFor(() => expect(lastCall().overdue).toBe(true));
 
-        fireEvent.click(screen.getByRole('button', { name: /due · any time/i }));
+        fireEvent.click(filterChip(/^due/i));
         fireEvent.click(screen.getByRole('button', { name: 'Yesterday' }));
 
         await waitFor(() => {
@@ -188,8 +252,10 @@ describe('CrmActivitiesPage — owner and due-date filters', () => {
         renderWithQueryClient(<ActivitiesPage />);
         await screen.findByText('Call about pricing');
 
-        expect(screen.getByRole('button', { name: /created · any time/i })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /^due · /i })).toBeInTheDocument();
+        // Due is on the row, holding the day's agenda; Created waits behind More, holding nothing.
+        expect(filterChip(/^due/i)).toHaveTextContent(/^Due:/);
+        fireEvent.click(filterChip(/^More/));
+        expect(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: /^Created/ })).toHaveTextContent(/Any/);
     });
 });
 
@@ -202,7 +268,7 @@ describe('CrmActivitiesPage — owner and due-date filters', () => {
 describe('CrmActivitiesPage — logging and scheduling without opening the lead', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        api.getAllCrmActivities.mockResolvedValue([activity]);
+        api.getCrmActivities.mockResolvedValue(pageOf([activity]));
         api.getCrmActivitySummary.mockResolvedValue({ dueToday: 1, overdue: 0, total: 1 });
         api.getCrmAssignees.mockResolvedValue([{ userId: 'user-1', name: 'Nayeem' }]);
         api.getMe.mockResolvedValue({ id: 'user-1', name: 'Nayeem' });
@@ -232,7 +298,7 @@ describe('CrmActivitiesPage — logging and scheduling without opening the lead'
     it('reloads the list and the counters once something is filed', async () => {
         renderWithQueryClient(<ActivitiesPage />);
         await screen.findByText('Call about pricing');
-        const listCalls = api.getAllCrmActivities.mock.calls.length;
+        const listCalls = api.getCrmActivities.mock.calls.length;
 
         fireEvent.click(screen.getByRole('button', { name: /schedule activity/i }));
         fireEvent.change(await screen.findByPlaceholderText('Search by name or phone'), {
@@ -250,12 +316,38 @@ describe('CrmActivitiesPage — logging and scheduling without opening the lead'
         );
         // The row it just created has to appear without a manual refresh.
         await waitFor(() =>
-            expect(api.getAllCrmActivities.mock.calls.length).toBeGreaterThan(listCalls),
+            expect(api.getCrmActivities.mock.calls.length).toBeGreaterThan(listCalls),
         );
         expect(api.getCrmActivitySummary.mock.calls.length).toBeGreaterThan(1);
     });
 });
 
+
+/**
+ * Free text is a server filter now that the list is paged there — a client-side
+ * box would only search the page on screen.
+ */
+describe('CrmActivitiesPage — search', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        sessionStorage.clear();
+        api.getCrmActivities.mockResolvedValue(pageOf([activity]));
+        api.getCrmActivitySummary.mockResolvedValue({ dueToday: 1, overdue: 0, total: 1 });
+        api.getCrmAssignees.mockResolvedValue([]);
+        api.getMe.mockResolvedValue({ id: 'user-1', name: 'Nayeem' });
+    });
+
+    it('sends the typed text to the server, debounced', async () => {
+        renderWithQueryClient(<ActivitiesPage />);
+        await screen.findByText('Call about pricing');
+
+        fireEvent.change(screen.getByPlaceholderText('Search activities'), {
+            target: { value: 'karim' },
+        });
+
+        await waitFor(() => expect(lastCall().search).toBe('karim'));
+    });
+});
 
 /**
  * The same slice, still there on the way back. Coming here from a lead's page
@@ -264,13 +356,13 @@ describe('CrmActivitiesPage — logging and scheduling without opening the lead'
 describe('CrmActivitiesPage — remembered filters', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        api.getAllCrmActivities.mockResolvedValue([activity]);
+        api.getCrmActivities.mockResolvedValue(pageOf([activity]));
         api.getCrmActivitySummary.mockResolvedValue({ dueToday: 1, overdue: 0, total: 1 });
         api.getCrmAssignees.mockResolvedValue([{ userId: 'user-2', name: 'Rifat' }]);
         api.getMe.mockResolvedValue({ id: 'user-1', name: 'Nayeem' });
     });
 
-    const lastCall = () => api.getAllCrmActivities.mock.calls.at(-1)![0];
+    const lastCall = () => api.getCrmActivities.mock.calls.at(-1)![0];
 
     it('comes back to the status and assignee the last visit left set', async () => {
         const first = renderWithQueryClient(<ActivitiesPage />);
@@ -288,7 +380,7 @@ describe('CrmActivitiesPage — remembered filters', () => {
         const restored = selectByName('Status');
         expect(restored.value).toBe('DONE');
         // Never the PLANNED default on the way — no flash of the wrong list.
-        for (const call of api.getAllCrmActivities.mock.calls) {
+        for (const call of api.getCrmActivities.mock.calls) {
             expect(call[0].status).toBe('DONE');
         }
     });
@@ -297,7 +389,7 @@ describe('CrmActivitiesPage — remembered filters', () => {
         const first = renderWithQueryClient(<ActivitiesPage />);
         await screen.findByText('Call about pricing');
 
-        fireEvent.click(screen.getByRole('button', { name: /^due · /i }));
+        fireEvent.click(filterChip(/^due/i));
         fireEvent.click(screen.getByRole('button', { name: 'Yesterday' }));
         await waitFor(() => expect(lastCall().dueFrom).toBeTruthy());
         const chosen = lastCall().dueFrom;
@@ -356,7 +448,7 @@ describe('CrmActivitiesPage — activity approval', () => {
         jest.clearAllMocks();
         window.localStorage.clear();
         window.sessionStorage.clear();
-        api.getAllCrmActivities.mockResolvedValue([activity]);
+        api.getCrmActivities.mockResolvedValue(pageOf([activity]));
         api.getCrmActivitySummary.mockResolvedValue({ dueToday: 1, overdue: 0, total: 1 });
         api.getCrmAssignees.mockResolvedValue([{ userId: 'user-2', name: 'Rifat' }]);
         api.getMe.mockResolvedValue({ id: 'user-1', tenants: [] });
@@ -375,12 +467,12 @@ describe('CrmActivitiesPage — activity approval', () => {
         });
         expect(toggle).toHaveAttribute('aria-checked', 'false');
 
-        const listCallsBefore = api.getAllCrmActivities.mock.calls.length;
+        const listCallsBefore = api.getCrmActivities.mock.calls.length;
         fireEvent.click(toggle);
 
         await waitFor(() => expect(api.setCrmActivityApproval).toHaveBeenCalledWith('act-1', true));
         expect(toggle).toHaveAttribute('aria-checked', 'true');
-        expect(api.getAllCrmActivities.mock.calls.length).toBe(listCallsBefore);
+        expect(api.getCrmActivities.mock.calls.length).toBe(listCallsBefore);
     });
 
     // A switch that stays on after the server refused is the failure that matters:
@@ -412,9 +504,9 @@ describe('CrmActivitiesPage — activity approval', () => {
     // column shows a dash rather than a switch nobody should touch.
     it('offers no switch on an activity that is already done', async () => {
         asReviewer();
-        api.getAllCrmActivities.mockResolvedValue([
+        api.getCrmActivities.mockResolvedValue(pageOf([
             { ...activity, status: 'DONE', summary: 'Spoke to Karim', is_approved: true },
-        ]);
+        ]));
         renderWithQueryClient(<ActivitiesPage />);
         await screen.findByText('Call about pricing');
 
@@ -425,6 +517,7 @@ describe('CrmActivitiesPage — activity approval', () => {
         renderWithQueryClient(<ActivitiesPage />);
         await screen.findByText('Call about pricing');
 
+        openInMore('Approved');
         fireEvent.change(selectByName('Approved'), { target: { value: 'pending' } });
 
         await waitFor(() => expect(lastCall().approval).toBe('pending'));
@@ -448,7 +541,7 @@ describe('CrmActivitiesPage — only mine', () => {
         jest.clearAllMocks();
         localStorage.clear();
         sessionStorage.clear();
-        api.getAllCrmActivities.mockResolvedValue([activity]);
+        api.getCrmActivities.mockResolvedValue(pageOf([activity]));
         api.getCrmActivitySummary.mockResolvedValue({ dueToday: 1, overdue: 0, total: 1 });
         api.getCrmAssignees.mockResolvedValue([
             { userId: 'user-1', name: 'Nayeem' },
@@ -506,7 +599,7 @@ describe('CrmActivitiesPage — only mine', () => {
         first.unmount();
 
         jest.clearAllMocks();
-        api.getAllCrmActivities.mockResolvedValue([activity]);
+        api.getCrmActivities.mockResolvedValue(pageOf([activity]));
         api.getCrmActivitySummary.mockResolvedValue({ dueToday: 1, overdue: 0, total: 1 });
         api.getCrmAssignees.mockResolvedValue([]);
         api.getMe.mockResolvedValue({ id: 'user-1', name: 'Nayeem' });
@@ -517,7 +610,7 @@ describe('CrmActivitiesPage — only mine', () => {
         expect(toggle()).toHaveAttribute('aria-pressed', 'true');
         // And never a first request for everybody's rows before the remembered
         // scope lands — that flash is what `scopeReady` exists to prevent.
-        for (const call of api.getAllCrmActivities.mock.calls) {
+        for (const call of api.getCrmActivities.mock.calls) {
             expect(call[0].mine).toBe(true);
         }
     });
@@ -548,8 +641,7 @@ describe('CrmActivitiesPage — the lead timeline drawer', () => {
     };
 
     /** How many times the page — not the drawer's panel — asked for its list. */
-    const listCalls = () =>
-        api.getAllCrmActivities.mock.calls.filter((call: any[]) => !call[0]?.leadId).length;
+    const listCalls = () => api.getCrmActivities.mock.calls.length;
 
     const openDrawer = async () => {
         renderWithQueryClient(<ActivitiesPage />);
@@ -562,8 +654,10 @@ describe('CrmActivitiesPage — the lead timeline drawer', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        // Two different answers for the two questions, so a row found inside the
-        // drawer cannot have leaked in from the table behind it.
+        // The page asks the paged list endpoint; the drawer's panel asks the
+        // per-lead one. Two different answers, so a row found inside the drawer
+        // cannot have leaked in from the table behind it.
+        api.getCrmActivities.mockResolvedValue(pageOf([activity]));
         api.getAllCrmActivities.mockImplementation((params: any) =>
             Promise.resolve(params?.leadId === 'lead-1' ? [leadTimeline] : [activity]),
         );
@@ -582,8 +676,9 @@ describe('CrmActivitiesPage — the lead timeline drawer', () => {
         expect(within(drawer).getByRole('heading', { name: 'Karim Traders' })).toBeInTheDocument();
         expect(api.getAllCrmActivities).toHaveBeenCalledWith({ leadId: 'lead-1' });
         // The filters and the scroll position are the whole point of not
-        // navigating: the list is still underneath.
-        expect(screen.getByText('Call about pricing')).toBeInTheDocument();
+        // navigating: the list is still underneath. (The drawer names the row
+        // it was opened on too, so look for the copy outside it.)
+        expect(screen.getAllByText('Call about pricing').some((el) => !drawer.contains(el))).toBe(true);
     });
 
     it('keeps the way through to the full record', async () => {
@@ -625,6 +720,163 @@ describe('CrmActivitiesPage — the lead timeline drawer', () => {
 
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
         expect(listCalls()).toBe(before);
+    });
+});
+
+/**
+ * Working down the list from inside the drawer: Previous / Next step to the
+ * neighbouring rows without closing it, and a lead's Details tab shows who
+ * they are without the trip to the lead page.
+ */
+describe('CrmActivitiesPage — stepping through rows in the drawer', () => {
+    const row = (id: string, subject: string, lead: { id: string; name: string } | null, customer: { id: string; name: string } | null = null) => ({
+        ...activity,
+        id,
+        subject,
+        lead: lead ? { ...lead, mobile: '01700000000' } : null,
+        customer: customer ? { ...customer, phone: '01800000000' } : null,
+    });
+    const first = row('act-1', 'Call about pricing', { id: 'lead-1', name: 'Karim Traders' });
+    const second = row('act-2', 'Send the catalogue', { id: 'lead-2', name: 'Rahim Stores' });
+    const third = row('act-3', 'Collect the dues', null, { id: 'cust-1', name: 'Selim Mart' });
+
+    const timelineFor = (params: any) => {
+        const id = params?.leadId ?? params?.customerId;
+        const source = [first, second, third].find((r) => r.lead?.id === id || r.customer?.id === id);
+        return Promise.resolve(source ? [{ ...source, outcome: null, notes: null }] : []);
+    };
+
+    const drawer = () => screen.getByRole('dialog');
+
+    const openOn = async (index: number) => {
+        renderWithQueryClient(<ActivitiesPage />);
+        await screen.findByText('Call about pricing');
+        fireEvent.click(screen.getAllByRole('button', { name: 'View activities' })[index]);
+        return screen.findByRole('dialog');
+    };
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        api.getCrmActivities.mockResolvedValue(pageOf([first, second, third]));
+        api.getAllCrmActivities.mockImplementation(timelineFor);
+        api.getCrmActivitySummary.mockResolvedValue({ dueToday: 3, overdue: 0, total: 3 });
+        api.getCrmAssignees.mockResolvedValue([{ userId: 'user-2', name: 'Rifat' }]);
+        api.getMe.mockResolvedValue({ id: 'user-1', name: 'Nayeem' });
+        api.getCustomFields.mockResolvedValue([]);
+        api.getLead.mockImplementation((id: string) => Promise.resolve({
+            id,
+            name: id === 'lead-1' ? 'Karim Traders' : 'Rahim Stores',
+            mobile: id === 'lead-1' ? '01711111111' : '01722222222',
+            email: `${id}@example.com`,
+            status: 'NEW',
+            source: 'WALK_IN',
+            assignee: { id: 'user-2', name: 'Rifat' },
+        }));
+    });
+
+    it('moves to the next row and back without closing', async () => {
+        const panel = await openOn(0);
+        expect(within(panel).getByRole('heading', { name: 'Karim Traders' })).toBeInTheDocument();
+        expect(within(panel).getByText('1 of 3')).toBeInTheDocument();
+        expect(within(panel).getByRole('button', { name: 'Previous activity' })).toBeDisabled();
+
+        fireEvent.click(within(panel).getByRole('button', { name: 'Next activity' }));
+
+        expect(await within(drawer()).findByRole('heading', { name: 'Rahim Stores' })).toBeInTheDocument();
+        expect(within(drawer()).getByText('2 of 3')).toBeInTheDocument();
+        await waitFor(() => expect(api.getAllCrmActivities).toHaveBeenLastCalledWith({ leadId: 'lead-2' }));
+
+        fireEvent.click(within(drawer()).getByRole('button', { name: 'Previous activity' }));
+        expect(await within(drawer()).findByRole('heading', { name: 'Karim Traders' })).toBeInTheDocument();
+    });
+
+    it('names the row it is on and picks it out of the timeline', async () => {
+        const panel = await openOn(1);
+
+        expect(within(panel).getByText('Send the catalogue', { selector: 'p.text-xs' })).toBeInTheDocument();
+        await waitFor(() => {
+            const current = panel.querySelector('[aria-current="true"]');
+            expect(current).toHaveAttribute('data-activity-id', 'act-2');
+        });
+    });
+
+    it('stops at the last row of the only page', async () => {
+        const panel = await openOn(2);
+
+        expect(within(panel).getByText('3 of 3')).toBeInTheDocument();
+        expect(within(panel).getByRole('button', { name: 'Next activity' })).toBeDisabled();
+    });
+
+    it('opens the next page\'s first row from the last row of this one', async () => {
+        // A total well past any page size, so the list has a second page
+        // whatever size the table was left on; each page answers short.
+        api.getCrmActivities.mockImplementation((params: any) => Promise.resolve(
+            params.page === 2
+                ? { items: [third], total: 500, page: 2, limit: params.limit, pages: 2 }
+                : { items: [first, second], total: 500, page: 1, limit: params.limit, pages: 2 },
+        ));
+        const panel = await openOn(1);
+        expect(within(panel).getByText('2 of 500')).toBeInTheDocument();
+
+        fireEvent.click(within(panel).getByRole('button', { name: 'Next activity' }));
+
+        expect(await within(drawer()).findByRole('heading', { name: 'Selim Mart' })).toBeInTheDocument();
+        expect(api.getCrmActivities).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+        const { limit } = api.getCrmActivities.mock.calls.at(-1)[0];
+        expect(within(drawer()).getByText(`${limit + 1} of 500`)).toBeInTheDocument();
+
+        // And back: Previous from the first row of page 2 lands on page 1's last.
+        fireEvent.click(within(drawer()).getByRole('button', { name: 'Previous activity' }));
+        expect(await within(drawer()).findByRole('heading', { name: 'Rahim Stores' })).toBeInTheDocument();
+        expect(api.getCrmActivities).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
+    });
+
+    /**
+     * Completing a call under the Planned filter drops its row from the list;
+     * Next should still mean the row that was below it.
+     */
+    it('carries on from where a row was once it leaves the list', async () => {
+        const panel = await openOn(0);
+        api.cancelCrmActivity.mockResolvedValue({});
+        api.getCrmActivities.mockResolvedValue(pageOf([second, third]));
+
+        fireEvent.click(await within(panel).findByRole('button', { name: /Cancel activity/i }));
+        await waitFor(() => expect(within(drawer()).queryByText(/ of 2$/)).not.toBeInTheDocument());
+        await waitFor(() => expect(api.getCrmActivities.mock.calls.length).toBeGreaterThan(1));
+
+        fireEvent.click(within(drawer()).getByRole('button', { name: 'Next activity' }));
+
+        expect(await within(drawer()).findByRole('heading', { name: 'Rahim Stores' })).toBeInTheDocument();
+        expect(within(drawer()).getByText('1 of 2')).toBeInTheDocument();
+    });
+
+    it('shows the lead\'s details in a tab of its own', async () => {
+        const panel = await openOn(0);
+
+        fireEvent.click(within(panel).getByRole('tab', { name: 'Lead details' }));
+
+        expect(await within(drawer()).findByText('lead-1@example.com')).toBeInTheDocument();
+        expect(api.getLead).toHaveBeenCalledWith('lead-1');
+        // Details only: the timeline is the other tab, not repeated under it.
+        expect(within(drawer()).queryByRole('button', { name: /Cancel activity/i })).not.toBeInTheDocument();
+    });
+
+    it('stays on details while stepping to the next lead', async () => {
+        const panel = await openOn(0);
+        fireEvent.click(within(panel).getByRole('tab', { name: 'Lead details' }));
+        await within(drawer()).findByText('lead-1@example.com');
+
+        fireEvent.click(within(drawer()).getByRole('button', { name: 'Next activity' }));
+
+        expect(await within(drawer()).findByText('lead-2@example.com')).toBeInTheDocument();
+        expect(within(drawer()).getByRole('tab', { name: 'Lead details' })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('offers no details tab on a customer\'s row', async () => {
+        const panel = await openOn(2);
+
+        expect(within(panel).getByRole('heading', { name: 'Selim Mart' })).toBeInTheDocument();
+        expect(within(panel).queryByRole('tab', { name: 'Lead details' })).not.toBeInTheDocument();
     });
 });
 
@@ -673,7 +925,7 @@ describe('CrmActivitiesPage — layout, stripes and a remembered choice', () => 
         jest.clearAllMocks();
         resetView();
         sessionStorage.clear();
-        api.getAllCrmActivities.mockResolvedValue([withPurpose]);
+        api.getCrmActivities.mockResolvedValue(pageOf([withPurpose]));
         api.getCrmActivitySummary.mockResolvedValue({ dueToday: 4, overdue: 2, total: 18 });
         api.getCrmAssignees.mockResolvedValue([
             { userId: 'user-1', name: 'Nayeem' },
@@ -684,14 +936,19 @@ describe('CrmActivitiesPage — layout, stripes and a remembered choice', () => 
 
     afterEach(resetView);
 
-    it('opens on the standard table, with stripes and every filter in the row', async () => {
+    it('opens on the standard table, with stripes and the filters in the toolbar', async () => {
         renderWithQueryClient(<ActivitiesPage />);
         await screen.findByText('Call about pricing');
 
         expect(screen.getByText('Everything planned and everything logged, across leads and customers.')).toBeInTheDocument();
         expect(screen.getByRole('columnheader', { name: 'Purpose / channel' })).toBeInTheDocument();
         expect(screen.getByRole('columnheader', { name: 'Created' })).toBeInTheDocument();
-        expect(screen.getByRole('combobox', { name: 'Lead Owner' })).toBeInTheDocument();
+        // One row of chips: the everyday filters on it, the rest behind More.
+        expect(selectByName('Assigned To')).toBeInTheDocument();
+        expect(screen.queryByRole('combobox', { name: 'Lead Owner' })).not.toBeInTheDocument();
+        openInMore('Lead Owner');
+        expect(selectByName('Lead Owner')).toBeInTheDocument();
+        fireEvent.click(filterChip(/^More/));
 
         const row = screen.getByText('Call about pricing').closest('tr');
         expect(row?.className).toContain('even:bg-[color:var(--dt-stripe)]');
@@ -722,7 +979,8 @@ describe('CrmActivitiesPage — layout, stripes and a remembered choice', () => 
         expect(screen.queryByRole('columnheader', { name: 'Purpose / channel' })).not.toBeInTheDocument();
         expect(screen.queryByRole('columnheader', { name: 'Created' })).not.toBeInTheDocument();
         expect(screen.getByText(/Call about pricing/)).toHaveTextContent('Call about pricing · Collection');
-        expect(screen.getByRole('combobox', { name: 'Lead Owner' })).toBeInTheDocument();
+        expect(selectByName('Assigned To')).toBeInTheDocument();
+        expect(filterChip(/^More/)).toBeInTheDocument();
 
         const view = screen.getByRole('button', { name: 'View activities' });
         expect(view.className).toContain('h-7');
@@ -734,23 +992,26 @@ describe('CrmActivitiesPage — layout, stripes and a remembered choice', () => 
         await screen.findByText('Call about pricing');
         chooseView('Compact');
 
+        openInMore('Approved');
         fireEvent.change(selectByName('Approved'), { target: { value: 'pending' } });
 
         await waitFor(() => expect(lastCall().approval).toBe('pending'));
         expect(selectByName('Approved').value).toBe('pending');
+        // The More button counts the filter it is hiding.
+        expect(filterChip(/^More/)).toHaveTextContent('1');
     });
 
     it('groups the agenda by when the work is due, and searches within it', async () => {
         const today = tenantDateOnly();
         const yesterday = shiftDay(today, -1);
         const tomorrow = shiftDay(today, 1);
-        api.getAllCrmActivities.mockResolvedValue([
+        api.getCrmActivities.mockResolvedValue(pageOf([
             { ...activity, id: 'later', subject: 'Call later', due_at: atDhakaNoon(tomorrow) },
             { ...activity, id: 'today', subject: 'Call today', due_at: atDhakaNoon(today) },
             { ...activity, id: 'overdue', subject: 'Call overdue', due_at: atDhakaNoon(yesterday) },
             { ...activity, id: 'earlier', subject: 'Call earlier', status: 'DONE', due_at: atDhakaNoon(yesterday) },
             { ...activity, id: 'undated', subject: 'Call undated', due_at: null },
-        ]);
+        ]));
 
         renderWithQueryClient(<ActivitiesPage />);
         await screen.findByText('Call today');
@@ -781,7 +1042,11 @@ describe('CrmActivitiesPage — layout, stripes and a remembered choice', () => 
         chooseView('Agenda');
 
         expect(screen.queryByRole('table')).not.toBeInTheDocument();
+        expect(selectByName('Assigned To')).toBeInTheDocument();
+        openInMore('Lead Owner');
         expect(selectByName('Lead Owner')).toBeInTheDocument();
+        // Shut More again so the View options menu below is the one open.
+        fireEvent.click(filterChip(/^More/));
 
         // Row spacing and text size draw nothing on the agenda's cards.
         const menu = openViewOptions();
@@ -820,5 +1085,111 @@ describe('CrmActivitiesPage — layout, stripes and a remembered choice', () => 
         renderWithQueryClient(<ActivitiesPage />);
         expect(await screen.findByRole('region', { name: 'Overdue' })).toBeInTheDocument();
         expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
+});
+
+/**
+ * Bulk work over the ticks in the table. Every action is one request per row —
+ * the list reloads afterwards, so a partial failure still shows what landed.
+ */
+describe('CrmActivitiesPage — multi-select and bulk actions', () => {
+    const second = { ...activity, id: 'act-2', subject: 'Call about delivery' };
+
+    const selectAll = () => screen.getByRole('checkbox', { name: 'Select all' });
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        localStorage.clear();
+        sessionStorage.clear();
+        api.getCrmActivities.mockResolvedValue(pageOf([activity, second]));
+        api.getCrmActivitySummary.mockResolvedValue({ dueToday: 2, overdue: 0, total: 2 });
+        api.getCrmAssignees.mockResolvedValue([
+            { userId: 'user-1', name: 'Nayeem' },
+            { userId: 'user-2', name: 'Rifat' },
+        ]);
+        api.getMe.mockResolvedValue({ id: 'user-1', name: 'Nayeem' });
+        api.cancelCrmActivity.mockResolvedValue({});
+        api.deleteCrmActivity.mockResolvedValue({});
+        api.updateCrmActivity.mockResolvedValue({});
+        api.setCrmActivityApproval.mockResolvedValue({ id: 'act-1', is_approved: true });
+    });
+
+    it('offers the actions once a row is ticked, and none before', async () => {
+        renderWithQueryClient(<ActivitiesPage />);
+        await screen.findByText('Call about pricing');
+
+        expect(screen.queryByRole('button', { name: 'Cancel selected' })).not.toBeInTheDocument();
+
+        fireEvent.click(selectAll());
+
+        expect(await screen.findByRole('button', { name: 'Cancel selected' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Reassign' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Delete selected' })).toBeInTheDocument();
+    });
+
+    it('cancels every planned row it was asked to, after a confirmation', async () => {
+        renderWithQueryClient(<ActivitiesPage />);
+        await screen.findByText('Call about pricing');
+
+        fireEvent.click(selectAll());
+        fireEvent.click(await screen.findByRole('button', { name: 'Cancel selected' }));
+
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel selected' }));
+
+        await waitFor(() => {
+            expect(api.cancelCrmActivity).toHaveBeenCalledWith('act-1');
+            expect(api.cancelCrmActivity).toHaveBeenCalledWith('act-2');
+        });
+    });
+
+    it('moves the selection to the person picked for a reassignment', async () => {
+        renderWithQueryClient(<ActivitiesPage />);
+        await screen.findByText('Call about pricing');
+
+        fireEvent.click(selectAll());
+        fireEvent.click(await screen.findByRole('button', { name: 'Reassign' }));
+
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'user-2' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Reassign' }));
+
+        await waitFor(() => {
+            expect(api.updateCrmActivity).toHaveBeenCalledWith('act-1', { assigned_to: 'user-2' });
+            expect(api.updateCrmActivity).toHaveBeenCalledWith('act-2', { assigned_to: 'user-2' });
+        });
+    });
+
+    it('deletes the selection it was asked to, after a confirmation', async () => {
+        renderWithQueryClient(<ActivitiesPage />);
+        await screen.findByText('Call about pricing');
+
+        fireEvent.click(selectAll());
+        fireEvent.click(await screen.findByRole('button', { name: 'Delete selected' }));
+
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Delete selected' }));
+
+        await waitFor(() => {
+            expect(api.deleteCrmActivity).toHaveBeenCalledWith('act-1');
+            expect(api.deleteCrmActivity).toHaveBeenCalledWith('act-2');
+        });
+    });
+
+    it('offers approval only to a reviewer, and approves the planned rows', async () => {
+        api.getMe.mockResolvedValue({
+            id: 'user-1',
+            tenants: [{ id: 'tenant-1', role: 'MANAGER', permissions: ['APPROVE_CRM_ACTIVITY'] }],
+        });
+        renderWithQueryClient(<ActivitiesPage />);
+        await screen.findByText('Call about pricing');
+
+        fireEvent.click(selectAll());
+        fireEvent.click(await screen.findByRole('button', { name: 'Approve selected' }));
+
+        await waitFor(() => {
+            expect(api.setCrmActivityApproval).toHaveBeenCalledWith('act-1', true);
+            expect(api.setCrmActivityApproval).toHaveBeenCalledWith('act-2', true);
+        });
     });
 });

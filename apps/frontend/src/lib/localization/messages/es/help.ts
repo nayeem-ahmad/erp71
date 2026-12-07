@@ -82,6 +82,10 @@ export const helpMessages = {
                     q: "¿Dónde gestiono los cobros de clientes y los saldos vencidos?",
                     a: "Use Ventas → Cobros de clientes para registrar el dinero recibido contra los saldos, Ventas → Libro mayor de clientes para un extracto continuo por cliente y el informe de antigüedad de deuda (en Ventas → Clientes) para ver quién debe cuánto y desde cuándo.",
                 },
+                {
+                    q: 'Can I ask the assistant for today\'s Daily Report / open tills / invoice lines / Mushak 6.2 / write-offs / an exchange or warranty claim?',
+                    a: 'Yes. Ask it for today\'s Daily Report (Sales → Daily Report), whether tills are still open (Sales → Cashier Sessions), which invoices a figure came from (Sales → Sales Line Items or Purchases → Purchase Line Items), Mushak 6.2 VAT totals (Sales → Mushak books), customer debts written off (Sales → Bad Debts), or an exchange or warranty claim (Sales → Sales Exchanges / Warranty Claims). It looks those up; it cannot change them.',
+                },
             ],
         },
         inventory: {
@@ -125,6 +129,10 @@ export const helpMessages = {
                 {
                     q: "¿Cómo pago a los proveedores y veo lo que debo?",
                     a: "Registre los pagos en Compra → Pago a proveedor: puede pagar o recibir, imputar un pago a facturas concretas y dejar el resto como anticipo para imputarlo más adelante. Compra → Libro mayor de proveedores muestra el saldo continuo de cada proveedor, y cada proveedor cuenta además con un resumen de facturación y un libro de crédito.",
+                },
+                {
+                    q: 'Can the AI assistant see import shipments, LCs, and duty?',
+                    a: 'Yes. Ask which shipments are still open, which LCs expire soon, or how much duty you paid, and it reads Purchase → Import shipments, the LC register, and the Import duty report. Recording a shipment or paying a duty still happens on those pages.',
                 },
             ],
         },
@@ -170,6 +178,10 @@ export const helpMessages = {
                     q: "¿Cómo funcionan los seguimientos y las conversaciones?",
                     a: "Los seguimientos (CRM → Seguimientos) son una única cola de recordatorios —General, Cobro, Cumpleaños o Reposición— creados desde la ficha de un cliente o de una oportunidad, y los de cumpleaños y reposición se generan además automáticamente. Conversaciones (CRM → Conversaciones) es un registro filtrable y de solo lectura de cada contacto (llamada, SMS, WhatsApp, visita, etc.) anotado sobre las oportunidades por todo su equipo; los nuevos se registran desde la ficha de la oportunidad.",
                 },
+                {
+                    q: 'Can the AI assistant see leads, campaigns, follow-ups, and contacts?',
+                    a: 'Yes. Ask how many open leads you have, which campaigns went out, which follow-ups are overdue, or who is in the contact book, and it reads CRM → Leads, Campaigns, Follow-ups, and Contacts. Creating a lead or marking a follow-up done still happens on those pages.',
+                },
             ],
         },
         manufacturing: {
@@ -187,6 +199,10 @@ export const helpMessages = {
                 {
                     q: "¿Cómo se calculan el coste de la orden y el precio de venta?",
                     a: "Al completarla, el coste de material se toma del último coste de cada componente, y puede añadir más líneas de coste (mano de obra, impresión, transporte, gastos generales, etc.), opcionalmente tomadas de una factura de compra de servicios. La orden muestra entonces un coste total y un coste por unidad, y para las órdenes completadas un panel de precios sugiere un precio de venta con margen sobre coste que puede aplicar al producto.",
+                },
+                {
+                    q: 'Can the AI assistant see production jobs, manufactured-product P&L, and BOMs?',
+                    a: 'Yes. Ask what is in production, job cost, whether manufactured products are making money, or what BOMs you have, and it reads Production Jobs, Manufactured product P&L, manufacturing analytics, and Bills of materials. Starting or completing a job still happens on those pages.',
                 },
             ],
         },
@@ -206,6 +222,18 @@ export const helpMessages = {
                     q: "¿Cómo pago los salarios?",
                     a: "Use RR. HH. → Pagos de salario → «Pagar salario», elija el empleado y el periodo, y registre el importe (precargado desde su salario base) y el método. Cada pago genera un asiento contable (debe: Salarios a pagar; haber: la cuenta de pago). Los pagos son importes únicos y fijos: todavía no hay nóminas ni desglose de complementos y deducciones.",
                 },
+                {
+                    q: 'Can the AI assistant see leave balance, attendance, and the hiring pipeline?',
+                    a: 'Yes. Ask who has leave left, what attendance looks like this month, or who is in the hiring pipeline, and it reads HR → Leave Balance & Liability, Attendance Summary, and Recruitment applications. Approving leave or hiring someone still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see the wages register, tax, PF, and payroll cost?',
+                    a: 'Yes. Ask for the wages register, tax withheld, provident fund contributions, or what payroll cost, and it reads HR → Wages Register, Tax Deduction Statement, Provident Fund Register, and Payroll Cost Summary. Running payroll still happens on those pages.',
+                },
+                {
+                    q: 'Can the AI assistant see items waiting on me to approve?',
+                    a: 'Yes. Ask what is waiting on you, and it reads CRM → Approvals inbox (leave requests, expense claims, and other kinds you may decide). Deciding still happens on that page — the assistant is read-only. Approvals inbox needs Manage HR.',
+                },
             ],
         },
         aiAssistant: {
@@ -214,11 +242,11 @@ export const helpMessages = {
             faqs: [
                 {
                     q: "¿Qué es el asistente de negocio de IA y cómo lo abro?",
-                    a: "Es un panel de chat —el icono de robot «Preguntar al asistente de negocio»— que responde preguntas sobre sus propios datos: ventas, existencias, clientes, cobros pendientes y más. Es estrictamente de solo lectura: puede consultar y explicar, pero no puede cambiar nada. El asistente es una función del plan Premium, así que el icono solo aparece si su plan lo incluye.",
+                    a: "Es un panel de chat —el icono de robot «Preguntar al asistente de negocio»— que responde preguntas sobre sus propios datos: ventas, existencias, clientes, cobros pendientes y más. También puede preparar una tarea o un lead a partir de lo que usted diga; no se guarda nada hasta que revise la tarjeta y pulse Guardar. No puede cambiar nada más. El asistente es una función del plan Premium, así que el icono solo aparece si su plan lo incluye.",
                 },
                 {
                     q: "¿Qué puede ver realmente y puedo fiarme de sus respuestas?",
-                    a: "Pregúntele «¿qué puedes hacer?» y le indicará sus sucursales, hasta dónde se remontan sus registros y qué herramientas puede usar, de modo que una respuesta vacía significa un periodo vacío, no una consulta rota. Cada respuesta enumera sus fuentes (los informes y rangos de fechas exactos que utilizó) para que pueda verificarla. También puede pedirle que busque operaciones inusuales —ventas por debajo del coste, facturas duplicadas, precios muy atípicos— y le avisará si alguna comprobación no pudo completarse en lugar de dar a entender que todo está correcto.",
+                    a: "Pregúntele «¿qué puedes hacer?» y le indicará sus sucursales, hasta dónde se remontan sus registros y qué herramientas puede usar, de modo que una respuesta vacía significa un periodo vacío, no una consulta rota. Cada respuesta enumera sus fuentes (los informes y rangos de fechas exactos que utilizó) para que pueda verificarla. También puede pedirle que busque operaciones inusuales —ventas por debajo del coste, facturas duplicadas, precios muy atípicos— y le avisará si alguna comprobación no pudo completarse en lugar de dar a entender que todo está correcto. It can also look up the Daily Report for a branch, today's open and closed tills, invoice and bill lines, Mushak 6.2 totals, written-off customer debts, sales exchanges, warranty claims, online storefront orders, storefront pages and menu, production jobs, manufactured-product P&L and bills of materials, import shipments, the LC register and duty, CRM leads, campaigns, follow-ups and contacts, the approvals inbox, leave balance and attendance, recruitment, and the wages, tax, PF and payroll-cost registers.",
                 },
                 {
                     q: "¿Qué son los créditos de IA y cómo consigo más?",
@@ -267,6 +295,36 @@ export const helpMessages = {
                 {
                     q: "¿Los pedidos de la tienda descuentan existencias automáticamente?",
                     a: "Todavía no. Un pedido de la tienda comprueba que haya existencias, pero no las descuenta, y confirmar un pedido solo cambia su estado: la preparación y el ajuste de inventario los hace usted. El descuento automático de inventario para pedidos en línea está en nuestra hoja de ruta para una versión futura.",
+                },
+                {
+                    q: 'Can the AI assistant see my online orders?',
+                    a: 'Yes. Ask the assistant about pending online orders or who ordered what, and it reads Storefront → Online Orders. It is read-only — confirming or cancelling an order still happens on that page.',
+                },
+                {
+                    q: 'Can the AI assistant see storefront pages and the menu?',
+                    a: 'Yes. Ask which pages are on the shop or what is in the storefront menu, and it reads Storefront → Pages and Storefront → Menu. Publishing a page or rearranging the menu still happens on those pages.',
+                },
+            ],
+        },
+        meetings: {
+            title: 'Reuniones y actas',
+            icon: '📝',
+            faqs: [
+                {
+                    q: '¿Cómo registro el acta de una reunión?',
+                    a: 'Abra Tools → Meetings y pulse New meeting. Complete título, fecha y asistentes, y añada cada debate con su título, notas, una decisión opcional y los puntos de acción que salieron de él. Guarde como borrador mientras escribe; Finalize cuando el acta esté lista. Los borradores no envían correo.',
+                },
+                {
+                    q: '¿Cómo funcionan los puntos de acción y los recordatorios?',
+                    a: 'Cada punto de acción pertenece a un debate y tiene una persona responsable más un plazo. Puede ser un miembro del equipo o un externo (nombre y correo). Tras finalizar se avisa a los responsables. Cada mañana a las 09:00 hora de Bangladés el sistema envía un recordatorio el día anterior al plazo, luego el día siguiente al vencimiento y semanalmente hasta que esté hecho. Las reuniones canceladas detienen los recordatorios. Los responsables pueden marcar sus puntos como hechos aunque el acta esté bloqueada.',
+                },
+                {
+                    q: '¿Cómo comparto o imprimo el acta?',
+                    a: 'En una reunión finalizada use Print para una copia A4 con la tabla y las firmas, Share para un enlace público de solo lectura que puede revocar después, o Email minutes para enviar la tabla a los asistentes. Un borrador se imprime con marca de agua DRAFT.',
+                },
+                {
+                    q: '¿Quién puede ver una reunión?',
+                    a: 'El organizador, los asistentes y quien tenga un punto de acción asignado pueden abrirla. El permiso "view all meetings" (propietarios y administradores) muestra todas. My action points lista lo asignado a usted; All action points necesita el permiso de ver todas. Meetings está en Tools; las tiendas solo de contabilidad no lo tienen.',
                 },
             ],
         },
