@@ -576,6 +576,7 @@ export const coreMessages = {
                 users: "প্ল্যাটফর্ম ব্যবহারকারী",
                 platformStaff: "স্টাফ",
                 meet71: "Meet71",
+                sign71: "স্বাক্ষর",
                 call: "কল",
                 platformAccountingOverview: "হিসাব সারসংক্ষেপ",
                 platformKpis: "KPI স্কোরকার্ড",

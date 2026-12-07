@@ -27,7 +27,7 @@ export type PickedContact = {
 };
 
 type Props = {
-    /** The contact the new lead will be filed against; null means "none". */
+    /** The contact the lead will be filed against; null means "none". */
     selected: { id: string; name: string } | null;
     /** A contact row (not just an id) — the caller seeds the form from it. */
     onPick: (contact: PickedContact | null) => void;
@@ -41,7 +41,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 const RESULT_LIMIT = 20;
 
 /**
- * "File this lead against an existing contact" on the New Lead form.
+ * "File this lead against an existing contact" on the New Lead and Edit Lead forms.
  *
  * Contacts are searched on the server — a tenant can hold thousands, so the
  * list is never fetched whole. The box browses the first page on focus and
