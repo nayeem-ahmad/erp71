@@ -2302,6 +2302,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 - [x] **Tools → Sign opens `sign.erp71.com`** — nav id `tools.sign71`, icon FilePen, nine locales, `sync:nav-sign71` in db-prepare. Neighbor app is DocuSeal OSS in `nayeem-ahmad/sign71`. — done 2026-12-06
 
+- [x] **Sign71 neighbor design spec** — done 2026-12-06. Conversation picked a DocuSeal neighbor over an in-app signer. Spec `docs/superpowers/specs/2026-12-06-sign71-neighbor-design.md`. Plan `docs/superpowers/plans/2026-12-06-sign71-neighbor.md`.
+
 - [x] **Lead movement New was always 0** — open leads created before `LeadStatusEvent` had no create landing, and the won/lost-only backfill skipped them, so the first pipeline stage never counted. The report now treats an in-window create with no event as a landing at the current stage; `sync:lead-status-events` backfills those at `created_at`. Furthest-stage ranking is unchanged: a lead that also moved on still counts at the later stage. — done 2026-12-01
 
 - [x] **Lead movement report** — CRM › Reports counts distinct leads that changed stage in the period, once each at the furthest visible stage (Lost as its own outcome). Spec `docs/superpowers/specs/2026-11-26-lead-movement-report-design.md`. CRM Setup `usage()` now takes the larger of live leads and `LeadStatusEvent` hops so a custom stage with history but no live lead still opens the reassign picker. — done 2026-11-26
