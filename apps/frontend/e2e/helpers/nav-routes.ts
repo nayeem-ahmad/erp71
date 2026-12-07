@@ -92,11 +92,11 @@ export const NAV_ROUTES: { path: string; label: string }[] = [
     { path: '/inventory/products', label: 'Inventory Products' },
     { path: '/inventory/transfers', label: 'Transfers' },
     { path: '/inventory/stock-takes', label: 'Stock Takes' },
-    { path: '/inventory/shrinkage', label: 'Shrinkage' },
+    { path: '/inventory/shrinkage', label: 'Stock Discrepancy' },
     { path: '/inventory/labels', label: 'Print Labels' },
     { path: '/inventory/ledger', label: 'Stock Ledger' },
     { path: '/inventory/reports/reorder', label: 'Reorder Report' },
-    { path: '/inventory/reports/shrinkage', label: 'Shrinkage Report' },
+    { path: '/inventory/reports/shrinkage', label: 'Stock Discrepancy Report' },
     { path: '/inventory/reports/valuation', label: 'Valuation Report' },
     { path: '/inventory/brands', label: 'Brands' },
     { path: '/inventory/categories', label: 'Categories' },
@@ -120,6 +120,15 @@ export const NAV_ROUTES: { path: string; label: string }[] = [
 
     // Tools
     { path: '/tools/notes', label: 'Notes' },
+    { path: '/tools/cheques', label: 'Cheques' },
+    { path: '/tools/price-checker', label: 'Price checker' },
+    { path: '/tools/documents', label: 'Documents' },
+    { path: '/tools/scan', label: 'Scan a bill' },
+    { path: '/tools/bijoy', label: 'Bijoy ↔ Unicode' },
+    { path: '/tools/calculators', label: 'Calculators' },
+    { path: '/tools/units', label: 'Unit converter' },
+    { path: '/tools/amount-in-words', label: 'Amount in words' },
+    { path: '/tools/note-counter', label: 'Note counter' },
 
     // Account settings — sidebar + settings quick links
     { path: '/settings', label: 'Settings' },
@@ -134,6 +143,7 @@ export const NAV_ROUTES: { path: string; label: string }[] = [
     { path: '/settings/loyalty', label: 'Loyalty Program Settings' },
     { path: '/settings/sms', label: 'SMS Notifications' },
     { path: '/settings/reports', label: 'Report Emails' },
+    { path: '/settings/email', label: 'Email Server' },
     { path: '/settings/counters', label: 'Counters' },
     { path: '/settings/discount-codes', label: 'Discount Codes' },
     { path: '/settings/payment-methods', label: 'Payment Methods' },

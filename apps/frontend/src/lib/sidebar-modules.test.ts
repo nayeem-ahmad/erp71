@@ -92,7 +92,7 @@ describe('resolveSidebarModules — tenant shell gated on app states', () => {
         }));
         const crm = modules.find((m) => m.key === 'crm');
         const reports = (crm?.children ?? []).find(
-            (c) => 'type' in c && c.type === 'subgroup' && c.label === 'Reports',
+            (c) => 'type' in c && c.type === 'subgroup' && c.label === 'CRM Reports',
         );
         const children = reports && 'children' in reports ? reports.children : [];
         expect(children.map((c) => c.href)).toEqual(['/crm/reports/cold-customers']);
@@ -138,7 +138,6 @@ describe('resolveSidebarModules — app states match the legacy gates', () => {
                             && paid && Boolean(plan.features.premiumAccounting),
                         canAccessManufacturing: switches.manufacturing && Boolean(plan.features.premiumManufacturing),
                         canAccessProjects: switches.projects && (viewer.isOwner || viewer.permissions.includes('VIEW_PROJECTS')),
-                        canAccessMeetings: viewer.isOwner || viewer.permissions.includes('VIEW_MEETINGS'),
                         helpEnabled: switches.help,
                         supportEnabled: switches.support || switches.feedback,
                         canAccessAdmin: false,

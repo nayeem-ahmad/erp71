@@ -13,6 +13,18 @@ install -m 0755 scripts/vps-backup.sh /usr/local/bin/erp71-backup
 
 Backups are written to `/var/backups/erp71/` and pruned after 30 days.
 
+The same job also dumps the Sign71 neighbor database (`sign71`) to
+`sign71-YYYY-MM-DD_HH-MM-SS.dump` and tars Docker volume `sign71_data` to
+`sign71-data-YYYY-MM-DD_HH-MM-SS.tgz`. If the database or volume is missing
+(Sign71 not deployed yet), the script warns and still keeps the ERP71 dump.
+
+Crontab runs `/usr/local/bin/erp71-backup`, not the git checkout. After this
+script changes, re-install it or the Sign71 dump never runs:
+
+```bash
+install -m 0755 /opt/erp71/scripts/vps-backup.sh /usr/local/bin/erp71-backup
+```
+
 ## Manual backup
 
 ```bash
@@ -45,6 +57,27 @@ docker compose -p erp71 --env-file .env.production -f docker-compose.prod.yml ru
   sh apps/backend/scripts/db-prepare.sh
 docker compose -p erp71 --env-file .env.production -f docker-compose.prod.yml restart backend
 ```
+
+## Restore Sign71
+
+Sign71 is a separate database and volume. Restore its dump into `sign71`, never
+into `retail_saas`. `/opt/sign71/.env.production` — especially `SECRET_KEY_BASE`
+— must be the same value as when the backup was taken, or DocuSeal cannot
+decrypt config and sessions.
+
+```bash
+BACKUP=/var/backups/erp71/sign71-YYYY-MM-DD_HH-MM-SS.dump
+DATA=/var/backups/erp71/sign71-data-YYYY-MM-DD_HH-MM-SS.tgz
+cd /opt/erp71
+source .env.production
+docker compose --env-file .env.production -f docker-compose.prod.yml exec -T db \
+  pg_restore --clean --if-exists --no-owner --no-acl -U "$POSTGRES_USER" -d sign71 < "$BACKUP"
+
+docker run --rm -v sign71_data:/data -v /var/backups/erp71:/backup alpine \
+  sh -c "rm -rf /data/*; tar xzf /backup/$(basename "$DATA") -C /data"
+```
+
+Then `cd /opt/sign71 && bash scripts/deploy.sh`.
 
 ## Legacy (Render / Supabase) backups
 

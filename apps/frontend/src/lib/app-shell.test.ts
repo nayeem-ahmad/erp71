@@ -67,10 +67,9 @@ describe('buildRail', () => {
         expect(rail.business.map((entry) => entry.key)).toEqual([
             'sales', 'storefront', 'purchase', 'imports', 'accounting', 'expenses',
             'inventory', 'crm', 'projects', 'manufacturing', 'hr',
-            'meetings',
         ]);
         // Settings last, the way a rail ends with its gear.
-        expect(rail.utility.map((entry) => entry.key)).toEqual(['scorecard', 'chat', 'tools', 'help', 'account-settings']);
+        expect(rail.utility.map((entry) => entry.key)).toEqual(['chat', 'tools', 'help', 'account-settings']);
 
         const help = rail.utility.find((entry) => entry.key === 'help')!;
         expect(help.label).toBe('Help');
@@ -91,7 +90,7 @@ describe('buildRail', () => {
         try {
             const inbox = { ...byKey('chat'), key: 'inbox', label: 'Inbox', href: '/inbox' };
             const rail = buildRail([...modules, inbox], 'Help');
-            expect(rail.utility.map((entry) => entry.key)).toEqual(['scorecard', 'chat', 'tools', 'help', 'inbox', 'account-settings']);
+            expect(rail.utility.map((entry) => entry.key)).toEqual(['chat', 'tools', 'help', 'inbox', 'account-settings']);
         } finally {
             delete APP_REGISTRY.inbox;
         }

@@ -2,6 +2,7 @@ import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { CorrelationMiddleware } from './common/correlation.middleware';
 import { TransformInterceptor } from './common/transform.interceptor';
+import { ServerTimingInterceptor } from './common/server-timing.interceptor';
 import { CommonModule } from './common/common.module';
 import { accountThrottler } from './common/account-throttle.util';
 import { defaultThrottler, ipThrottler } from './common/default-throttle.util';
@@ -19,6 +20,7 @@ import { HealthModule } from './health/health.module';
 import { SystemHealthModule } from './system-health/system-health.module';
 import { JobsModule } from './system-health/jobs/jobs.module';
 import { MetricsModule } from './system-health/metrics/metrics.module';
+import { PageTimingsModule } from './system-health/page-timings/page-timings.module';
 import { CircuitBreakerModule } from './system-health/resilience/circuit-breaker.module';
 import { AuthModule } from './auth/auth.module';
 import { BillingSuspensionGuard } from './auth/billing-suspension.guard';
@@ -52,6 +54,7 @@ import { PurchaseOrdersModule } from './purchase-orders/purchase-orders.module';
 import { PurchaseQuotationsModule } from './purchase-quotations/purchase-quotations.module';
 import { AccountingModule } from './accounting/accounting.module';
 import { ProductGroupsModule } from './product-groups/product-groups.module';
+import { ProductFamiliesModule } from './product-families/product-families.module';
 import { ProductSubgroupsModule } from './product-subgroups/product-subgroups.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { WarehouseTransfersModule } from './warehouse-transfers/warehouse-transfers.module';
@@ -75,6 +78,7 @@ import { FeedbackAutomationModule } from './feedback-automation/feedback-automat
 import { ContactModule } from './contact/contact.module';
 import { ApiKeysModule } from './api-keys/api-keys.module';
 import { StorefrontModule } from './storefront/storefront.module';
+import { StorefrontPaymentsModule } from './storefront-payments/storefront-payments.module';
 import { StorefrontPagesModule } from './storefront-pages/storefront-pages.module';
 import { StorefrontEnquiriesModule } from './storefront-enquiries/storefront-enquiries.module';
 import { TenantsModule } from './tenants/tenants.module';
@@ -110,8 +114,12 @@ import { CrmInteractionsModule } from './crm-interactions/crm-interactions.modul
 import { CrmFollowUpsModule } from './crm-follow-ups/crm-follow-ups.module';
 import { CrmActivitiesModule } from './crm-activities/crm-activities.module';
 import { ProjectsModule } from './projects/projects.module';
+import { ProjectBillingModule } from './projects/project-billing.module';
 import { MeetingsModule } from './meetings/meetings.module';
 import { NotesModule } from './notes/notes.module';
+import { ChequesModule } from './cheques/cheques.module';
+import { BusinessDocumentsModule } from './business-documents/business-documents.module';
+import { ToolsModule } from './tools/tools.module';
 import { CrmCampaignsModule } from './crm-campaigns/crm-campaigns.module';
 import { CrmContactsModule } from './crm-contacts/crm-contacts.module';
 import { CrmPhotosModule } from './crm-photos/crm-photos.module';
@@ -130,6 +138,7 @@ import { HrDashboardModule } from './hr-dashboard/hr-dashboard.module';
 import { HrReportsModule } from './hr-reports/hr-reports.module';
 import { AdminDashboardModule } from './admin-dashboard/admin-dashboard.module';
 import { KpiModule } from './kpis/kpi.module';
+import { NpsModule } from './nps/nps.module';
 import { CrmLeadsModule } from './crm-leads/crm-leads.module';
 import { CrmLeadGenerationModule } from './crm-lead-generation/crm-lead-generation.module';
 import { CrmLeadConversationsModule } from './crm-lead-conversations/crm-lead-conversations.module';
@@ -184,6 +193,7 @@ import { Meet71Module } from './meet71/meet71.module';
         CircuitBreakerModule,
         SystemHealthModule,
         MetricsModule,
+        PageTimingsModule,
         AuthModule,
         PasswordResetModule,
         InvitationsModule,
@@ -215,6 +225,7 @@ import { Meet71Module } from './meet71/meet71.module';
         PurchaseQuotationsModule,
         AccountingModule,
         ProductGroupsModule,
+        ProductFamiliesModule,
         ProductSubgroupsModule,
         InventoryModule,
         WarehouseTransfersModule,
@@ -239,6 +250,7 @@ import { Meet71Module } from './meet71/meet71.module';
         ContactModule,
         ApiKeysModule,
         StorefrontModule,
+        StorefrontPaymentsModule,
         StorefrontPagesModule,
         StorefrontEnquiriesModule,
         TenantsModule,
@@ -265,8 +277,12 @@ import { Meet71Module } from './meet71/meet71.module';
         CrmFollowUpsModule,
         CrmActivitiesModule,
         ProjectsModule,
+        ProjectBillingModule,
         MeetingsModule,
         NotesModule,
+        ChequesModule,
+        BusinessDocumentsModule,
+        ToolsModule,
         CrmCampaignsModule,
         CrmContactsModule,
         CrmPhotosModule,
@@ -285,6 +301,7 @@ import { Meet71Module } from './meet71/meet71.module';
         HrReportsModule,
         AdminDashboardModule,
         KpiModule,
+        NpsModule,
         CrmLeadsModule,
         CrmLeadGenerationModule,
         CrmLeadConversationsModule,
@@ -314,6 +331,8 @@ import { Meet71Module } from './meet71/meet71.module';
         // module added later is covered without wiring — the guarantee is that
         // *nothing* can be entered, which a per-controller opt-in would leak.
         { provide: APP_GUARD, useClass: BillingSuspensionGuard },
+        // Ends the `auth` phase of `Server-Timing`: interceptors run once every guard has passed.
+        { provide: APP_INTERCEPTOR, useClass: ServerTimingInterceptor },
         { provide: APP_INTERCEPTOR, useClass: TransformInterceptor },
         // Must stay after TransformInterceptor: it needs to sit inside the
         // response envelope so it can read the raw controller result.

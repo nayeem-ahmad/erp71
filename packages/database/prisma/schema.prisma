@@ -175,6 +175,9 @@ enum StorePermission {
   LOG_PROJECT_TIME
   MANAGE_SPRINTS
   MANAGE_PROJECT_SETTINGS
+  /// Labour cost, budget use and margin on a project. Hours are priced from
+  /// salaries, so this reveals pay: Tenant Admin only by default.
+  VIEW_PROJECT_FINANCIALS
 
   // Meetings
   VIEW_MEETINGS
@@ -490,7 +493,8 @@ model User {
   notifications                     Notification[]
   storefrontCustomers               Customer[]
   storefrontOrders                  StorefrontOrder[]
-  employee                          Employee?
+  /// One per workspace the login is staff in — see `Employee.user_id`.
+  employees                         Employee[]
   jobSeeker                         JobSeeker?
   applicantRecords                  Applicant[]                 @relation("ApplicantUser")
   approvedLeaves                    LeaveRequest[]              @relation("LeaveApprover")
@@ -506,6 +510,7 @@ model User {
   assignedLeads                     Lead[]                      @relation("LeadAssignee")
   nextStepAssignedLeads             Lead[]                      @relation("LeadNextStepAssignee")
   createdLeads                      Lead[]                      @relation("LeadCreator")
+  leadStatusEventsCreated           LeadStatusEvent[]           @relation("LeadStatusEventCreator")
   assignedCrmContacts               CrmContact[]                @relation("CrmContactAssignee")
   createdCrmContacts                CrmContact[]                @relation("CrmContactCreator")
   crmContactAttachments             CrmContactAttachment[]      @relation("CrmContactAttachmentCreator")
@@ -707,10 +712,15 @@ model UserInvitation {
   expires_at     DateTime
   accepted_at    DateTime?
   created_at     DateTime  @default(now())
+  /// The employee card the invitee will be linked to when they accept, if
+  /// any. Checked when the invite is sent and again on acceptance, which
+  /// links it only if the card is still free.
+  employee_id    String?
 
   tenant     Tenant               @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   tenantRole TenantRole           @relation(fields: [tenant_role_id], references: [id], onDelete: Restrict)
   invitedBy  User                 @relation("InvitationSender", fields: [invited_by], references: [id])
+  employee   Employee?            @relation(fields: [employee_id], references: [id], onDelete: SetNull)
   roles      UserInvitationRole[]
 
   @@index([tenant_id, email])
@@ -810,6 +820,40 @@ model JobRun {
   @@index([job_name, status, finished_at])
 }
 
+/// One measured page view in the app, sent by the browser so the platform can
+/// see real users' load times per page (System Health → Page performance).
+/// Platform-level telemetry, deliberately not tenant-scoped and carrying no
+/// user id: the dashboard groups by page, never by who loaded it. Pruned after
+/// 30 days by `PageTimingsService`. All durations are milliseconds.
+model PageTimingSample {
+  id               String   @id @default(uuid())
+  created_at       DateTime @default(now())
+  /// The pathname with ids replaced by `:id`, e.g. `/sales/:id`.
+  route            String
+  /// `load` (a full page load) or `navigate` (a route change inside the app).
+  nav_type         String
+  total_ms         Int
+  /// Full loads only: DNS, connect, server response and download of the page itself.
+  document_ms      Int?
+  /// From the document (or the click) until the page asked for its data.
+  boot_ms          Int
+  /// First API call starting to the last one finishing.
+  data_ms          Int
+  /// Last response until the next paint.
+  render_ms        Int
+  api_calls        Int
+  /// Summed over the view's API calls.
+  network_ms       Int
+  server_ms        Int
+  db_ms            Int
+  token_wait_ms    Int
+  slowest_endpoint String?
+  slowest_ms       Int?
+
+  @@index([created_at])
+  @@index([route, created_at])
+}
+
 /// Progress tracker + append-detection marker for a six-month demo-data load.
 /// Tenant-scoped. One row per "Load Demo Data" invocation; batch_number lets a
 /// tenant append multiple loads. Drives the in-process background generator and
@@ -882,6 +926,17 @@ model Tenant {
   brand_logo_url            String?
   brand_favicon_url         String?
   brand_business_name       String?
+  /// The workspace's visual style: CLASSIC | POLISHED | COLORFUL — see
+  /// `UI_THEMES` in shared-types. Presentation only; every style shows the
+  /// same data and the same actions.
+  ui_theme                  String   @default("CLASSIC")
+  /// The sidebar's colour, beside the style: LIGHT | NAVY — see `UI_SIDEBARS`.
+  ui_sidebar                String   @default("LIGHT")
+  /// Whether the sidebar opens with a "Recent" list of the menu items each
+  /// member visited last. On by default; an owner can switch it off for the
+  /// whole workspace in Settings › Branding. The history itself is per member
+  /// and per browser — only the switch is stored here.
+  nav_recent_enabled        Boolean  @default(true)
   default_vat_rate          Decimal? @db.Decimal(5, 2) // e.g. 15.00 for 15% BD VAT
   /// How the shop's prices are entered. True (the default, and how ERP71 has
   /// always worked): prices include VAT and the tax is worked out of them.
@@ -1033,6 +1088,7 @@ model Tenant {
   brands                     Brand[]
   products                   Product[]
   productGroups              ProductGroup[]
+  productFamilies            ProductFamily[]
   productSubgroups           ProductSubgroup[]
   productStocks              ProductStock[]
   productCosts               ProductCost[]
@@ -1127,6 +1183,7 @@ model Tenant {
   leadSourceOptions          LeadSourceOption[]
   leadCategoryOptions        LeadCategoryOption[]
   leadStatusOptions          LeadStatusOption[]
+  leadStatusEvents           LeadStatusEvent[]
   conversationChannels       ConversationChannel[]
   crmContacts                CrmContact[]
   organizations              Organization[]
@@ -1164,6 +1221,11 @@ model Tenant {
   externalSyncRuns           ExternalSyncRun[]
   externalSyncSnapshots      ExternalSyncSnapshot[]
   projects                   Project[]
+  employeeCostRates          EmployeeCostRate[]
+  projectCostingSettings     ProjectCostingSettings?
+  projectCostEntries         ProjectCostEntry[]
+  projectBudgetLines         ProjectBudgetLine[]
+  projectMaterialIssues      ProjectMaterialIssue[]
   projectTypes               ProjectType[]
   projectMembers             ProjectMember[]
   projectMilestones          ProjectMilestone[]
@@ -1212,11 +1274,14 @@ model Tenant {
   jobApplications            JobApplication[]
   jobApplicationEvents       JobApplicationEvent[]
   messagingIdentity          TenantMessagingIdentity?
+  smtpServer                 TenantSmtpServer?
   blogPosts                  TenantBlogPost[]
   blogCategories             TenantBlogCategory[]
   blogSettings               TenantBlogSettings?
   storefrontPages            StorefrontPage[]
   storefrontMenuLinks        StorefrontMenuLink[]
+  storefrontGateways         TenantStorefrontGateway[]
+  storefrontPayments         StorefrontPayment[]
   boards                     Board[]
   boardSlugHistory           BoardSlugHistory[]
   projectCodeHistory         ProjectCodeHistory[]
@@ -1237,6 +1302,8 @@ model Tenant {
   meetingActionItems         MeetingActionItem[]
   meetingActionPeople        MeetingActionPerson[]
   notes                      Note[]
+  cheques                    Cheque[]
+  businessDocuments          BusinessDocument[]
 
   @@index([deleted_at])
   @@index([billing_suspended_at])
@@ -1334,6 +1401,45 @@ model TenantMessagingIdentity {
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
   /// Platform-admin user id of the last editor.
+  updated_by String?
+
+  tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+}
+
+/// A shop's own outgoing mail server. Unlike `TenantMessagingIdentity` (set by a
+/// platform admin, sent through the platform's provider) this is entered by the
+/// shop itself: its server authenticates its own address, so there is no way to
+/// send as somebody else's. When enabled it carries every message the shop sends
+/// — receipts, campaigns, meeting mail — and none of the platform's own mail.
+model TenantSmtpServer {
+  id        String @id @default(uuid())
+  tenant_id String @unique
+
+  /// Off until a test send has succeeded against the current settings.
+  enabled  Boolean @default(false)
+  host     String?
+  port     Int     @default(587)
+  /// "starttls" (usually 587) or "ssl" (usually 465). Plaintext is not offered.
+  security String  @default("starttls")
+  username String?
+  /// AES-256-GCM ciphertext from platform-settings/crypto.util — never stored plain.
+  password String?
+
+  /// Bare address the server is allowed to send as.
+  from_email String?
+  from_name  String?
+  reply_to   String?
+
+  /// Last successful test send against the settings as they are now. Cleared
+  /// whenever a connection field changes, and required before `enabled`.
+  verified_at DateTime?
+  /// Last delivery failure, shown to the shop so a broken password is noticed
+  /// before the customers notice the missing receipts.
+  last_error    String?
+  last_error_at DateTime?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
   updated_by String?
 
   tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
@@ -1596,6 +1702,14 @@ model SalesSettings {
   /// another branch's customer splits its receivable across two branches.
   /// A tenant admin turns it off under Sales Settings.
   branch_customers_only Boolean @default(true)
+  /// When on, the receipt SMS carries a short link asking the customer how
+  /// likely they are to recommend the shop (0–10) — the KPI scorecard's Net
+  /// Promoter Score. Off by default: the link lengthens the SMS, so a shop
+  /// opts in.
+  nps_survey_enabled    Boolean @default(false)
+  /// A named customer with no purchase for this many days counts as lost on
+  /// the KPI scorecard (churn rate). 7–730.
+  customer_lapse_days   Int     @default(90)
 
   /// Beneficiary bank details printed on a proforma invoice, so a buyer (or a
   /// buyer's bank opening an LC) knows where to remit. Held on the tenant
@@ -1905,6 +2019,7 @@ model Warehouse {
   purchaseItems       PurchaseItem[]       @relation("PurchaseItemWarehouse")
   purchaseReturns     PurchaseReturn[]     @relation("PurchaseReturnWarehouse")
   purchaseReturnItems PurchaseReturnItem[] @relation("PurchaseReturnItemWarehouse")
+  projectMaterialIssues ProjectMaterialIssue[]
 
   @@unique([tenant_id, code])
   // A branch cannot hold two warehouses of the same name: the pickers on every
@@ -1971,6 +2086,32 @@ model Brand {
   @@index([tenant_id, deleted_at])
 }
 
+/// Products shown on the storefront as one product a shopper picks a size or
+/// colour of. Only the storefront reads it: every member stays a `Product` of
+/// its own — its own SKU, price, stock, cost and barcode — so sales, purchases,
+/// stock and reports keep working one SKU at a time. See
+/// `packages/shared-types/product-variants.ts`.
+model ProductFamily {
+  id             String   @id @default(uuid())
+  tenant_id      String
+  name           String
+  description    String?
+  image_url      String?
+  images_gallery String[] @default([])
+  /// The axes a shopper chooses on, in display order: `["Size", "Color"]`.
+  /// Each member's values on them are in `Product.option_values`.
+  option_names   String[] @default([])
+  is_featured    Boolean  @default(false)
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  products Product[]
+
+  @@index([tenant_id])
+  @@map("product_families")
+}
+
 enum ProductType {
   GOODS
   SERVICE
@@ -2018,6 +2159,12 @@ model Product {
   net_weight_kg     Decimal? @db.Decimal(12, 3)
   cbm               Decimal? @db.Decimal(12, 4)
 
+  /// The storefront family this product is a variant of, if any, and its
+  /// values on the family's axes: `{ "Size": "M", "Color": "Red" }`. Both
+  /// null for a product sold on its own. Sales and stock ignore them.
+  family_id     String?
+  option_values Json?
+
   created_at DateTime  @default(now())
   deleted_at DateTime?
 
@@ -2026,6 +2173,7 @@ model Product {
   brand                  Brand?                   @relation(fields: [brand_id], references: [id])
   group                  ProductGroup?            @relation(fields: [group_id], references: [id])
   subgroup               ProductSubgroup?         @relation(fields: [subgroup_id], references: [id])
+  family                 ProductFamily?           @relation(fields: [family_id], references: [id], onDelete: SetNull)
   stocks                 ProductStock[]
   cost                   ProductCost?
   costAdjustments        ProductCostAdjustment[]
@@ -2052,6 +2200,8 @@ model Product {
   bomComponents          BomComponent[]           @relation("BomComponent")
   productionWastages     ProductionWastage[]      @relation("ProductionWastage")
   importShipmentItems    ImportShipmentItem[]
+  projectMaterialLines   ProjectMaterialIssueLine[]
+  projectBillingSettings ProjectCostingSettings[] @relation("ProjectBillingProduct")
 
   @@unique([tenant_id, sku])
   @@index([tenant_id, brand_id])
@@ -2059,6 +2209,7 @@ model Product {
   @@index([tenant_id, subgroup_id])
   @@index([tenant_id, deleted_at])
   @@index([tenant_id, reorder_level])
+  @@index([family_id])
 }
 
 model ProductStock {
@@ -2300,6 +2451,9 @@ model WarehouseTransfer {
   /// APPROVE_GOODS_TRANSFER approves it. REJECTED is terminal.
   status                   String    @default("DRAFT")
   notes                    String?
+  /// The transfer's own date, chosen on the entry form and defaulting to the
+  /// moment it is saved. `created_at` stays the time the row was inserted.
+  transfer_date            DateTime  @default(now())
   sent_at                  DateTime?
   received_at              DateTime?
   created_at               DateTime  @default(now())
@@ -2341,6 +2495,7 @@ model WarehouseTransfer {
   items                WarehouseTransferItem[]
 
   @@unique([tenant_id, transfer_number])
+  @@index([tenant_id, transfer_date])
   @@index([tenant_id, status, created_at])
   @@index([tenant_id, source_warehouse_id])
   @@index([tenant_id, destination_warehouse_id])
@@ -2714,6 +2869,9 @@ model PurchaseItem {
   warehouse   Warehouse?           @relation("PurchaseItemWarehouse", fields: [warehouse_id], references: [id], onDelete: SetNull)
   returnItems PurchaseReturnItem[]
   jobCosts    ProductionJobCost[]
+  /// Project costs drawn from this line — a subcontractor's or transporter's
+  /// bill split across projects. Capped, with `jobCosts`, at `line_total`.
+  projectCosts ProjectCostEntry[]
 
   @@index([purchase_id])
   /// Purchase entry looks up "what did we last pay for this, and to whom?".
@@ -3216,6 +3374,10 @@ model Sale {
   /// document. Both stay null on an ordinary counter sale.
   quotation_id   String?
   sales_order_id String?
+  /// The project this invoice bills — set when it is raised from the
+  /// project's Financials. Revenue on the project is what these invoice,
+  /// net of VAT and of returns, unless cancelled.
+  project_id     String?
 
   /// Which warehouse the goods left, captured when the entry is posted rather
   /// than re-derived later. Before this column existed an edit or a delete
@@ -3299,10 +3461,14 @@ model Sale {
   exchanges      SalesExchange[]
   warrantyClaims WarrantyClaim[]
   deliveryOrders DeliveryOrder[]
+  project            Project?           @relation(fields: [project_id], references: [id], onDelete: SetNull)
+  billedMilestones   ProjectMilestone[] @relation("ProjectMilestoneSale")
+  billedTimeEntries  ProjectTimeEntry[] @relation("ProjectTimeEntryBilledSale")
 
   @@unique([tenant_id, serial_number])
   @@unique([tenant_id, reference_number])
   @@index([tenant_id, created_at])
+  @@index([tenant_id, project_id])
   @@index([tenant_id, sale_date])
   @@index([tenant_id, store_id])
   @@index([tenant_id, session_id])
@@ -3614,6 +3780,7 @@ model Lead {
   sourceOption       LeadSourceOption?      @relation(fields: [source_id], references: [id], onDelete: Restrict)
   categoryOption     LeadCategoryOption?    @relation(fields: [category_id], references: [id], onDelete: Restrict)
   statusOption       LeadStatusOption?      @relation(fields: [status_id], references: [id], onDelete: Restrict)
+  statusEvents       LeadStatusEvent[]
   conversations      LeadConversation[]
   crmFollowUps       CrmFollowUp[]
   crmActivities      CrmActivity[]
@@ -3689,12 +3856,40 @@ model LeadStatusOption {
   created_at DateTime   @default(now())
   updated_at DateTime   @updatedAt
 
-  tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  leads  Lead[]
+  tenant     Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  leads      Lead[]
+  fromEvents LeadStatusEvent[] @relation("LeadStatusEventFrom")
+  toEvents   LeadStatusEvent[] @relation("LeadStatusEventTo")
 
   @@unique([tenant_id, code])
   @@unique([tenant_id, name])
   @@index([tenant_id, is_active, sort_order])
+}
+
+/// One row per real pipeline landing. The Lead movement report folds these, not
+/// current `Lead.status_id`. `to_lifecycle` stays even if the custom stage is
+/// later deleted (`SetNull` on the option FKs).
+model LeadStatusEvent {
+  id             String      @id @default(uuid())
+  tenant_id      String
+  lead_id        String
+  from_status_id String?
+  to_status_id   String?
+  from_lifecycle LeadStatus?
+  to_lifecycle   LeadStatus
+  created_by     String?
+  created_at     DateTime    @default(now())
+
+  tenant     Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  lead       Lead              @relation(fields: [lead_id], references: [id], onDelete: Cascade)
+  fromStatus LeadStatusOption? @relation("LeadStatusEventFrom", fields: [from_status_id], references: [id], onDelete: SetNull)
+  toStatus   LeadStatusOption? @relation("LeadStatusEventTo", fields: [to_status_id], references: [id], onDelete: SetNull)
+  creator    User?             @relation("LeadStatusEventCreator", fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@index([tenant_id, created_at])
+  @@index([tenant_id, lead_id, created_at])
+  @@index([tenant_id, to_status_id, created_at])
+  @@map("lead_status_events")
 }
 
 /// Tenant-editable lead categories. Replaces the `LeadCategory` enum.
@@ -4306,6 +4501,11 @@ model Account {
   /// its balance is maintained as a subsidiary ledger, one balance per party.
   /// autoPostFromRules tags the voucher line hitting this account with party_id.
   party_type  PartyType?
+  /// What this expense counts toward on the KPI scorecard: cost_of_sales,
+  /// sales_marketing, interest, tax, depreciation, amortization, or operating
+  /// ("none of these"). Null means guess from the name and parent group — see
+  /// `resolveKpiAccountClass` in `@erp71/shared-types`.
+  kpi_class   String?
   created_at  DateTime   @default(now())
   updated_at  DateTime   @updatedAt
 
@@ -5232,6 +5432,86 @@ model TenantSubscription {
   @@index([status, past_due_since])
 }
 
+/// A short survey link sent with a sale's receipt: "how likely are you to
+/// recommend us?". The code is the whole authorisation (like a meeting share
+/// token), short so the link fits in the receipt SMS. One answer per invite.
+model NpsInvite {
+  id           String    @id @default(uuid())
+  code         String    @unique
+  tenant_id    String
+  store_id     String?
+  sale_id      String?
+  customer_id  String?
+  created_at   DateTime  @default(now())
+  responded_at DateTime?
+
+  @@index([tenant_id, created_at])
+  @@map("nps_invites")
+}
+
+/// One answer to "how likely are you to recommend …?" on a 0–10 scale.
+///
+/// `audience` says who was asked about whom: `tenant` is a shop's customer
+/// rating the shop (from an `NpsInvite`), `platform` is a shop owner rating
+/// ERP71 (asked in the app). A `platform` row with `dismissed` and no score
+/// records that the owner closed the question, so they are not asked again
+/// for a while; the KPI only counts scores.
+model NpsResponse {
+  id          String   @id @default(uuid())
+  audience    String
+  tenant_id   String
+  store_id    String?
+  customer_id String?
+  user_id     String?
+  invite_id   String?  @unique
+  score       Int?
+  comment     String?
+  dismissed   Boolean  @default(false)
+  created_at  DateTime @default(now())
+
+  @@index([audience, tenant_id, created_at])
+  @@index([audience, created_at])
+  @@index([user_id, audience, created_at])
+  @@map("nps_responses")
+}
+
+/// One tenant's monthly recurring revenue on one calendar day (Asia/Dhaka).
+///
+/// `TenantSubscription` is one mutable row per tenant, so it cannot say what a
+/// tenant paid last month, or whether a change was an upgrade or a cancellation.
+/// The platform KPIs (churn, revenue retention, ARPA, quick ratio, burn
+/// multiple) need exactly that, so a nightly job writes every tenant's MRR here
+/// and the KPIs compare two days. Movements (new, expansion, contraction,
+/// churn, reactivation) are derived from the difference, per tenant.
+///
+/// Every tenant with a subscription gets a row each snapshot day, zero
+/// included: a day's rows are a complete picture, and a tenant missing from it
+/// paid nothing. Deliberately no relation to Tenant, so a hard-deleted
+/// tenant's history (and the churn it represents) survives.
+model TenantMrrSnapshot {
+  id            String   @id @default(uuid())
+  tenant_id     String
+  day           DateTime @db.Date
+  /// `plan_mrr + addon_mrr`, in BDT.
+  mrr           Decimal  @db.Decimal(12, 2)
+  /// The subscription fee after the tenant's discount; a yearly fee ÷ 12.
+  plan_mrr      Decimal  @db.Decimal(12, 2)
+  /// Active add-on modules at their monthly price.
+  addon_mrr     Decimal  @db.Decimal(12, 2)
+  plan_code     String?
+  status        String?
+  billing_cycle String?
+  /// `daily` (the nightly job) or `backfill` (rebuilt from billing history,
+  /// month-ends only, add-ons not included).
+  source        String   @default("daily")
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@unique([tenant_id, day])
+  @@index([day])
+  @@map("tenant_mrr_snapshots")
+}
+
 /// A tenant's claim that they have paid for their first billing period, made
 /// outside any payment gateway.
 ///
@@ -5617,12 +5897,30 @@ model StorefrontOrder {
   customerUserId  String?
   /// Always the tenant's online branch (`Tenant.online_store_id`).
   store_id        String
+  /// `CASH_ON_DELIVERY` or the `code` of a StorefrontPaymentProvider.
+  payment_method  String?
+  /// One of `STOREFRONT_PAYMENT_STATUSES` in `@erp71/shared-types`.
+  payment_status  String                @default("UNPAID")
+  /// The provider code that took the money, kept after a catalog rename/delete.
+  payment_provider String?
+  /// The provider's own transaction reference, for support and reconciliation.
+  gateway_payment_id String?
+  paid_at         DateTime?
+  /// The Sale this order was billed as, once the money is real — on a verified
+  /// online payment, or on delivery of a cash-on-delivery order. Plain column,
+  /// not a relation: a sale outlives the order and vice versa, and the unique
+  /// index is what makes billing happen exactly once.
+  sale_id         String?               @unique
+  /// A short lease taken before the Sale is built, so a payment callback and a
+  /// delivery cannot both bill the same order. Cleared when billing finishes.
+  billing_claimed_at DateTime?
   created_at      DateTime              @default(now())
   updated_at      DateTime              @updatedAt
 
   tenant       Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   customerUser User?  @relation(fields: [customerUserId], references: [id], onDelete: SetNull)
   store        Store  @relation(fields: [store_id], references: [id], onDelete: Restrict)
+  payments     StorefrontPayment[]
 
   @@index([tenantId])
   @@index([store_id])
@@ -5645,6 +5943,85 @@ model StorefrontOrderItem {
 
   @@index([orderId])
   @@index([productId])
+}
+
+/// One payment gateway the platform offers to shops, defined from the admin
+/// console rather than in code. A provider whose protocol matches its `adapter`
+/// can be added, renamed, paused or re-pointed without a deploy.
+model StorefrontPaymentProvider {
+  id          String   @id @default(uuid())
+  /// Stable identifier stored on orders; never change it once money has moved.
+  code        String   @unique
+  name        String
+  description String?
+  logo_url    String?
+  /// See `PAYMENT_PROVIDER_ADAPTERS` in `@erp71/shared-types`.
+  adapter     String   @default("HOSTED_REDIRECT")
+  currency    String   @default("BDT")
+  is_active   Boolean  @default(true)
+  sort_order  Int      @default(0)
+  /// `PaymentProviderCredentialField[]` — what the shop must supply.
+  credential_fields Json @default("[]")
+  /// Adapter-specific configuration (URLs, field maps). Never holds secrets.
+  config      Json     @default("{}")
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  gateways TenantStorefrontGateway[]
+
+  @@index([is_active, sort_order])
+}
+
+/// A shop's own merchant account with one provider. Credentials are AES-256-GCM
+/// encrypted with `platform-settings/crypto.util`; the gateway session is opened
+/// with these, so money settles into the shop's account, not the platform's.
+model TenantStorefrontGateway {
+  id          String   @id @default(uuid())
+  tenant_id   String
+  provider_id String
+  enabled     Boolean  @default(false)
+  mode        String   @default("sandbox")
+  /// JSON object keyed by the provider's `credential_fields[*].key`.
+  credentials Json     @default("{}")
+  /// Set only after a live/sandbox test call succeeds against these values.
+  verified_at DateTime?
+  last_error  String?
+  last_error_at DateTime?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  tenant   Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  provider StorefrontPaymentProvider  @relation(fields: [provider_id], references: [id], onDelete: Cascade)
+
+  @@unique([tenant_id, provider_id])
+  @@index([tenant_id, enabled])
+}
+
+/// One attempt to collect money for one order. The provider's transaction id is
+/// unique per provider, which is what makes a replayed callback harmless.
+model StorefrontPayment {
+  id                String   @id @default(cuid())
+  tenantId          String
+  orderId           String
+  providerCode      String
+  /// The gateway's own reference; doubles as the `tran_id` we send it.
+  providerPaymentId String
+  amount            Decimal  @db.Decimal(12, 2)
+  currency          String   @default("BDT")
+  /// One of `STOREFRONT_PAYMENT_STATUSES`.
+  status            String   @default("PENDING")
+  mode              String   @default("sandbox")
+  raw               Json?
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  order  StorefrontOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([providerCode, providerPaymentId])
+  @@index([orderId])
+  @@index([tenantId, status])
+  @@map("storefront_payments")
 }
 
 model DeliveryOrder {
@@ -6057,7 +6434,11 @@ model Employee {
   date_of_joining  DateTime?
   department_id    String?
   designation_id   String?
-  user_id          String?        @unique
+  /// The ERP login this person uses, if any. At most one employee per login
+  /// **per workspace** — not across all of them: a manager who runs two shops,
+  /// or an accountant who keeps several clients' books, is staff in each.
+  /// `TenantInterceptor` resolves it once per request (`TenantContext.employeeId`).
+  user_id          String?
   /// Home branch. Nullable until sync-branch-books fills every row and a
   /// later migration sets NOT NULL. Creating an employee still requires it.
   store_id         String?
@@ -6111,9 +6492,12 @@ model Employee {
   jobPostsManaged         JobPost[]                 @relation("JobPostHiringManager")
   hiredFromApplication    JobApplication?           @relation("JobApplicationHire")
   skills                  PersonSkill[]
+  invitations             UserInvitation[]
+  costRates               EmployeeCostRate[]
 
   @@unique([tenant_id, employee_code])
   @@unique([tenant_id, phone])
+  @@unique([tenant_id, user_id])
   @@index([tenant_id, store_id])
   @@index([tenant_id, status, deleted_at])
   @@index([tenant_id, department_id])
@@ -7637,16 +8021,22 @@ model ExpenseEntry {
   expense_date   DateTime        @db.Date
   description    String?
   payment_method String          @default("CASH")
+  /// The project this expense was spent on, if any — it then counts as a
+  /// direct cost on that project's financials. The ledger posting is the same
+  /// either way: tagging is management accounting.
+  project_id     String?
   created_by     String?
   created_at     DateTime        @default(now())
   tenant         Tenant          @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   category       ExpenseCategory @relation(fields: [category_id], references: [id])
   head           ExpenseHead?    @relation(fields: [head_id], references: [id])
   store          Store?          @relation(fields: [store_id], references: [id])
+  project        Project?        @relation(fields: [project_id], references: [id], onDelete: SetNull)
 
   @@index([tenant_id, expense_date])
   @@index([tenant_id, category_id])
   @@index([tenant_id, head_id])
+  @@index([tenant_id, project_id])
 }
 
 // ── Loans ───────────────────────────────────────────────────────────────────
@@ -8298,6 +8688,16 @@ model Project {
   actual_end_date DateTime?         @db.Date
   /// Plain number in Phase 1 — nothing rolls up into it until costing lands.
   budget_amount   Decimal?          @db.Decimal(14, 2)
+  /// How the customer pays for the work. INTERNAL bills nothing; FIXED_PRICE
+  /// bills `contract_value` (by milestone or by amount); TIME_AND_MATERIALS
+  /// bills billable hours at `bill_rate` (or a member's own rate).
+  billing_type    ProjectBillingType @default(INTERNAL)
+  /// The agreed price of a fixed-price project — what is left to invoice is
+  /// this less what has been invoiced.
+  contract_value  Decimal?          @db.Decimal(14, 2)
+  /// What one billable hour is charged at on a time-and-materials project,
+  /// unless the member has their own `ProjectMember.bill_rate`.
+  bill_rate       Decimal?          @db.Decimal(12, 2)
   created_by      String?
   created_at      DateTime          @default(now())
   updated_at      DateTime          @updatedAt
@@ -8323,7 +8723,12 @@ model Project {
   remainingLogs  ProjectTaskRemainingLog[]
   taskActivities ProjectTaskActivity[]
   taskStatuses   ProjectTaskStatus[]
+  costEntries    ProjectCostEntry[]
+  materialIssues ProjectMaterialIssue[]
+  expenses       ExpenseEntry[]
+  sales          Sale[]
   skills         ProjectSkill[]
+  budgetLines    ProjectBudgetLine[]
 
   codeHistory ProjectCodeHistory[]
 
@@ -8363,6 +8768,9 @@ model ProjectMember {
   user_id     String?
   employee_id String?
   role        ProjectMemberRole @default(MEMBER)
+  /// This person's hourly charge on this project, over the project's own
+  /// `bill_rate`. A senior's hour is billed dearer than a junior's.
+  bill_rate   Decimal?          @db.Decimal(12, 2)
   created_at  DateTime          @default(now())
 
   tenant   Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
@@ -8385,11 +8793,17 @@ model ProjectMilestone {
   target_date  DateTime? @db.Date
   completed_at DateTime?
   sort_order   Int       @default(0)
+  /// What reaching this milestone bills, on a fixed-price project.
+  amount       Decimal?  @db.Decimal(14, 2)
+  /// The invoice that billed it. A cancelled invoice frees the milestone to
+  /// be billed again.
+  sale_id      String?
   created_at   DateTime  @default(now())
   updated_at   DateTime  @updatedAt
 
   tenant  Tenant        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   project Project       @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  sale    Sale?         @relation("ProjectMilestoneSale", fields: [sale_id], references: [id], onDelete: SetNull)
   tasks   ProjectTask[]
 
   @@index([tenant_id, project_id])
@@ -8959,7 +9373,7 @@ model ProjectTimeEntry {
   /// Denormalised for per-project reporting without joining through tasks.
   project_id  String
   user_id     String?
-  /// Unused in Phase 1 — the hook Phase 2 needs to cost hours against payroll.
+  /// The employee card the hour is costed against, stamped when it is logged.
   employee_id String?
   work_date   DateTime  @db.Date
   /// `hours` stays the stored truth even when a span is present, and every
@@ -8975,14 +9389,29 @@ model ProjectTimeEntry {
   started_at  DateTime?
   ended_at    DateTime?
   note        String?
-  created_at  DateTime  @default(now())
-  updated_at  DateTime  @updatedAt
+  /// What one hour of this person cost, **as of when the entry was priced** —
+  /// a snapshot, so a raise next year does not restate last year's margins.
+  /// Null means the hour is uncosted: no employee behind the login, or no
+  /// rate and no salary to derive one from. Never shown in the hours APIs:
+  /// it is pay, read only through project financials.
+  cost_rate   Decimal?          @db.Decimal(12, 2)
+  /// `hours × cost_rate`, rounded to the paisa. Stored rather than derived so
+  /// the totals a report sums are the ones each row was priced at.
+  cost_amount Decimal?          @db.Decimal(14, 2)
+  /// Where `cost_rate` came from: an explicit rate HR set, or the salary.
+  cost_source LabourCostSource?
+  /// The invoice that billed this hour, on a time-and-materials project. An
+  /// hour on a cancelled invoice counts as unbilled again.
+  billed_sale_id String?
+  created_at  DateTime          @default(now())
+  updated_at  DateTime          @updatedAt
 
   tenant   Tenant                @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   task     ProjectTask           @relation(fields: [task_id], references: [id], onDelete: Cascade)
   project  Project               @relation(fields: [project_id], references: [id], onDelete: Cascade)
   user     User?                 @relation("ProjectTimeEntryUser", fields: [user_id], references: [id])
   employee Employee?             @relation(fields: [employee_id], references: [id])
+  billedSale Sale?              @relation("ProjectTimeEntryBilledSale", fields: [billed_sale_id], references: [id], onDelete: SetNull)
   tags     ProjectTimeEntryTag[]
 
   @@index([tenant_id, project_id, work_date])
@@ -8991,6 +9420,188 @@ model ProjectTimeEntry {
   /// is a scan of every entry the tenant has ever written.
   @@index([tenant_id, user_id, started_at])
   @@map("project_time_entries")
+}
+
+enum LabourCostSource {
+  /// An `EmployeeCostRate` HR set for this person.
+  RATE
+  /// Derived: basic salary ÷ standard monthly hours × (1 + overhead).
+  SALARY
+}
+
+/// What one hour of an employee costs the business, from a date onwards.
+///
+/// Effective-dated rather than a single field so pricing an old hour uses the
+/// rate that applied then. Optional: without one, an hour is priced from the
+/// basic salary (see `ProjectCostingSettings`). An explicit rate is the full
+/// cost — overhead is not added on top, since whoever set it decided that.
+model EmployeeCostRate {
+  id             String   @id @default(uuid())
+  tenant_id      String
+  employee_id    String
+  hourly_cost    Decimal  @db.Decimal(12, 2)
+  effective_from DateTime @db.Date
+  note           String?
+  created_by     String?
+  created_at     DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+
+  @@unique([employee_id, effective_from])
+  @@index([tenant_id, employee_id])
+  @@map("employee_cost_rates")
+}
+
+/// How a workspace turns a monthly salary into an hourly cost, for employees
+/// with no explicit `EmployeeCostRate`. One row per workspace, created on first
+/// save; no row means the defaults. Changing it prices hours logged from then
+/// on — hours already priced keep the rate they were priced at.
+model ProjectCostingSettings {
+  tenant_id              String   @id
+  /// Working hours in a month, the divisor for a monthly salary. 26 days × 8h.
+  standard_monthly_hours Decimal  @default(208) @db.Decimal(6, 2)
+  /// Added on top of the salary-derived rate for what an hour costs beyond pay
+  /// (office, equipment, benefits). 0 prices hours at bare salary.
+  labour_overhead_pct    Decimal  @default(0) @db.Decimal(5, 2)
+  /// The service product project invoices bill as. Without one, invoicing
+  /// asks for it.
+  billing_product_id     String?
+  updated_by             String?
+  updated_at             DateTime @updatedAt
+
+  tenant         Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  billingProduct Product? @relation("ProjectBillingProduct", fields: [billing_product_id], references: [id], onDelete: SetNull)
+
+  @@map("project_costing_settings")
+}
+
+/// What a non-labour project cost was for. Labour is not here: it comes from
+/// priced hours (`ProjectTimeEntry.cost_amount`), never from a cost entry.
+enum ProjectBillingType {
+  FIXED_PRICE
+  TIME_AND_MATERIALS
+  /// Not billed to anyone: internal work, or billed outside the system.
+  INTERNAL
+}
+
+enum ProjectCostCategory {
+  /// Goods consumed — normally a `ProjectMaterialIssue`, entered here only for
+  /// material that never passed through stock.
+  MATERIAL
+  /// Bought-in services: subcontractors, transport, printing.
+  SERVICES
+  EXPENSE
+  OVERHEAD
+  OTHER
+}
+
+/// What a project's budget is split by: its labour, plus the categories its
+/// other costs are recorded under (`ProjectCostCategory`).
+enum ProjectBudgetCategory {
+  LABOUR
+  MATERIAL
+  SERVICES
+  EXPENSE
+  OVERHEAD
+  OTHER
+}
+
+/// One category's share of a project's budget — budget vs actual by category.
+///
+/// While a project has any lines, its budget **is** their sum: saving lines
+/// writes that sum to `Project.budget_amount`, and the project form will not
+/// set a different figure. A category with no line has no budget of its own.
+/// Plain management accounting: nothing posts.
+model ProjectBudgetLine {
+  id         String                @id @default(uuid())
+  tenant_id  String
+  project_id String
+  category   ProjectBudgetCategory
+  amount     Decimal               @db.Decimal(14, 2)
+  updated_by String?
+  created_at DateTime              @default(now())
+  updated_at DateTime              @updatedAt
+
+  tenant  Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, category])
+  @@index([tenant_id, project_id])
+  @@map("project_budget_lines")
+}
+
+/// A project cost with no document of its own elsewhere — a subcontractor's
+/// share, an allocated overhead — or a share of a **service** bill line.
+///
+/// When `source_purchase_item_id` is set the amount is that line's share for
+/// this project: the line's total caps every share drawn from it, across
+/// projects and production jobs alike (see `common/bill-allocation.util.ts`),
+/// so one bill is never counted twice. A share of a cancelled purchase stops
+/// counting. Management accounting only: nothing posts — the bill already did.
+model ProjectCostEntry {
+  id                      String              @id @default(uuid())
+  tenant_id               String
+  project_id              String
+  category                ProjectCostCategory
+  amount                  Decimal             @db.Decimal(14, 2)
+  cost_date               DateTime            @db.Date
+  description             String
+  source_purchase_item_id String?
+  created_by              String?
+  created_at              DateTime            @default(now())
+
+  tenant             Tenant        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  project            Project       @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  sourcePurchaseItem PurchaseItem? @relation(fields: [source_purchase_item_id], references: [id], onDelete: SetNull)
+
+  @@index([tenant_id, project_id, cost_date])
+  @@index([source_purchase_item_id])
+  @@map("project_cost_entries")
+}
+
+/// Goods taken out of a warehouse for a project.
+///
+/// The stock leaves at the weighted average it was held at, snapshotted on
+/// each line so a later price change cannot restate it. Nothing posts to the
+/// ledger: under the periodic inventory this system keeps, stock was expensed
+/// when it was bought, and an issue — like a transfer or a write-off — is not
+/// an economic event. The cost lands on the project's financials only.
+/// Deleting an issue puts the goods back at the cost they left at.
+model ProjectMaterialIssue {
+  id           String   @id @default(uuid())
+  tenant_id    String
+  project_id   String
+  warehouse_id String
+  issue_date   DateTime @db.Date
+  note         String?
+  created_by   String?
+  created_at   DateTime @default(now())
+
+  tenant    Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  project   Project                    @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  warehouse Warehouse                  @relation(fields: [warehouse_id], references: [id])
+  lines     ProjectMaterialIssueLine[]
+
+  @@index([tenant_id, project_id, issue_date])
+  @@map("project_material_issues")
+}
+
+model ProjectMaterialIssueLine {
+  id         String   @id @default(uuid())
+  issue_id   String
+  product_id String
+  quantity   Int
+  /// The average the goods were held at when they left. Null when the stock
+  /// pool had no cost yet — counted as an uncosted line, never as free.
+  unit_cost  Decimal? @db.Decimal(12, 2)
+  line_cost  Decimal? @db.Decimal(14, 2)
+
+  issue   ProjectMaterialIssue @relation(fields: [issue_id], references: [id], onDelete: Cascade)
+  product Product              @relation(fields: [product_id], references: [id])
+
+  @@index([issue_id])
+  @@map("project_material_issue_lines")
 }
 
 /// A cross-cutting label on an *hour*, not on a task: "Billable", "Support",
@@ -9008,6 +9619,9 @@ model ProjectTimeTag {
   name       String
   color      ProjectLabelColor @default(GRAY)
   sort_order Int               @default(0)
+  /// False makes every hour carrying this tag non-billable — "Rework",
+  /// "Internal meeting". An hour is billable unless one of its tags says not.
+  billable   Boolean           @default(true)
   created_at DateTime          @default(now())
   updated_at DateTime          @updatedAt
 
@@ -10189,4 +10803,81 @@ model Note {
 
   @@index([tenant_id, user_id, pinned, updated_at])
   @@map("notes")
+}
+
+/// A cheque the business wrote or received, under Tools → Cheques: the
+/// register a shopkeeper otherwise keeps in a notebook, plus the printing.
+///
+/// Standalone on purpose: it records the paper, not the payment. A cheque
+/// paid to a supplier is still entered as a supplier payment, which is what
+/// moves the ledger; this row is how nobody forgets the post-dated one that
+/// falls due on Thursday. `cheque_date` is the date written on the cheque, and
+/// the daily reminder (`cheques.scheduler.ts`) works from it.
+model Cheque {
+  id                String    @id @default(uuid())
+  tenant_id         String
+  store_id          String?
+  /// ISSUED (we wrote it) | RECEIVED (a customer gave it to us)
+  direction         String    @default("ISSUED")
+  /// PENDING | DEPOSITED | CLEARED | BOUNCED | CANCELLED — see cheques.constants.ts
+  status            String    @default("PENDING")
+  bank_name         String
+  branch_name       String?
+  account_number    String?
+  cheque_number     String
+  /// The payee on an issued cheque; the drawer on a received one.
+  party_name        String
+  amount            Decimal   @db.Decimal(14, 2)
+  cheque_date       DateTime  @db.Date
+  /// Crossed "A/C Payee only" — printed as the two lines in the corner.
+  account_payee     Boolean   @default(true)
+  memo              String?
+  status_changed_at DateTime?
+  created_by        String?
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+
+  @@index([tenant_id, status, cheque_date])
+  @@index([tenant_id, direction, cheque_date])
+  @@map("cheques")
+}
+
+/// A licence, registration or certificate the business has to keep valid,
+/// under Tools → Documents: trade licence, TIN, BIN, fire licence, IRC and
+/// the rest, with the scanned copy and the date it runs out.
+///
+/// `storage_key` is the Cloudinary public id, kept beside the URL so the file
+/// can be destroyed with the row — the trap `VoucherAttachment` fell into.
+/// The daily expiry reminder (`business-documents.scheduler.ts`) fires on
+/// `remind_days_before`, 7, 1 and 0 days before `expiry_date`.
+model BusinessDocument {
+  id                 String    @id @default(uuid())
+  tenant_id          String
+  /// TRADE_LICENSE | TIN | BIN | FIRE_LICENSE | IRC | ERC | ENVIRONMENT | TRADEMARK | INSURANCE | OTHER
+  doc_type           String    @default("OTHER")
+  title              String
+  number             String?
+  issuing_authority  String?
+  issue_date         DateTime? @db.Date
+  /// Null for a document that never expires (a TIN certificate).
+  expiry_date        DateTime? @db.Date
+  remind_days_before Int       @default(30)
+  notes              String?
+  file_url           String?
+  file_name          String?
+  mime_type          String?
+  file_size          Int?
+  storage_key        String?
+  /// `raw` for a PDF, `image` for a photo — what Cloudinary needs to destroy it.
+  storage_type       String?
+  created_by         String?
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+
+  @@index([tenant_id, expiry_date])
+  @@map("business_documents")
 }

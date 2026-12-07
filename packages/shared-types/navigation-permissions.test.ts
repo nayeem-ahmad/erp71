@@ -57,11 +57,11 @@ describe('NAV_PERMISSIONS', () => {
             expect(NAV_PERMISSIONS.projects).toBeUndefined();
         });
 
-        it('leaves Meetings untagged, since a meetings role already gates it on VIEW_MEETINGS', () => {
-            expect(NAV_PERMISSIONS.meetings).toBeUndefined();
-            expect(NAV_PERMISSIONS['meetings.list']).toBeUndefined();
-            expect(NAV_PERMISSIONS['meetings.actions']).toBeUndefined();
-            expect(NAV_PERMISSIONS['meetings.actions-all']).toEqual(['VIEW_ALL_MEETINGS']);
+        it('gates Meetings under Tools on VIEW_MEETINGS, since the app gate it used to have is gone', () => {
+            expect(NAV_PERMISSIONS['tools.meetings']).toEqual(['VIEW_MEETINGS']);
+            expect(NAV_PERMISSIONS['tools.meetings.list']).toBeUndefined();
+            expect(NAV_PERMISSIONS['tools.meetings.actions']).toBeUndefined();
+            expect(NAV_PERMISSIONS['tools.meetings.actions-all']).toEqual(['VIEW_ALL_MEETINGS']);
         });
 
         it('hides Bad Debts from anyone who cannot write a debt off', () => {
@@ -95,7 +95,8 @@ describe('NAV_PERMISSIONS', () => {
         const hidden = projectNodes.filter(
             (id) => NAV_PERMISSIONS[id] && !NAV_PERMISSIONS[id].some((perm) => held.has(perm)),
         );
-        // Setup is the one Projects screen that needs its own management key.
-        expect(hidden).toEqual(['projects.setup']);
+        // Setup needs its own management key; profitability is cost and margin,
+        // which are pay ÷ hours and stay with VIEW_PROJECT_FINANCIALS holders.
+        expect(hidden.sort()).toEqual(['projects.profitability', 'projects.setup']);
     });
 });

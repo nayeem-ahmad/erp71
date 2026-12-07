@@ -55,6 +55,7 @@ import { CrmLeadTaxonomyService } from '../crm-lead-taxonomy/crm-lead-taxonomy.s
 import { AssetsService } from '../assets/assets.service';
 import { CrmPhotosService } from '../crm-photos/crm-photos.service';
 import { LeadStatusResolver, ResolvedStage } from './lead-status.resolver';
+import { recordLeadStatusChange } from './lead-status-event.util';
 import { STAGE_OPTION_SELECT, stageCounts } from './lead-stages.util';
 import { LeadTaxonomyKind } from '../crm-lead-taxonomy/lead-taxonomy.dto';
 import {
@@ -331,6 +332,9 @@ export class CrmLeadsService {
             // pair by the caller, never written straight from the payload.
             status: _ignoredStatus,
             status_id: _ignoredStatusId,
+            // Named through namedContactLink so a foreign UUID cannot land on
+            // the row; update() writes contact_id only after that check.
+            contact_id: _ignoredContactId,
             ...rest
         } = dto as any;
         return { ...rest } as Record<string, unknown>;
@@ -637,7 +641,7 @@ export class CrmLeadsService {
                     },
                     null,
                 );
-            return tx.lead.create({
+            const created = await tx.lead.create({
                 data: {
                     tenant_id: tenantId,
                     name: dto.name,
@@ -676,6 +680,14 @@ export class CrmLeadsService {
                 },
                 include: leadIncludes,
             });
+            await recordLeadStatusChange(tx, {
+                tenantId,
+                leadId: created.id,
+                from: null,
+                to: { id: stage.id, lifecycle: stage.lifecycle },
+                actorId: userId,
+            });
+            return created;
         });
 
         // The opening next step becomes a PLANNED activity, and the rollup
@@ -902,7 +914,10 @@ export class CrmLeadsService {
         // Only the identity fields the patch actually names — an edit that never
         // mentions the email must not clear `email_norm`.
         const identity = leadIdentityPatch(dto);
-        const relink = this.contactIdentityChanged(existing, dto);
+        // An explicit contact_id is the person they picked; identity matching
+        // must not override it, including when they also changed the mobile.
+        const namedContact = dto.contact_id !== undefined;
+        const relink = !namedContact && this.contactIdentityChanged(existing, dto);
 
         const data = this.mapLeadData(dto);
         Object.assign(data, identity);
@@ -972,7 +987,17 @@ export class CrmLeadsService {
         );
 
         const updated = await this.db.$transaction(async (tx) => {
-            if (relink) {
+            if (namedContact) {
+                if (dto.contact_id) {
+                    if (dto.contact_id !== existing.contact_id) {
+                        const link = await this.namedContactLink(tx, tenantId, dto.contact_id);
+                        data.contact_id = link.contact_id;
+                        data.organization_id = link.organization_id;
+                    }
+                } else {
+                    data.contact_id = null;
+                }
+            } else if (relink) {
                 const link = await this.linkContact(
                     tx,
                     tenantId,
@@ -981,11 +1006,20 @@ export class CrmLeadsService {
                 );
                 Object.assign(data, leadLinkFields(link));
             }
-            return tx.lead.update({
+            const result = await tx.lead.update({
                 where: { id },
                 data,
                 include: leadIncludes,
             });
+            if (stage) {
+                await recordLeadStatusChange(tx, {
+                    tenantId,
+                    leadId: id,
+                    from: { id: existing.status_id, lifecycle: existing.status },
+                    to: { id: stage.id, lifecycle: stage.lifecycle },
+                });
+            }
+            return result;
         });
 
         // After the row, not before: a failed delete here leaves a stray file,
@@ -1323,6 +1357,16 @@ export class CrmLeadsService {
                     } as any,
                     select: { id: true },
                 });
+                await recordLeadStatusChange(this.db, {
+                    tenantId,
+                    leadId: created.id,
+                    from: null,
+                    to: {
+                        id: row.stage?.id ?? seededStageId(LeadStatus.NEW),
+                        lifecycle: row.stage?.lifecycle ?? LeadStatus.NEW,
+                    },
+                    actorId: null,
+                });
 
                 await this.seedOpeningActivity(
                     tenantId,
@@ -1342,12 +1386,13 @@ export class CrmLeadsService {
                 // before stage names were exported, or hand-typed) must not pull
                 // the lead off the tenant's own stage on every upsert.
                 let stage = row.stage;
-                if (stage?.seeded) {
-                    const current = await this.db.lead.findUnique({
+                let current: { status: string; status_id: string | null } | null = null;
+                if (stage !== undefined) {
+                    current = await this.db.lead.findUnique({
                         where: { id },
-                        select: { status: true },
+                        select: { status: true, status_id: true },
                     });
-                    if (current?.status === stage.lifecycle) stage = undefined;
+                    if (stage.seeded && current?.status === stage.lifecycle) stage = undefined;
                 }
                 await this.db.lead.update({
                     where: { id },
@@ -1400,6 +1445,16 @@ export class CrmLeadsService {
                             : {}),
                     } as any,
                 });
+
+                if (stage !== undefined && current && stage.id !== current.status_id) {
+                    await recordLeadStatusChange(this.db, {
+                        tenantId,
+                        leadId: id,
+                        from: { id: current.status_id, lifecycle: current.status },
+                        to: { id: stage.id, lifecycle: stage.lifecycle },
+                        actorId: null,
+                    });
+                }
 
                 // An upsert import is a bulk sync that re-runs over unchanged
                 // rows. Seeding unconditionally would add one duplicate activity
@@ -1472,17 +1527,24 @@ export class CrmLeadsService {
 
         await this.closeOutPlannedActivities(tenantId, id);
 
+        const convertedStage = await this.statuses.seeded(tenantId, LeadStatus.CONVERTED);
         const updatedLead = await this.db.lead.update({
             where: { id },
             data: {
                 status: LeadStatus.CONVERTED,
-                status_id: (await this.statuses.seeded(tenantId, LeadStatus.CONVERTED)).id,
+                status_id: convertedStage.id,
                 converted_customer_id: customer.id,
                 closed_at: new Date(),
                 score: 100,
                 ...CLEARED_ROLLUP,
             },
             include: leadIncludes,
+        });
+        await recordLeadStatusChange(this.db, {
+            tenantId,
+            leadId: id,
+            from: { id: lead.status_id, lifecycle: lead.status },
+            to: { id: convertedStage.id, lifecycle: convertedStage.lifecycle },
         });
 
         // The person behind the deal, and only when they are not already a customer.

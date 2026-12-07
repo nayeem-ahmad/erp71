@@ -136,6 +136,13 @@ export const INVENTORY_REPORT_READ: P[] = [
 export const INVENTORY_WRITE: P[] = [P.CREATE_INVENTORY_MOVEMENTS, P.MANAGE_STORES];
 export const STOCK_TAKE_STAFF: P[] = [P.STOCK_TAKE, P.CREATE_INVENTORY_MOVEMENTS];
 export const SHRINKAGE_STAFF: P[] = [P.CREATE_INVENTORY_MOVEMENTS, P.STOCK_TAKE];
+/**
+ * Correcting or deleting a posted discrepancy reverses its stock movement and
+ * voids its auto-posted voucher, so it is a ledger correction rather than a
+ * counting one — gated like a sale delete. The person who records entries is
+ * not the one who erases them.
+ */
+export const SHRINKAGE_CORRECT: P[] = [P.CANCEL_ENTRY];
 export const MANUFACTURING_READ: P[] = [
     P.CREATE_INVENTORY_MOVEMENTS,
     P.STOCK_TAKE,
@@ -200,3 +207,18 @@ export const BILLING_ADMIN: P[] = [P.MANAGE_USERS];
 export const API_KEY_ADMIN: P[] = [P.MANAGE_USERS];
 /** The chart-of-accounts names a payment method can point at. */
 export const PAYMENT_ACCOUNTS_READ: P[] = [...ACCOUNTING_READ, ...SETTINGS_ADMIN];
+
+// Tools -------------------------------------------------------------------------
+/** Tools → Cheques: whoever records payments, and whoever reads the books. */
+export const CHEQUE_READ: P[] = [P.CREATE_VOUCHER, P.VIEW_FINANCIAL_REPORTS];
+export const CHEQUE_WRITE: P[] = [P.CREATE_VOUCHER];
+/**
+ * Tools → Documents: the business's licences and registrations. Whoever
+ * administers the workspace's users or branches — the same people who would
+ * be the ones renewing a trade licence.
+ */
+export const BUSINESS_DOCUMENTS: P[] = [P.MANAGE_STORES, P.MANAGE_USERS];
+/** Tools → Price checker: price and stock only, the catalogue read. */
+export const PRICE_CHECK_READ: P[] = [P.VIEW_PRODUCT_CATALOG];
+/** Tools → Scan a bill: it fills the purchase or the expense form. */
+export const BILL_SCAN: P[] = [P.CREATE_PURCHASE, P.CREATE_VOUCHER];

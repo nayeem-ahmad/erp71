@@ -16,6 +16,8 @@ import { AiChatWidget, SupportDialog, TimeTracker, VoiceNavWidget } from '@/comp
 import TimerChip from '@/components/projects/TimerChip';
 import Toaster from '@/components/Toaster';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
+import PageTimingTracker from '@/components/page-timing/PageTimingTracker';
+import PageTimingStrip from '@/components/page-timing/PageTimingStrip';
 import { CompactUiProvider } from '@/contexts/CompactUiContext';
 import { PlatformFeaturesProvider } from '@/contexts/PlatformFeaturesContext';
 import { AppShellProvider } from '@/contexts/AppShellContext';
@@ -50,6 +52,7 @@ import {
     applyEmployeeContext,
     applyTenantContext,
     getLoginContexts,
+    isInEmployeePortal,
     isShopWorkspacePath,
 } from '@/lib/auth-session';
 import {
@@ -291,10 +294,11 @@ function AppShell({ children }: DashboardLayoutProps) {
     // set by hand. Pairing it with `user.employee` — which only the server can
     // populate — means faking the context yields an employee shell with no data
     // rather than any access they did not already have.
-    const inEmployeeMode = Boolean(user?.employee?.id) && activeContext === 'employee';
+    // With cards in several workspaces, the one this tab is pinned to must be among them.
+    const inEmployeeMode = isInEmployeePortal(user, activeContext, activeTenantId);
     const loginContexts = user
         ? getLoginContexts(user)
-        : { hasPlatformConsole: false, isReferee: false, isEmployee: false, tenants: [], count: 0 };
+        : { hasPlatformConsole: false, isReferee: false, isEmployee: false, employees: [], tenants: [], count: 0 };
     const canSwitchAccount = loginContexts.count > 1;
     const activeTenant = (inPlatformAdminMode || inRefereeMode)
         ? null
@@ -655,6 +659,13 @@ function AppShell({ children }: DashboardLayoutProps) {
             routes.crm.reports.scorecard,
             routes.crm.reports.leadAging,
             routes.crm.reports.activitySummary,
+            routes.crm.reports.campaigns,
+            routes.crm.reports.birthdays,
+            routes.crm.reports.contactCoverage,
+            routes.crm.reports.rfm,
+            routes.crm.reports.leadFunnel,
+            routes.crm.reports.leadMovement,
+            routes.crm.reports.lostLeads,
             routes.crm.reports.followUpCompliance,
         ];
         if (!hasPremiumCrm && premiumCrmPaths.some((p) => pathname.startsWith(p))) {
@@ -667,7 +678,11 @@ function AppShell({ children }: DashboardLayoutProps) {
         if (!canAccessProjects && pathname.startsWith(routes.projects.root)) {
             router.replace(routes.home);
         }
-        if (appStates.meetings !== 'available' && pathname.startsWith(routes.meetings.root)) {
+        // Meetings is no longer an app of its own — it lives under Tools as a
+        // subgroup tagged VIEW_MEETINGS, so the member's own gate decides here.
+        // Every /meetings endpoint requires VIEW_MEETINGS and the shell would
+        // otherwise render around a screenful of 403s.
+        if (!canAccessMeetings && pathname.startsWith(routes.meetings.root)) {
             router.replace(routes.home);
         }
         // The books switched off, or the viewer is not a platform admin. Either
@@ -685,7 +700,7 @@ function AppShell({ children }: DashboardLayoutProps) {
         if (!posEnabled && pathname.startsWith(routes.sales.pos)) {
             router.replace(routes.sales.list);
         }
-    }, [accountingOnlyMode, activeContext, appStates.meetings, canAccessAccounting, canAccessAccountingAdvanced, canAccessInventoryReports, canAccessPlatformAccounting, canAccessProjects, canManageTeam, canViewAudit, hasPremiumCrm, hasResolvedUser, isPlatformAdmin, pathname, platformRole, platformFeatures.help, platformFeatures.support, platformFeatures.feedback, posEnabled, router, user]);
+    }, [accountingOnlyMode, activeContext, canAccessAccounting, canAccessAccountingAdvanced, canAccessInventoryReports, canAccessMeetings, canAccessPlatformAccounting, canAccessProjects, canManageTeam, canViewAudit, hasPremiumCrm, hasResolvedUser, isPlatformAdmin, pathname, platformRole, platformFeatures.help, platformFeatures.support, platformFeatures.feedback, posEnabled, router, user]);
 
     const activeStore =
         tenantStores.find((store: { id: string }) => store.id === activeStoreId) ?? tenantStores[0];
@@ -723,7 +738,6 @@ function AppShell({ children }: DashboardLayoutProps) {
         canAccessPremiumCrm: hasPremiumCrm,
         canAccessManufacturing,
         canAccessProjects,
-        canAccessMeetings,
         canAccessPlatformAccounting,
         canAccessAdmin: isPlatformAdmin,
         platformRole: inPlatformAdminMode ? platformRole : null,
@@ -960,10 +974,17 @@ function AppShell({ children }: DashboardLayoutProps) {
                 )}
 
                 {/* Page content */}
-                <main className="flex-1 overflow-hidden">
-                    <CompactUiProvider density="compact">
-                        {canRenderChildren ? children : null}
-                    </CompactUiProvider>
+                <main className="flex flex-1 flex-col overflow-hidden">
+                    {/* The page keeps the whole height it had, less the page
+                        timing strip when that is showing (platform staff who
+                        switched it on). Pages scroll inside their own shell,
+                        so the strip sits under every page, whatever its layout. */}
+                    <div className="min-h-0 flex-1 overflow-hidden">
+                        <CompactUiProvider density="compact">
+                            {canRenderChildren ? children : null}
+                        </CompactUiProvider>
+                    </div>
+                    {canRenderChildren ? <PageTimingStrip /> : null}
                 </main>
             </div>
 
@@ -971,6 +992,7 @@ function AppShell({ children }: DashboardLayoutProps) {
             {supportOpen && canOpenSupport ? <SupportDialog onClose={() => setSupportOpen(false)} /> : null}
             <Toaster />
             <ServiceWorkerRegistrar />
+            <PageTimingTracker isPlatformStaff={platformRole !== null} />
         </div>
         </TenantLocaleProvider>
         </AppShellProvider>

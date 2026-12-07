@@ -55,9 +55,6 @@ export const navLayoutSchema = z.array(navLayoutNodeSchema);
 
 export const NAV_REGISTRY: Record<string, NavRegistryEntry> = {
   dashboard: { id: 'dashboard', kind: 'module', icon: 'LayoutDashboard', labelKey: 'sidebar.modules.dashboard', href: '/dashboard' },
-  // The CEO KPI scorecard (`kpis.ts`): eighteen health figures on one page.
-  // Root-level beside the dashboard, because it reads across every module.
-  scorecard: { id: 'scorecard', kind: 'module', icon: 'Target', labelKey: 'sidebar.modules.scorecard', href: '/scorecard' },
   sales: { id: 'sales', kind: 'module', icon: 'ShoppingBag', labelKey: 'sidebar.modules.sales', moduleKey: 'sales' },
   'sales.overview': { id: 'sales.overview', kind: 'link', icon: 'LayoutDashboard', labelKey: 'sidebar.items.overview', href: '/sales', exact: true },
   'sales.pos': { id: 'sales.pos', kind: 'link', icon: 'ShoppingCart', labelKey: 'sidebar.items.pos', href: '/sales/pos' },
@@ -244,12 +241,8 @@ export const NAV_REGISTRY: Record<string, NavRegistryEntry> = {
   // `exact` because the report sits under /projects/hour-logs; without it both entries light up at once.
   'projects.hour-logs': { id: 'projects.hour-logs', kind: 'link', icon: 'Clock', labelKey: 'sidebar.items.projectsHourLogs', href: '/projects/hour-logs', exact: true },
   'projects.hour-log-report': { id: 'projects.hour-log-report', kind: 'link', icon: 'BarChart3', labelKey: 'sidebar.items.projectsHourLogReport', href: '/projects/hour-logs/report' },
+  'projects.profitability': { id: 'projects.profitability', kind: 'link', icon: 'TrendingUp', labelKey: 'sidebar.items.projectsProfitability', href: '/projects/profitability' },
   'projects.setup': { id: 'projects.setup', kind: 'link', icon: 'Settings', labelKey: 'sidebar.items.projectsSetup', href: '/projects/settings' },
-
-  meetings: { id: 'meetings', kind: 'module', icon: 'CalendarDays', labelKey: 'sidebar.modules.meetings', moduleKey: 'meetings' },
-  'meetings.list': { id: 'meetings.list', kind: 'link', icon: 'CalendarDays', labelKey: 'sidebar.items.meetingsList', href: '/meetings', exact: true },
-  'meetings.actions': { id: 'meetings.actions', kind: 'link', icon: 'ListChecks', labelKey: 'sidebar.items.meetingActions', href: '/meetings/actions', exact: true },
-  'meetings.actions-all': { id: 'meetings.actions-all', kind: 'link', icon: 'ClipboardList', labelKey: 'sidebar.items.meetingActionsAll', href: '/meetings/actions/all' },
 
   crm: { id: 'crm', kind: 'module', icon: 'Users', labelKey: 'sidebar.modules.crm', moduleKey: 'crm' },
   'crm.overview': { id: 'crm.overview', kind: 'link', icon: 'LayoutDashboard', labelKey: 'sidebar.items.overview', href: '/crm', exact: true },
@@ -270,13 +263,20 @@ export const NAV_REGISTRY: Record<string, NavRegistryEntry> = {
   'crm.campaigns': { id: 'crm.campaigns', kind: 'link', icon: 'Megaphone', labelKey: 'sidebar.items.crmCampaigns', href: '/crm/campaigns', premiumOnly: true },
   // No `crm.customers` node: it was a read-only slice of /sales/customers. The
   // CRM hub still links there, but the sidebar keeps one Customers entry.
-  'crm.reports': { id: 'crm.reports', kind: 'subgroup', icon: 'BarChart3', labelKey: 'crm.hub.reports' },
+  'crm.reports': { id: 'crm.reports', kind: 'subgroup', icon: 'BarChart3', labelKey: 'sidebar.items.crmReports' },
   'crm.reports.lead-sources': { id: 'crm.reports.lead-sources', kind: 'link', icon: 'TrendingUp', labelKey: 'sidebar.items.crmLeadSourceReport', href: '/crm/reports/lead-sources', premiumOnly: true },
   'crm.reports.scorecard': { id: 'crm.reports.scorecard', kind: 'link', icon: 'Users', labelKey: 'sidebar.items.crmScorecard', href: '/crm/reports/scorecard', premiumOnly: true },
   'crm.reports.follow-up-compliance': { id: 'crm.reports.follow-up-compliance', kind: 'link', icon: 'ListChecks', labelKey: 'sidebar.items.crmFollowUpCompliance', href: '/crm/reports/follow-up-compliance', premiumOnly: true },
   'crm.reports.cold-customers': { id: 'crm.reports.cold-customers', kind: 'link', icon: 'Clock', labelKey: 'sidebar.items.crmColdCustomers', href: '/crm/reports/cold-customers' },
   'crm.reports.lead-aging': { id: 'crm.reports.lead-aging', kind: 'link', icon: 'Hourglass', labelKey: 'sidebar.items.crmLeadAging', href: '/crm/reports/lead-aging', premiumOnly: true },
   'crm.reports.activity-summary': { id: 'crm.reports.activity-summary', kind: 'link', icon: 'Activity', labelKey: 'sidebar.items.crmActivitySummary', href: '/crm/reports/activity-summary', premiumOnly: true },
+  'crm.reports.campaigns': { id: 'crm.reports.campaigns', kind: 'link', icon: 'Megaphone', labelKey: 'sidebar.items.crmCampaignReport', href: '/crm/reports/campaigns', premiumOnly: true },
+  'crm.reports.lead-funnel': { id: 'crm.reports.lead-funnel', kind: 'link', icon: 'Filter', labelKey: 'sidebar.items.crmLeadFunnel', href: '/crm/reports/lead-funnel', premiumOnly: true },
+  'crm.reports.lead-movement': { id: 'crm.reports.lead-movement', kind: 'link', icon: 'ArrowRightLeft', labelKey: 'sidebar.items.crmLeadMovement', href: '/crm/reports/lead-movement', premiumOnly: true },
+  'crm.reports.lost-leads': { id: 'crm.reports.lost-leads', kind: 'link', icon: 'Ban', labelKey: 'sidebar.items.crmLostLeads', href: '/crm/reports/lost-leads', premiumOnly: true },
+  'crm.reports.rfm': { id: 'crm.reports.rfm', kind: 'link', icon: 'Crown', labelKey: 'sidebar.items.crmRfm', href: '/crm/reports/rfm', premiumOnly: true },
+  'crm.reports.contact-coverage': { id: 'crm.reports.contact-coverage', kind: 'link', icon: 'PhoneCall', labelKey: 'sidebar.items.crmContactCoverage', href: '/crm/reports/contact-coverage', premiumOnly: true },
+  'crm.reports.birthdays': { id: 'crm.reports.birthdays', kind: 'link', icon: 'Cake', labelKey: 'sidebar.items.crmBirthdays', href: '/crm/reports/birthdays', premiumOnly: true },
   // Replaces the separate 'crm.lead-taxonomy' and 'crm.custom-fields' nodes — both
   // lists are now tabs of one page. Layouts a tenant customised before this still
   // name the old ids; buildNavModulesFromLayout drops ids missing from this
@@ -322,6 +322,10 @@ export const NAV_REGISTRY: Record<string, NavRegistryEntry> = {
 
   'account-settings': { id: 'account-settings', kind: 'module', icon: 'Cog', labelKey: 'sidebar.modules.accountSettings', moduleKey: 'account-settings' },
   'account-settings.overview': { id: 'account-settings.overview', kind: 'link', icon: 'Settings', labelKey: 'sidebar.items.settingsHub', href: '/settings', exact: true },
+  // The CEO KPI scorecard (`kpis.ts`). A link under Admin rather than a root
+  // module: it reads across every module, and owners reach it from the menu
+  // they already use for cross-cutting screens.
+  'account-settings.scorecard': { id: 'account-settings.scorecard', kind: 'link', icon: 'Target', labelKey: 'sidebar.modules.scorecard', href: '/scorecard' },
   'account-settings.profile': { id: 'account-settings.profile', kind: 'link', icon: 'CircleUser', labelKey: 'sidebar.items.myProfile', href: '/profile' },
   'account-settings.team': { id: 'account-settings.team', kind: 'link', icon: 'ShieldCheck', labelKey: 'sidebar.items.teamPermissions', href: '/team', teamGated: true },
   'account-settings.audit-logs': { id: 'account-settings.audit-logs', kind: 'link', icon: 'ScrollText', labelKey: 'sidebar.items.auditLogs', href: '/settings/audit-logs', teamGated: true },
@@ -331,13 +335,12 @@ export const NAV_REGISTRY: Record<string, NavRegistryEntry> = {
   'account-settings.loyalty': { id: 'account-settings.loyalty', kind: 'link', icon: 'Gift', labelKey: 'sidebar.items.loyaltyProgram', href: '/settings/loyalty' },
   'account-settings.sms': { id: 'account-settings.sms', kind: 'link', icon: 'MessageSquare', labelKey: 'sidebar.items.smsNotifications', href: '/settings/sms' },
   'account-settings.report-emails': { id: 'account-settings.report-emails', kind: 'link', icon: 'BarChart3', labelKey: 'sidebar.items.reportEmails', href: '/settings/reports' },
+  'account-settings.email-server': { id: 'account-settings.email-server', kind: 'link', icon: 'Mail', labelKey: 'sidebar.items.emailServer', href: '/settings/email' },
   'account-settings.counters': { id: 'account-settings.counters', kind: 'link', icon: 'Monitor', labelKey: 'sidebar.items.posCounters', href: '/settings/counters' },
   'account-settings.sales': { id: 'account-settings.sales', kind: 'link', icon: 'ShoppingBag', labelKey: 'sidebar.items.salesSettings', href: '/settings/sales' },
   'account-settings.print-templates': { id: 'account-settings.print-templates', kind: 'link', icon: 'Printer', labelKey: 'sidebar.items.printTemplates', href: '/settings/print-templates' },
   'account-settings.payment-methods': { id: 'account-settings.payment-methods', kind: 'link', icon: 'CreditCard', labelKey: 'sidebar.items.paymentMethods', href: '/settings/payment-methods' },
   'account-settings.discount-codes': { id: 'account-settings.discount-codes', kind: 'link', icon: 'Tag', labelKey: 'sidebar.items.discountCodes', href: '/settings/discount-codes' },
-  // Business-plan tool. The Sidebar also hides it from users without MANAGE_SHORT_LINKS.
-  'account-settings.url-shortener': { id: 'account-settings.url-shortener', kind: 'link', icon: 'Link2', labelKey: 'sidebar.items.urlShortener', href: '/settings/url-shortener', entitlement: 'urlShortener' },
   'account-settings.data': { id: 'account-settings.data', kind: 'link', icon: 'Database', labelKey: 'sidebar.items.dataManagement', href: '/settings/data' },
   'account-settings.billing': { id: 'account-settings.billing', kind: 'link', icon: 'Wallet', labelKey: 'sidebar.modules.billing', href: '/billing', billingGated: true },
   'account-settings.sms-credits': { id: 'account-settings.sms-credits', kind: 'link', icon: 'MessageSquare', labelKey: 'sidebar.items.smsCredits', href: '/sms-credits' },
@@ -348,6 +351,34 @@ export const NAV_REGISTRY: Record<string, NavRegistryEntry> = {
   tools: { id: 'tools', kind: 'module', icon: 'Wrench', labelKey: 'sidebar.modules.tools', moduleKey: 'tools' },
   // A member's own rich-text notes, pictures included. Private to the author.
   'tools.notes': { id: 'tools.notes', kind: 'link', icon: 'StickyNote', labelKey: 'sidebar.items.toolsNotes', href: '/tools/notes' },
+  // Business-plan tool. The Sidebar also hides it from users without MANAGE_SHORT_LINKS.
+  'tools.url-shortener': { id: 'tools.url-shortener', kind: 'link', icon: 'Link2', labelKey: 'sidebar.items.urlShortener', href: '/settings/url-shortener', entitlement: 'urlShortener' },
+  // Meet71 is a separate product on its own origin, so this is the one nav
+  // link whose href is absolute — the sidebar opens it in a new tab.
+  'tools.meet71': { id: 'tools.meet71', kind: 'link', icon: 'Video', labelKey: 'sidebar.items.meet71', href: 'https://meet.erp71.com/' },
+  // Sign71 is a separate product on its own origin; the sidebar opens it in a new tab.
+  'tools.sign71': { id: 'tools.sign71', kind: 'link', icon: 'FilePen', labelKey: 'sidebar.items.sign71', href: 'https://sign.erp71.com/' },
+  // The 2026-11-22 tools. Cheques and Documents keep a shared register, so
+  // they carry permission tags below; the converter is a page of pure
+  // browser code with nothing to gate.
+  'tools.cheques': { id: 'tools.cheques', kind: 'link', icon: 'Banknote', labelKey: 'sidebar.items.toolsCheques', href: '/tools/cheques' },
+  'tools.price-checker': { id: 'tools.price-checker', kind: 'link', icon: 'ScanBarcode', labelKey: 'sidebar.items.toolsPriceChecker', href: '/tools/price-checker' },
+  'tools.documents': { id: 'tools.documents', kind: 'link', icon: 'FolderLock', labelKey: 'sidebar.items.toolsDocuments', href: '/tools/documents' },
+  'tools.bill-scan': { id: 'tools.bill-scan', kind: 'link', icon: 'ScanText', labelKey: 'sidebar.items.toolsBillScan', href: '/tools/scan' },
+  'tools.bijoy': { id: 'tools.bijoy', kind: 'link', icon: 'Languages', labelKey: 'sidebar.items.toolsBijoy', href: '/tools/bijoy' },
+  // The 2026-11-23 helpers: pure browser arithmetic, nothing stored, so no tag.
+  'tools.calculators': { id: 'tools.calculators', kind: 'link', icon: 'Calculator', labelKey: 'sidebar.items.toolsCalculators', href: '/tools/calculators' },
+  'tools.unit-converter': { id: 'tools.unit-converter', kind: 'link', icon: 'Ruler', labelKey: 'sidebar.items.toolsUnitConverter', href: '/tools/units' },
+  'tools.amount-words': { id: 'tools.amount-words', kind: 'link', icon: 'SpellCheck', labelKey: 'sidebar.items.toolsAmountWords', href: '/tools/amount-in-words' },
+  'tools.note-counter': { id: 'tools.note-counter', kind: 'link', icon: 'Coins', labelKey: 'sidebar.items.toolsNoteCounter', href: '/tools/note-counter' },
+  // Minutes moved from the rail's business apps to Tools on 2026-11-18. It is a
+  // subgroup, not a module, because only links and subgroups render inside a
+  // parent. The `VIEW_MEETINGS` tag replaces the APP_REGISTRY gate the module
+  // used to carry: a member without it is not offered minutes at all.
+  'tools.meetings': { id: 'tools.meetings', kind: 'subgroup', icon: 'CalendarDays', labelKey: 'sidebar.modules.meetings' },
+  'tools.meetings.list': { id: 'tools.meetings.list', kind: 'link', icon: 'CalendarDays', labelKey: 'sidebar.items.meetingsList', href: '/meetings', exact: true },
+  'tools.meetings.actions': { id: 'tools.meetings.actions', kind: 'link', icon: 'ListChecks', labelKey: 'sidebar.items.meetingActions', href: '/meetings/actions', exact: true },
+  'tools.meetings.actions-all': { id: 'tools.meetings.actions-all', kind: 'link', icon: 'ClipboardList', labelKey: 'sidebar.items.meetingActionsAll', href: '/meetings/actions/all' },
 
   'whats-new': { id: 'whats-new', kind: 'module', icon: 'Megaphone', labelKey: 'sidebar.items.whatsNew', href: '/whats-new' },
   // Entitlement-gated rather than plan-gated: `teamChat` is off on every plan
@@ -484,7 +515,7 @@ const SETTINGS_ANY = ['MANAGE_USERS', 'MANAGE_STORES', 'MANAGE_COUNTERS'] as con
 export const NAV_PERMISSIONS: Record<string, readonly string[]> = {
   // The API gates `/kpis` on VIEW_FINANCIAL_REPORTS: margins, cash and runway
   // are the business's books, read by whoever may read its financial reports.
-  scorecard: ['VIEW_FINANCIAL_REPORTS'],
+  'account-settings.scorecard': ['VIEW_FINANCIAL_REPORTS'],
   sales: SALES_ANY,
   'sales.pos': ['CREATE_SALE'],
   'sales.new': ['CREATE_SALE'],
@@ -537,16 +568,38 @@ export const NAV_PERMISSIONS: Record<string, readonly string[]> = {
   // Every Projects read is `VIEW_PROJECTS` on the API, so only the screen that
   // is useless without its own management permission carries a tag.
   'projects.setup': ['MANAGE_PROJECT_SETTINGS'],
+  // Cost and margin are labour priced from pay, so the report is as narrow
+  // as each project's Financials.
+  'projects.profitability': ['VIEW_PROJECT_FINANCIALS'],
 
-  // Meetings is gated by APP_REGISTRY `VIEW_MEETINGS`, like Projects. Only the
-  // all-actions list needs its own tag: VIEW_ALL_MEETINGS is owner/admin-only.
-  'meetings.actions-all': ['VIEW_ALL_MEETINGS'],
+  // Meetings used to be a root module, so APP_REGISTRY's `VIEW_MEETINGS` gate
+  // covered it. Under Tools there is no app gate any more, so the subgroup
+  // carries the tag itself — a member without VIEW_MEETINGS loses the whole
+  // group, exactly as they lost the module before. The all-actions list keeps
+  // its own tag on top: VIEW_ALL_MEETINGS is owner/admin-only.
+  'tools.meetings': ['VIEW_MEETINGS'],
+  'tools.meetings.actions-all': ['VIEW_ALL_MEETINGS'],
+  // The API's CHEQUE_READ: the people who record payments and read the books.
+  'tools.cheques': ['CREATE_VOUCHER', 'VIEW_FINANCIAL_REPORTS'],
+  // The API's CATALOG_READ — price and stock, never cost.
+  'tools.price-checker': ['VIEW_PRODUCT_CATALOG'],
+  // The API's BUSINESS_DOCUMENTS: licences are the business's own papers.
+  'tools.documents': ['MANAGE_STORES', 'MANAGE_USERS'],
+  // A scanned bill lands in the purchase or expense form, so either right will do.
+  'tools.bill-scan': ['CREATE_PURCHASE', 'CREATE_VOUCHER'],
 
   crm: CRM_ANY,
   'crm.reports.lead-sources': ['VIEW_LEADS'],
   'crm.reports.scorecard': ['VIEW_LEADS'],
   'crm.reports.lead-aging': ['VIEW_LEADS'],
   'crm.reports.activity-summary': ['VIEW_CRM_INTERACTIONS'],
+  'crm.reports.campaigns': ['VIEW_CRM_INTERACTIONS'],
+  'crm.reports.lead-funnel': ['VIEW_LEADS'],
+  'crm.reports.lead-movement': ['VIEW_LEADS'],
+  'crm.reports.lost-leads': ['VIEW_LEADS'],
+  'crm.reports.rfm': ['VIEW_CRM_INTERACTIONS'],
+  'crm.reports.contact-coverage': ['VIEW_CRM_INTERACTIONS'],
+  'crm.reports.birthdays': ['VIEW_CRM_INTERACTIONS'],
   'crm.reports.follow-up-compliance': ['VIEW_CRM_INTERACTIONS'],
   'crm.reports.cold-customers': ['VIEW_CRM_INTERACTIONS'],
 
@@ -561,6 +614,7 @@ export const NAV_PERMISSIONS: Record<string, readonly string[]> = {
   'account-settings.loyalty': SETTINGS_ANY,
   'account-settings.sms': SETTINGS_ANY,
   'account-settings.report-emails': SETTINGS_ANY,
+  'account-settings.email-server': SETTINGS_ANY,
   'account-settings.counters': ['MANAGE_COUNTERS', 'MANAGE_STORES'],
   'account-settings.sales': SETTINGS_ANY,
   'account-settings.print-templates': SETTINGS_ANY,
@@ -606,6 +660,10 @@ export const NAV_PERMISSIONS: Record<string, readonly string[]> = {
  *
  * `npx tsx prisma/sync-nav-layout.ts --nodes=projects.staffing`.
  *
+ * The 2026-11-20 project profitability report added `projects.profitability`
+ * the same way, no reset needed:
+ * `npx tsx prisma/sync-nav-layout.ts --nodes=projects.profitability`.
+ *
  * The 2026-09-26 line-item searches added one leaf to each of the two report
  * subgroups, again with no reset needed:
  * `npx tsx prisma/sync-nav-layout.ts --nodes=sales.reports.line-items,purchase.reports.line-items`.
@@ -627,15 +685,43 @@ export const NAV_PERMISSIONS: Record<string, readonly string[]> = {
  * A saved layout takes it with
  * `npx tsx prisma/sync-nav-layout.ts --nodes=hr.setup.skills`.
  *
- * The 2026-11-17 KPI scorecard added the root `scorecard` module beside the
- * dashboard, and `admin.kpis` under the admin console's Overview. A saved
- * layout takes them with
- * `npx tsx prisma/sync-nav-layout.ts --nodes=scorecard,admin.kpis`.
+ * The 2026-11-17 KPI scorecard first shipped as a root `scorecard` module beside
+ * the dashboard, plus `admin.kpis` under the admin console's Overview. It then
+ * moved into the tenant Admin module as `account-settings.scorecard`; a saved
+ * layout still naming the root `scorecard` id fails `validateNavLayout` and is
+ * replaced by this default at read time, so it needs nothing. The URL shortener
+ * moved the same way, from `account-settings.url-shortener` to
+ * `tools.url-shortener`. `admin.kpis` was not moved.
+ *
+ * The 2026-11-17 Meet71 link added `tools.meet71` under Tools, after the URL
+ * shortener. It is a new leaf, so a saved layout takes it with
+ * `npx tsx prisma/sync-nav-layout.ts --nodes=tools.meet71` and needs no reset.
+ *
+ * The 2026-11-18 Meetings move retired the root `meetings` module and hung its
+ * three screens under Tools as the `tools.meetings` subgroup. A saved layout
+ * still naming `meetings*` fails `validateNavLayout` — those ids are gone from
+ * the registry — and is replaced by this default at read time, so it needs no
+ * sync run at all. `addNavNodesToLayout` cannot reparent anyway, so this is the
+ * only path that leaves a customised sidebar with minutes in the right place.
+ *
+ * The 2026-11-22 tools added five leaves under Tools, after Meetings:
+ * `tools.cheques`, `tools.price-checker`, `tools.documents`, `tools.bill-scan`
+ * and `tools.bijoy`. New leaves, so a saved layout takes them with
+ * `npx tsx prisma/sync-nav-layout.ts --nodes=tools.cheques,tools.price-checker,tools.documents,tools.bill-scan,tools.bijoy`
+ * (also run from db-prepare) and needs no reset.
+ *
+ * The 2026-11-23 helpers added four more leaves under Tools, after Bijoy:
+ * `tools.calculators`, `tools.unit-converter`, `tools.amount-words` and
+ * `tools.note-counter`. New leaves again, merged by db-prepare's
+ * `sync:nav-tools-2026-11b`.
+ *
+ * The 2026-12-06 Sign71 link added `tools.sign71` under Tools, after Note
+ * counter (sortOrder 13). A saved layout takes it with
+ * `npx tsx prisma/sync-nav-layout.ts --nodes=tools.sign71` and needs no reset.
  */
 export const DEFAULT_TENANT_NAV_LAYOUT: NavLayoutNode[] = [
   layoutNode('dashboard', null, 0),
-  layoutNode('scorecard', null, 1),
-  layoutNode('sales', null, 2),
+  layoutNode('sales', null, 1),
   layoutNode('sales.overview', 'sales', 0),
   layoutNode('sales.list', 'sales', 1),
   layoutNode('sales.order-flow.returns', 'sales', 2),
@@ -778,6 +864,13 @@ export const DEFAULT_TENANT_NAV_LAYOUT: NavLayoutNode[] = [
   layoutNode('crm.reports.activity-summary', 'crm.reports', 3),
   layoutNode('crm.reports.follow-up-compliance', 'crm.reports', 4),
   layoutNode('crm.reports.cold-customers', 'crm.reports', 5),
+  layoutNode('crm.reports.campaigns', 'crm.reports', 6),
+  layoutNode('crm.reports.lead-funnel', 'crm.reports', 7),
+  layoutNode('crm.reports.lead-movement', 'crm.reports', 8),
+  layoutNode('crm.reports.lost-leads', 'crm.reports', 9),
+  layoutNode('crm.reports.rfm', 'crm.reports', 10),
+  layoutNode('crm.reports.contact-coverage', 'crm.reports', 11),
+  layoutNode('crm.reports.birthdays', 'crm.reports', 12),
   layoutNode('crm.setup', 'crm', 8),
 
   layoutNode('projects', null, 10),
@@ -790,7 +883,8 @@ export const DEFAULT_TENANT_NAV_LAYOUT: NavLayoutNode[] = [
   layoutNode('projects.sprints', 'projects', 6),
   layoutNode('projects.hour-logs', 'projects', 7),
   layoutNode('projects.hour-log-report', 'projects', 8),
-  layoutNode('projects.setup', 'projects', 9),
+  layoutNode('projects.profitability', 'projects', 9),
+  layoutNode('projects.setup', 'projects', 10),
 
   layoutNode('manufacturing', null, 11),
   layoutNode('manufacturing.boms', 'manufacturing', 0),
@@ -827,21 +921,32 @@ export const DEFAULT_TENANT_NAV_LAYOUT: NavLayoutNode[] = [
   layoutNode('hr.setup.skills', 'hr.setup', 3),
   layoutNode('hr.setup.schedules', 'hr.setup', 4),
 
-  layoutNode('meetings', null, 13),
-  layoutNode('meetings.list', 'meetings', 0),
-  layoutNode('meetings.actions', 'meetings', 1),
-  layoutNode('meetings.actions-all', 'meetings', 2),
-
   layoutNode('account-settings', null, 14),
   layoutNode('account-settings.overview', 'account-settings', 0),
   layoutNode('account-settings.profile', 'account-settings', 1),
   layoutNode('account-settings.team', 'account-settings', 2),
   layoutNode('account-settings.billing', 'account-settings', 3),
-  layoutNode('account-settings.url-shortener', 'account-settings', 4),
+  layoutNode('account-settings.scorecard', 'account-settings', 4),
 
   layoutNode('chat', null, 15),
   layoutNode('tools', null, 16),
   layoutNode('tools.notes', 'tools', 0),
+  layoutNode('tools.url-shortener', 'tools', 1),
+  layoutNode('tools.meet71', 'tools', 2),
+  layoutNode('tools.meetings', 'tools', 3),
+  layoutNode('tools.meetings.list', 'tools.meetings', 0),
+  layoutNode('tools.meetings.actions', 'tools.meetings', 1),
+  layoutNode('tools.meetings.actions-all', 'tools.meetings', 2),
+  layoutNode('tools.cheques', 'tools', 4),
+  layoutNode('tools.price-checker', 'tools', 5),
+  layoutNode('tools.documents', 'tools', 6),
+  layoutNode('tools.bill-scan', 'tools', 7),
+  layoutNode('tools.bijoy', 'tools', 8),
+  layoutNode('tools.calculators', 'tools', 9),
+  layoutNode('tools.unit-converter', 'tools', 10),
+  layoutNode('tools.amount-words', 'tools', 11),
+  layoutNode('tools.note-counter', 'tools', 12),
+  layoutNode('tools.sign71', 'tools', 13),
   layoutNode('support', null, 17),
   layoutNode('admin', null, 18),
   layoutNode('admin.overview', 'admin', 0),
@@ -959,7 +1064,8 @@ export const DEFAULT_PLATFORM_ADMIN_NAV_LAYOUT: NavLayoutNode[] = [
   layoutNode('projects.sprints', 'projects', 6),
   layoutNode('projects.hour-logs', 'projects', 7),
   layoutNode('projects.hour-log-report', 'projects', 8),
-  layoutNode('projects.setup', 'projects', 9),
+  layoutNode('projects.profitability', 'projects', 9),
+  layoutNode('projects.setup', 'projects', 10),
 
   layoutNode('whats-new', null, 2),
   layoutNode('help', null, 3),

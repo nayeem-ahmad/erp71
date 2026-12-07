@@ -127,7 +127,6 @@ export interface SidebarModulesInput {
     canAccessPremiumCrm?: boolean;
     canAccessManufacturing?: boolean;
     canAccessProjects?: boolean;
-    canAccessMeetings?: boolean;
     canAccessPlatformAccounting?: boolean;
     canAccessAdmin?: boolean;
     /**
@@ -169,7 +168,6 @@ function legacyModuleGate(module: ResolvedNavModule, input: SidebarModulesInput)
     if (module.key === 'support') return Boolean(input.supportEnabled);
     if (module.key === 'manufacturing') return Boolean(input.canAccessManufacturing);
     if (module.key === 'projects') return Boolean(input.canAccessProjects);
-    if (module.key === 'meetings') return Boolean(input.canAccessMeetings);
     // Module-level entitlement from NAV_REGISTRY. Declared for `chat`
     // since team chat shipped, but silently dropped in resolution until
     // now, so the module rendered on every plan and 403'd on entry.
@@ -234,12 +232,25 @@ export function resolveSidebarModules(input: SidebarModulesInput): ResolvedNavMo
                         }
                         // Plan entitlements from NAV_REGISTRY. This branch never ran the
                         // generic filter the retail modules use, so without this an
-                        // entitlement on an Admin link (the URL shortener's) was dead config.
+                        // entitlement on an Admin link was dead config.
                         if (child.entitlement && !isItemVisible(child, planFeatures)) return false;
                         if (child.href === routes.billing) return canManageBilling;
                         if (child.href === routes.team || child.href === routes.settings.auditLogs) {
                             return canManageTeam;
                         }
+                        return true;
+                    }),
+                };
+            }
+
+            // The shortener is a Business-plan tool under Tools; its permission
+            // gate follows it there rather than the Admin module's special case.
+            if (module.key === 'tools') {
+                return {
+                    ...module,
+                    children: module.children.filter((child) => {
+                        if (isNavSubgroup(child)) return true;
+                        if (child.entitlement && !isItemVisible(child, planFeatures)) return false;
                         if (child.href === routes.settings.urlShortener) return canManageShortLinks;
                         return true;
                     }),

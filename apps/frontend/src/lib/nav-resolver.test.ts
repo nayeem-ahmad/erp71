@@ -227,7 +227,7 @@ describe('nav-resolver', () => {
         const crm = buildNavModulesFromLayout(DEFAULT_TENANT_NAV_LAYOUT, enMessages as Record<string, unknown>)
             .find((mod) => mod.key === 'crm');
         const group = (crm?.children ?? [])
-            .find((child) => 'type' in child && child.type === 'subgroup' && child.label === 'Reports');
+            .find((child) => 'type' in child && child.type === 'subgroup' && child.label === 'CRM Reports');
 
         expect(group && 'children' in group ? group.children.map((link) => link.href) : []).toEqual([
             '/crm/reports/lead-sources',
@@ -236,6 +236,13 @@ describe('nav-resolver', () => {
             '/crm/reports/activity-summary',
             '/crm/reports/follow-up-compliance',
             '/crm/reports/cold-customers',
+            '/crm/reports/campaigns',
+            '/crm/reports/lead-funnel',
+            '/crm/reports/lead-movement',
+            '/crm/reports/lost-leads',
+            '/crm/reports/rfm',
+            '/crm/reports/contact-coverage',
+            '/crm/reports/birthdays',
         ]);
 
         const labels = group && 'children' in group ? group.children.map((link) => link.label) : [];

@@ -45,13 +45,75 @@ only and say so on the tile.
 Ledger KPIs honour the tenant's approved-only reporting setting; the scorecard
 warns when vouchers are waiting for approval.
 
-## Not live yet
+## Phase 2: platform subscription KPIs
 
-| KPI | Shop | Platform | Needs |
+Read from the MRR history (`apps/backend/src/kpis/mrr/`, table
+`tenant_mrr_snapshots`). A nightly job (23:50 Dhaka) records every tenant's
+MRR: the subscription fee after the tenant's discount (yearly ÷ 12) plus active
+add-ons, for tenants that are active, or past due after a first payment, and
+not suspended. Today is computed live. The first boot backfills 12 month-ends
+from `subscription_fee` events (approximate, no add-ons).
+
+Each tenant's MRR on the day before the period and on its last day is sorted
+into new, expansion, contraction, churn or reactivation (paid before, not at
+the start, paying at the end).
+
+| # | KPI | Formula |
+|---|---|---|
+| 9 | Net revenue retention | (start MRR + expansion − contraction − churned) ÷ start MRR |
+| 10 | Churn rate | Paying tenants lost ÷ paying tenants at the start |
+| 11 | ARPA | MRR ÷ paying tenants, on the last day |
+| 12 | Burn multiple | Net cash burn (books) ÷ net new ARR ((end − start MRR) × 12); "Not burning cash" when cash grew |
+| 17 | SaaS quick ratio | (new + expansion + reactivation) ÷ (churned + contraction) |
+
+A period that starts before the history says "history does not reach back"
+instead of guessing. The admin dashboard's MRR tile reads the same figures.
+
+## Phase 3: classified expenses
+
+Expense accounts carry an optional KPI class (`Account.kpi_class`): cost of
+sales, sales & marketing, interest, tax, depreciation, amortisation, or
+"operating" (none of these). Set it in Accounting › Chart of Accounts, or leave
+it on Auto, which guesses from the account name, then its subgroup and group
+(`resolveKpiAccountClass` in `packages/shared-types/kpis.ts`). The default
+charts work untouched: a shop's "Depreciation Expense" and "Cost of Sales"
+subgroup, the platform's "Infrastructure & Platform Costs" group and "Sales &
+Marketing" subgroup. `AccountingService.getKpiLedgerBreakdown` sums each class.
+
+| # | KPI | Shop | Platform |
 |---|---|---|---|
-| 6 CAC, 8 LTV:CAC, 18 EBITDA | Phase 3 | Phase 3 | Expenses/accounts tagged as marketing, cost of service, interest, tax, depreciation, amortisation |
-| 2 Gross margin, 7 LTV | live | Phase 3 | Platform cost-of-service classification |
-| 9, 10, 11, 12 Burn multiple, 17 SaaS quick ratio | 12 and 17 do not apply to a shop | Phase 2 | A log of subscription MRR changes |
-| 15 NPS | Phase 4 | Phase 4 | A customer survey |
+| 2 | Gross margin | (unchanged: stamped sale-line cost) | (revenue − cost of sales) ÷ revenue, platform books |
+| 6 | CAC | Sales & marketing spend ÷ customers whose first purchase was in the period | Sales & marketing spend ÷ workspaces that started paying in the period |
+| 7 | LTV | (unchanged) | ARPA × gross margin × lifespan; lifespan = 1 ÷ monthly churn, capped at 60 months |
+| 8 | LTV:CAC | LTV ÷ CAC | LTV ÷ CAC |
+| 18 | EBITDA | Net profit + interest + tax + depreciation + amortisation | Same, platform books |
 
-The phases are tracked in `TODO.md` under "CEO KPI scorecard".
+With no account in the sales & marketing class, CAC and LTV:CAC say so
+rather than reporting zero.
+
+## Phase 4: Net Promoter Score and the churn setting
+
+**Shop NPS.** With *Ask customers to rate us* on (Settings › Sales Settings,
+owner only, off by default), the plain receipt SMS ends with `Rate us:
+<FRONTEND_URL>/f/<code>` instead of "Thank you!". The 8-character code
+(`NpsInvite`) is the whole authorisation; the public page asks 0–10 plus an
+optional comment, one answer per receipt (`NpsResponse`, `audience = 'tenant'`,
+with the branch and customer). The credit-sale SMS carries no link.
+
+**Platform NPS.** Shop owners see "How likely are you to recommend ERP71…" on
+Home once their workspace is 14 days old, then at most every 90 days; "Not
+now" counts as an answer for that purpose (`audience = 'platform'`,
+`dismissed`, no score).
+
+NPS = % promoters (9–10) − % detractors (0–6), from −100 to 100, over answers
+given in the period. Fewer than 10 answers is flagged on the tile.
+
+**Churn window.** *A customer counts as lost after (days)*, 7–730, default 90
+(`SalesSettings.customer_lapse_days`), drives the shop churn rate.
+
+## Not applicable
+
+Burn multiple (12) and SaaS quick ratio (17) have no meaning for a shop and are
+hidden on its scorecard. Every other KPI is live for both audiences.
+
+Follow-ups are tracked in `TODO.md` under "CEO KPI scorecard".

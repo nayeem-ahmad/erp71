@@ -3,6 +3,7 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DEFAULT_SECTION_VALUES } from '@erp71/shared-types';
 import Sidebar from './Sidebar';
+import { NavRecentContext, UiSidebarContext, UiThemeContext } from '@/lib/ui-theme';
 import { api } from '@/lib/api';
 import { useBranding } from '@/lib/branding';
 import { SAVE_DEBOUNCE_MS, usePreferencesStore } from '@/lib/preferences/store';
@@ -94,6 +95,9 @@ jest.mock('lucide-react', () => {
         Search: icon,
         X: icon,
         Link2: icon,
+        Video: icon,
+        FilePen: icon,
+        History: icon,
     };
 });
 
@@ -145,6 +149,50 @@ jest.mock('@/contexts/NavLayoutContext', () => {
             platformAdminLayout: DEFAULT_PLATFORM_ADMIN_NAV_LAYOUT,
         }),
     };
+});
+
+describe('Sidebar — dark navy rail', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        setBranding();
+    });
+
+    const renderIn = (sidebar: 'LIGHT' | 'NAVY', theme: 'CLASSIC' | 'COLORFUL' = 'CLASSIC') => render(
+        <UiThemeContext.Provider value={theme}>
+            <UiSidebarContext.Provider value={sidebar}>
+                <Sidebar canAccessAccounting />
+            </UiSidebarContext.Provider>
+        </UiThemeContext.Provider>,
+    );
+
+    it('stays white with the usual logo when the workspace keeps the light rail', () => {
+        const { container } = renderIn('LIGHT');
+        const aside = container.querySelector('aside')!;
+        expect(aside).toHaveClass('bg-white');
+        expect(container.querySelector('img[src*="/logo/logo.svg"]')).toBeInTheDocument();
+    });
+
+    it('turns navy and swaps to the light-on-dark logo', () => {
+        const { container } = renderIn('NAVY');
+        const aside = container.querySelector('aside')!;
+        expect(aside).toHaveClass('bg-slate-900');
+        expect(aside).not.toHaveClass('bg-white');
+        expect(container.querySelector('img[src*="/logo/reverse-logo.svg"]')).toBeInTheDocument();
+        expect(container.querySelector('img[src*="/logo/logo.svg"]')).not.toBeInTheDocument();
+    });
+
+    it('uses the reverse square mark on a collapsed navy rail', () => {
+        const { container } = renderIn('NAVY');
+        fireEvent.click(screen.getByTitle('Collapse sidebar'));
+        expect(container.querySelector('img[src*="/logo/reverse-icon.svg"]')).toBeInTheDocument();
+    });
+
+    it('draws inactive items light on navy, not grey on white', () => {
+        renderIn('NAVY');
+        const dashboard = screen.getAllByRole('link').find((link) => link.getAttribute('href') === '/dashboard' && link.textContent?.trim() === 'Dashboard');
+        expect(dashboard).toHaveClass('text-slate-300');
+        expect(dashboard).not.toHaveClass('text-gray-500');
+    });
 });
 
 describe('Sidebar — brand mark', () => {
@@ -396,7 +444,7 @@ describe('Sidebar — Story 30.1', () => {
         fireEvent.click(screen.getByText('Inventory'));
         fireEvent.click(screen.getByText('Inventory Reports'));
         expect(screen.queryByText('Reorder Report')).not.toBeInTheDocument();
-        expect(screen.queryByText('Shrinkage Report')).not.toBeInTheDocument();
+        expect(screen.queryByText('Stock Discrepancy Report')).not.toBeInTheDocument();
         expect(screen.getByText('Stock Ledger')).toBeInTheDocument();
     });
 
@@ -562,11 +610,11 @@ describe('Sidebar — Story 30.1', () => {
 });
 
 /**
- * The URL shortener is a Business-plan tool inside the tenant "Admin" module.
- * Billing is asserted beside each hidden case to prove the menu actually opened —
+ * The URL shortener is a Business-plan tool inside the tenant Tools module.
+ * Notes is asserted beside each hidden case to prove the menu actually opened —
  * otherwise "not in the document" would also pass for a menu that never rendered.
  */
-describe('Sidebar — URL shortener under Admin', () => {
+describe('Sidebar — URL shortener under Tools', () => {
     beforeEach(() => {
         localStorage.clear();
         setBranding();
@@ -575,7 +623,7 @@ describe('Sidebar — URL shortener under Admin', () => {
     it('shows the URL Shortener to a short-link manager on a plan that includes it', () => {
         render(<Sidebar canManageBilling canManageShortLinks planFeatures={{ urlShortener: true }} />);
 
-        fireEvent.click(screen.getByText('Admin'));
+        fireEvent.click(screen.getByText('Tools'));
 
         expect(screen.getByRole('link', { name: 'URL Shortener' })).toHaveAttribute('href', '/settings/url-shortener');
     });
@@ -583,19 +631,86 @@ describe('Sidebar — URL shortener under Admin', () => {
     it('hides it from a tenant whose plan does not include it', () => {
         render(<Sidebar canManageBilling canManageShortLinks planFeatures={{ urlShortener: false }} />);
 
-        fireEvent.click(screen.getByText('Admin'));
+        fireEvent.click(screen.getByText('Tools'));
 
-        expect(screen.getByText('Billing')).toBeInTheDocument();
+        expect(screen.getByText('Notes')).toBeInTheDocument();
         expect(screen.queryByText('URL Shortener')).not.toBeInTheDocument();
     });
 
     it('hides it from staff without short-link permission, even on a plan that includes it', () => {
         render(<Sidebar canManageBilling planFeatures={{ urlShortener: true }} />);
 
-        fireEvent.click(screen.getByText('Admin'));
+        fireEvent.click(screen.getByText('Tools'));
 
-        expect(screen.getByText('Billing')).toBeInTheDocument();
+        expect(screen.getByText('Notes')).toBeInTheDocument();
         expect(screen.queryByText('URL Shortener')).not.toBeInTheDocument();
+    });
+});
+
+describe('Sidebar — Meet71 under Tools', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        setBranding();
+    });
+
+    it('opens the separate Meet71 app from Tools in a new tab', () => {
+        render(<Sidebar canAccessAccounting />);
+
+        fireEvent.click(screen.getByText('Tools'));
+
+        const meet71 = screen.getByRole('link', { name: 'Meet71' });
+        expect(meet71).toHaveAttribute('href', 'https://meet.erp71.com/');
+        expect(meet71).toHaveAttribute('target', '_blank');
+        expect(meet71).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+});
+
+describe('Sidebar — Sign71 under Tools', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        setBranding();
+    });
+
+    it('opens the separate Sign71 app from Tools in a new tab', () => {
+        render(<Sidebar canAccessAccounting />);
+        fireEvent.click(screen.getByText('Tools'));
+        const sign71 = screen.getByRole('link', { name: 'Sign' });
+        expect(sign71).toHaveAttribute('href', 'https://sign.erp71.com/');
+        expect(sign71).toHaveAttribute('target', '_blank');
+        expect(sign71).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+});
+
+describe('Sidebar — Meetings under Tools', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        setBranding();
+    });
+
+    it('files the minutes screens under Tools instead of a menu of their own', () => {
+        render(<Sidebar canAccessAccounting />);
+
+        // No top-level Meetings menu any more.
+        expect(screen.queryByText('Meetings')).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByText('Tools'));
+        // The subgroup is closed until asked for, then the three screens appear.
+        expect(screen.queryByRole('link', { name: 'My action points' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByText('Meetings'));
+
+        expect(screen.getByRole('link', { name: 'Meetings' })).toHaveAttribute('href', '/meetings');
+        expect(screen.getByRole('link', { name: 'My action points' })).toHaveAttribute('href', '/meetings/actions');
+        expect(screen.getByRole('link', { name: 'All action points' })).toHaveAttribute('href', '/meetings/actions/all');
+    });
+
+    it('hides the whole group from a member without VIEW_MEETINGS, as the module gate used to', () => {
+        render(<Sidebar canAccessAccounting memberPermissions={['CREATE_SALE']} memberIsOwner={false} />);
+
+        fireEvent.click(screen.getByText('Tools'));
+
+        // Notes proves the menu opened — absence alone could mean it never did.
+        expect(screen.getByText('Notes')).toBeInTheDocument();
+        expect(screen.queryByText('Meetings')).not.toBeInTheDocument();
     });
 });
 
@@ -754,5 +869,54 @@ describe('Sidebar — preferences', () => {
         const saved = JSON.parse(localStorage.getItem('sidebar-open-groups') ?? '{}');
         expect(Object.keys(saved).some((key) => key.endsWith(':reports'))).toBe(true);
         expect(saveApi).not.toHaveBeenCalled();
+    });
+});
+
+describe('Sidebar — Recent menu items', () => {
+    const seed = (hrefs: string[]) => localStorage.setItem('erp71:nav-recent:t1:u1', JSON.stringify(hrefs));
+    const recentHrefs = () => {
+        const list = screen.queryByRole('list', { name: 'Recent' });
+        return list ? Array.from(list.querySelectorAll('a')).map((a) => a.getAttribute('href')) : null;
+    };
+    const renderWith = (props: Partial<React.ComponentProps<typeof Sidebar>> = {}, enabled = true) => render(
+        <NavRecentContext.Provider value={enabled}>
+            <Sidebar canAccessAccounting {...props} />
+        </NavRecentContext.Provider>,
+    );
+
+    beforeEach(() => {
+        localStorage.clear();
+        sessionStorage.clear();
+        signInForPreferences('t1:u1');
+        usePreferencesStore.getState().clear();
+        setBranding();
+    });
+
+    it('opens the nav with the member\'s recent items, then records the page they are on', () => {
+        seed(['/dashboard', '/no-longer-in-the-nav']);
+        renderWith();
+
+        expect(recentHrefs()).toEqual(['/dashboard']);
+        expect(screen.getByTestId('recent-nav').parentElement?.firstElementChild).toBe(screen.getByTestId('recent-nav'));
+        expect(JSON.parse(localStorage.getItem('erp71:nav-recent:t1:u1')!)[0]).toBe('/accounting');
+    });
+
+    it('is not drawn on the collapsed rail', () => {
+        seed(['/dashboard']);
+        localStorage.setItem('sidebar-collapsed', 'true');
+        renderWith();
+        expect(screen.queryByTestId('recent-nav')).not.toBeInTheDocument();
+    });
+
+    it('is left out of the referee portal, which has one page worth of nav', () => {
+        seed(['/dashboard']);
+        renderWith({ refereeMode: true });
+        expect(screen.queryByTestId('recent-nav')).not.toBeInTheDocument();
+    });
+
+    it('is not shown when the workspace switched it off', () => {
+        seed(['/dashboard']);
+        renderWith({}, false);
+        expect(screen.queryByTestId('recent-nav')).not.toBeInTheDocument();
     });
 });

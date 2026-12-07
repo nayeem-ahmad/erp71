@@ -78,6 +78,7 @@ import BulkActionBar, { type BulkAction } from './BulkActionBar';
 import ExportDialog, { type ExportFormat, type ExportRowScope } from './ExportDialog';
 import AnchoredDropdown from '@/components/document-entry/AnchoredDropdown';
 import { toast } from '@/lib/toast';
+import { useUiStyle } from '@/lib/ui-theme';
 
 declare module '@tanstack/react-table' {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -246,6 +247,9 @@ export interface DataTableProps<T> {
 }
 
 /** Whether a click started on something with a click of its own inside a row. */
+/** How many columns a phone card shows under its title; the rest stay a tap away on the detail page. */
+const PHONE_CARD_FIELDS = 6;
+
 function isFromControl(target: EventTarget | null): boolean {
     return target instanceof Element
         && !!target.closest('button, a, input, select, textarea, label, [role="button"], [role="menuitem"]');
@@ -279,6 +283,11 @@ const TEXT_ALIGN_CLASS: Record<ColumnAlign, string> = {
     end: 'text-end tabular-nums whitespace-nowrap text-ellipsis',
 };
 
+/** String headers keep their full name for export; this is what hover can show. */
+function columnHeaderTitle(header: { column: { columnDef: { header?: unknown } } }): string | undefined {
+    return typeof header.column.columnDef.header === 'string' ? header.column.columnDef.header : undefined;
+}
+
 /**
  * The label and its sort control — identical whether the cell is draggable.
  * An end-aligned column puts the arrow before the label, so the label ends
@@ -287,13 +296,16 @@ const TEXT_ALIGN_CLASS: Record<ColumnAlign, string> = {
 function HeaderLabel({ header, align = 'start' }: { header: any; align?: ColumnAlign }) {
     const canSort = header.column.getCanSort();
     const sorted = header.column.getIsSorted();
+    const title = columnHeaderTitle(header);
 
     return (
         <button
+            type="button"
+            title={title}
             onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
-            className={`flex items-center gap-1 ${align === 'end' ? 'flex-row-reverse' : ''} ${canSort ? 'cursor-pointer hover:text-gray-600' : ''}`}
+            className={`flex min-w-0 max-w-full items-center gap-1 ${align === 'end' ? 'flex-row-reverse' : ''} ${canSort ? 'cursor-pointer hover:text-gray-600' : ''}`}
         >
-            <span>
+            <span className="min-w-0 truncate">
                 {header.isPlaceholder
                     ? null
                     : flexRender(header.column.columnDef.header, header.getContext())}
@@ -381,11 +393,12 @@ function SortableHeader({
         <th
             ref={setNodeRef}
             data-column-id={header.column.id}
+            title={columnHeaderTitle(header)}
             style={{
                 ...style,
                 ...widthStyle,
             }}
-            className={`${headerClassName} ${TEXT_ALIGN_CLASS[align]}`}
+            className={`${headerClassName} ${TEXT_ALIGN_CLASS[align]} overflow-hidden`}
         >
             {floatingGrip ? (
                 <>
@@ -398,12 +411,12 @@ function SortableHeader({
                     >
                         <GripVertical className="w-2.5 h-3" />
                     </span>
-                    <div className={`flex items-center ${JUSTIFY_CLASS[align]}`}>
+                    <div className={`flex min-w-0 items-center ${JUSTIFY_CLASS[align]}`}>
                         <HeaderLabel header={header} align={align} />
                     </div>
                 </>
             ) : (
-                <div className={`flex items-center space-x-1 rtl:space-x-reverse ${JUSTIFY_CLASS[align]}`}>
+                <div className={`flex min-w-0 items-center space-x-1 rtl:space-x-reverse ${JUSTIFY_CLASS[align]}`}>
                     <span {...attributes} {...listeners} className="cursor-grab opacity-0 group-hover:opacity-40 transition-opacity">
                         <GripVertical className="w-3 h-3" />
                     </span>
@@ -437,13 +450,14 @@ function PinnedHeader({
     return (
         <th
             data-column-id={header.column.id}
+            title={columnHeaderTitle(header)}
             style={{
                 position: 'relative',
                 ...widthStyle,
             }}
-            className={`${headerClassName} ${TEXT_ALIGN_CLASS[align]}`}
+            className={`${headerClassName} ${TEXT_ALIGN_CLASS[align]} overflow-hidden`}
         >
-            <div className={`flex items-center ${JUSTIFY_CLASS[align]}`}>
+            <div className={`flex min-w-0 items-center ${JUSTIFY_CLASS[align]}`}>
                 <HeaderLabel header={header} align={align} />
             </div>
             <ResizeHandle header={header} onAutoFit={onAutoFit} />
@@ -509,6 +523,9 @@ export default function DataTable<T>({
      */
     const personEntryKey = prefs.personColumns ? JSON.stringify(prefs.personColumns[tableId] ?? null) : null;
     const isMdUp = useIsMdUp();
+    // Outside CLASSIC a phone gets one card per row instead of a table that scrolls sideways.
+    const { polished } = useUiStyle();
+    const phoneCards = polished && !isMdUp;
     const { settings: view } = useTableViewSettings(tableId);
     const rowToneClass = viewOptions
         ? view.striped ? TABLE_ROW_CLASSES.striped : TABLE_ROW_CLASSES.plain
@@ -1406,6 +1423,52 @@ export default function DataTable<T>({
                             {resolvedEmptyMessage}
                         </p>
                     </div>
+                ) : phoneCards ? (
+                    /* The first data column is the card's title, the next few visible
+                       columns become label/value pairs, and the row actions get a
+                       footer of their own so they never squeeze the title. */
+                    <ul className="divide-y divide-gray-100" data-testid="data-table-cards">
+                        {table.getRowModel().rows.map((row) => {
+                            const cells = row.getVisibleCells();
+                            const select = cells.find((c) => c.column.id === PINNED_FIRST_COLUMN_ID);
+                            const actions = cells.find((c) => c.column.id === PINNED_LAST_COLUMN_ID);
+                            const [primary, ...rest] = cells.filter((c) => c !== select && c !== actions);
+                            return (
+                                <li
+                                    key={row.id}
+                                    className={`px-3 py-3 ${onRowClick ? 'cursor-pointer active:bg-gray-50' : ''} ${rowClassName?.(row.original) ?? ''}`}
+                                    onClick={onRowClick ? (event) => {
+                                        if (isFromControl(event.target)) return;
+                                        onRowClick(row.original);
+                                    } : undefined}
+                                >
+                                    <div className="flex items-start gap-2">
+                                        {select ? <div className="pt-0.5">{flexRender(select.column.columnDef.cell, select.getContext())}</div> : null}
+                                        <div className="min-w-0 flex-1 text-sm font-medium text-gray-900">
+                                            {primary ? flexRender(primary.column.columnDef.cell, primary.getContext()) : null}
+                                        </div>
+                                    </div>
+                                    {rest.length ? (
+                                        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
+                                            {rest.slice(0, PHONE_CARD_FIELDS).map((cell) => (
+                                                <div key={cell.id} className="min-w-0">
+                                                    <dt className="truncate text-xs text-gray-500">{exportableColumnLabel(cell.column)}</dt>
+                                                    <dd className="truncate tabular-nums text-gray-900">
+                                                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                                    </dd>
+                                                </div>
+                                            ))}
+                                        </dl>
+                                    ) : null}
+                                    {actions ? (
+                                        <div className="mt-2 flex justify-end border-t border-gray-100 pt-1.5">
+                                            {flexRender(actions.column.columnDef.cell, actions.getContext())}
+                                        </div>
+                                    ) : null}
+                                </li>
+                            );
+                        })}
+                    </ul>
                 ) : (
                     <DndContext
                         sensors={sensors}

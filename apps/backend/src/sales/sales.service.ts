@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, BadRequestException, ConflictException, HttpException, NotFoundException, Logger } from '@nestjs/common';
 import { roundMoney, saleGoodsValue } from '@erp71/shared-types';
 import { DatabaseService } from '../database/database.service';
+import { createSaleSurveyLink } from '../nps/nps-invite';
 import { CreateSaleDto, CreateSalesFromQuotationsDto, FinalizeSaleDto, UpdateSaleDto } from './sale.dto';
 import {
     BULK_CONVERTIBLE_QUOTATION_STATUSES,
@@ -110,6 +111,23 @@ interface CreateSaleOptions {
      * written rather than after — see `claimQuotation`.
      */
     claimQuotation?: boolean;
+    /**
+     * The project this invoice bills. Set only by project invoicing, never from
+     * the request body: tagging a sale moves revenue onto a project's margin.
+     */
+    projectId?: string;
+    /**
+     * Runs inside the sale's own transaction, once the row exists — for a
+     * caller whose own record must commit or fail with the invoice (a project
+     * milestone or the hours it billed), never apart from it.
+     */
+    onCreated?: (tx: any, sale: { id: string }) => Promise<void>;
+    /**
+     * False for a sale raised by a system that already applied the customer's
+     * loyalty points itself — the storefront credits points when the order is
+     * placed, so billing the same order as a sale must not credit them again.
+     */
+    awardLoyalty?: boolean;
 }
 
 /**
@@ -389,6 +407,7 @@ export class SalesService {
                     serial_number: serialNumber,
                     reference_number: referenceNumber,
                     quotation_id: source.quotationId,
+                    project_id: options.projectId ?? null,
                     sales_order_id: source.salesOrderId,
                     warehouse_id: prep.warehouses.entryWarehouseId,
                     total_amount: prep.computedTotal,
@@ -411,13 +430,16 @@ export class SalesService {
             });
 
             await this.markQuotationConverted(tx, tenantId, source.quotationId);
+            if (options.onCreated) await options.onCreated(tx, sale);
 
-            return this.applySalePostings(tx, tenantId, userId, dto, sale, prep);
+            return this.applySalePostings(tx, tenantId, userId, dto, sale, prep, options);
         });
 
         // Fire-and-forget receipt (after transaction commits)
         if (dto.customerId) {
             this.notifyCustomerOfSale(tenantId, dto.customerId, {
+                saleId: result.id,
+                storeId: result.store_id ?? null,
                 totalAmount: Number(result.total_amount),
                 serialNumber: result.serial_number,
                 notice: result.customer_notice ?? null,
@@ -860,6 +882,7 @@ export class SalesService {
         dto: CreateSaleDto,
         sale: any,
         prep: Awaited<ReturnType<SalesService['prepareSale']>>,
+        options: CreateSaleOptions = {},
     ) {
         const {
             warehouses,
@@ -990,14 +1013,16 @@ export class SalesService {
                 ? creditCustomerDueBalance
                 : Number(customerBefore?.due_balance ?? 0);
 
-            loyaltyResult = await recordSaleLoyalty(
-                tx,
-                tenantId,
-                dto.customerId,
-                sale.id,
-                preLoyaltyTotal,
-                loyaltyPreview,
-            );
+            loyaltyResult = options.awardLoyalty === false
+                ? { ...loyaltyPreview, pointsEarned: 0 }
+                : await recordSaleLoyalty(
+                    tx,
+                    tenantId,
+                    dto.customerId,
+                    sale.id,
+                    preLoyaltyTotal,
+                    loyaltyPreview,
+                );
         }
 
         if (balanceDue > 0.005 && dto.customerId) {
@@ -1549,6 +1574,8 @@ export class SalesService {
         // Fire-and-forget receipt (after transaction commits)
         if (result.customer_id) {
             this.notifyCustomerOfSale(tenantId, result.customer_id, {
+                saleId: result.id,
+                storeId: result.store_id ?? null,
                 totalAmount: Number(result.total_amount),
                 serialNumber: result.serial_number,
                 notice: result.customer_notice ?? null,
@@ -1568,7 +1595,13 @@ export class SalesService {
     private notifyCustomerOfSale(
         tenantId: string,
         customerId: string,
-        sale: { totalAmount: number; serialNumber: string; notice: SaleCustomerNotice | null },
+        sale: {
+            saleId: string;
+            storeId: string | null;
+            totalAmount: number;
+            serialNumber: string;
+            notice: SaleCustomerNotice | null;
+        },
     ): void {
         Promise.all([
             this.db.customer.findUnique({
@@ -1630,14 +1663,22 @@ export class SalesService {
                 }
 
                 if (tenant.sms_on_sale && customer?.phone && !sentLedgerSms) {
+                    // The NPS survey link rides on the plain receipt only, and
+                    // only when the shop turned it on (Sales Settings).
                     tasks.push(
-                        this.smsService.sendSaleReceipt(
-                            customer.phone,
+                        createSaleSurveyLink(this.db, {
+                            tenantId,
+                            saleId: sale.saleId,
+                            customerId,
+                            storeId: sale.storeId,
+                        }).then((surveyUrl) => this.smsService.sendSaleReceipt(
+                            customer.phone as string,
                             customer.name ?? 'Customer',
                             sale.totalAmount,
                             sale.serialNumber,
                             tenantId,
-                        ),
+                            surveyUrl,
+                        )),
                     );
                 }
 

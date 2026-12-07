@@ -58,6 +58,25 @@ describe('UpdateLeadDto', () => {
             ),
         ).rejects.toThrow(BadRequestException);
     });
+
+    it('accepts a contact_id so Edit Lead can re-file the deal against a person', async () => {
+        const result: any = await pipe.transform(
+            { name: 'Karim Traders', contact_id: '3f9c1b8e-0000-4000-8000-000000000007' },
+            metadata,
+        );
+        expect(result.contact_id).toBe('3f9c1b8e-0000-4000-8000-000000000007');
+    });
+
+    it('turns a blank contact_id into an explicit null, so a lead can be unlinked', async () => {
+        const result: any = await pipe.transform({ name: 'Karim Traders', contact_id: '' }, metadata);
+        expect(result.contact_id).toBeNull();
+    });
+
+    it('still rejects a malformed contact_id', async () => {
+        await expect(
+            pipe.transform({ name: 'Karim Traders', contact_id: 'not-a-uuid' }, metadata),
+        ).rejects.toThrow(BadRequestException);
+    });
 });
 
 /**

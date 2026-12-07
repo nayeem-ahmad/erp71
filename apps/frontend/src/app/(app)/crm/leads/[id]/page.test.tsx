@@ -29,6 +29,7 @@ jest.mock('@/lib/api', () => ({
         getCustomFields: jest.fn().mockResolvedValue([]),
         getLeadTaxonomy: jest.fn().mockResolvedValue([]),
         getCrmMessageTemplates: jest.fn().mockResolvedValue([]),
+        getContacts: jest.fn().mockResolvedValue({ items: [], total: 0 }),
     },
 }));
 
@@ -248,5 +249,84 @@ describe('LeadDetailPage — linked contact and organization', () => {
         expect(await screen.findByText('karim@shop.com')).toBeInTheDocument();
         const links = screen.queryAllByRole('link');
         expect(links.some((link) => (link.getAttribute('href') ?? '').includes('/crm/contacts/'))).toBe(false);
+    });
+});
+
+describe('LeadDetailPage — edit contact', () => {
+    const rahima = {
+        id: 'contact-9',
+        name: 'Rahima Begum',
+        company: 'Rahima Stores',
+        mobile: '01911-222333',
+        phone: null,
+        email: 'rahima@stores.com',
+        address: 'Dhanmondi, Dhaka',
+        linkedin_url: null,
+        website_url: null,
+        assigned_to: null,
+    };
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        api.getLead.mockResolvedValue({
+            ...lead,
+            contact: { id: 'contact-7', name: 'Karim Uddin' },
+        });
+        api.updateLead.mockResolvedValue({ ...lead, contact: { id: 'contact-9', name: 'Rahima Begum' } });
+        api.getContacts.mockResolvedValue({ items: [rahima], total: 1 });
+    });
+
+    it('loads the linked contact into the edit form', async () => {
+        render(<LeadDetailPage />);
+
+        fireEvent.click(await screen.findByRole('button', { name: /edit lead/i }));
+
+        const box = fieldControl('Contact') as HTMLInputElement;
+        expect(box.placeholder).toBe('Karim Uddin');
+        expect(screen.getByText(/will be linked to contact/i)).toBeInTheDocument();
+    });
+
+    it('sends the picked contact_id and keeps the lead\'s own name', async () => {
+        render(<LeadDetailPage />);
+
+        fireEvent.click(await screen.findByRole('button', { name: /edit lead/i }));
+
+        const box = fieldControl('Contact');
+        fireEvent.focus(box);
+        fireEvent.change(box, { target: { value: 'Rahima' } });
+        fireEvent.click(await screen.findByText('Rahima Begum'));
+
+        expect((screen.getByDisplayValue('Karim Traders') as HTMLInputElement).value).toBe('Karim Traders');
+        expect(screen.getByRole('link', { name: 'Rahima Begum' })).toHaveAttribute('href', '/crm/contacts/contact-9');
+
+        fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+        await waitFor(() => expect(api.updateLead).toHaveBeenCalled());
+        const [, payload] = api.updateLead.mock.calls[0];
+        expect(payload.contact_id).toBe('contact-9');
+        expect(payload.name).toBe('Karim Traders');
+    });
+
+    it('sends an empty contact_id when the linked contact is cleared', async () => {
+        render(<LeadDetailPage />);
+
+        fireEvent.click(await screen.findByRole('button', { name: /edit lead/i }));
+        fireEvent.click(screen.getByRole('button', { name: /remove/i }));
+        fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+        await waitFor(() => expect(api.updateLead).toHaveBeenCalled());
+        const [, payload] = api.updateLead.mock.calls[0];
+        expect(payload.contact_id).toBe('');
+    });
+
+    it('does not send contact_id when the linked contact is left as it is', async () => {
+        render(<LeadDetailPage />);
+
+        fireEvent.click(await screen.findByRole('button', { name: /edit lead/i }));
+        fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+        await waitFor(() => expect(api.updateLead).toHaveBeenCalled());
+        const [, payload] = api.updateLead.mock.calls[0];
+        expect(payload).not.toHaveProperty('contact_id');
     });
 });

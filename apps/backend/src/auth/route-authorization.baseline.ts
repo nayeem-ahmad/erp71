@@ -76,6 +76,7 @@ export const OPEN_ROUTES: Record<string, string> = {
     'TenantExternalSyncController.uploadSnapshot': "every handler asserts OWNER in the service (assertAllowed)", // POST /tenants/external-sync/snapshots/upload
     'TenantExternalSyncController.deleteSnapshot': "every handler asserts OWNER in the service (assertAllowed)", // DELETE /tenants/external-sync/snapshots/:id
     'FeedbackController.create': "any member may submit feedback", // POST /feedback
+    'PageTimingsController.record': "telemetry: every signed-in browser reports its own page load times; stores no user, tenant or record ids and reads nothing back", // POST /page-timings
     'InvitationsController.listMembers': "permission is enforced in the service layer, not by a decorator", // GET /invitations/members
     'InvitationsController.listPending': "permission is enforced in the service layer, not by a decorator", // GET /invitations/pending
     'InvitationsController.updateMemberRole': "permission is enforced in the service layer, not by a decorator", // PATCH /invitations/members/:userId/role
@@ -93,6 +94,8 @@ export const OPEN_ROUTES: Record<string, string> = {
     'NotificationsController.markRead': "self-scoped: acts only on the signed-in member’s own data", // PATCH /notifications/:id/read
     'NotesController.findAll': "self-scoped: lists only the signed-in member’s own notes in this workspace", // GET /notes
     'NotesController.create': "self-scoped: creates a note owned by the signed-in member", // POST /notes
+    'OwnerNpsController.prompt': "self-scoped: whether to ask the signed-in owner the ERP71 recommend question; the service answers no for anyone but the owner", // GET /nps/platform/prompt
+    'OwnerNpsController.submit': "self-scoped: records only the signed-in owner's own answer; the service refuses anyone but the owner", // POST /nps/platform
     'NotesController.uploadImage': "self-scoped: keeps a picture for the signed-in member’s own note, in the tenant’s notes folder", // POST /notes/images
     'NotesController.findOne': "self-scoped: opens only a note the signed-in member owns", // GET /notes/:id
     'NotesController.update': "self-scoped: edits only a note the signed-in member owns", // PATCH /notes/:id

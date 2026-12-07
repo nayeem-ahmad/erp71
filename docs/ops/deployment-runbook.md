@@ -192,6 +192,33 @@ Its own deploy (push to `main` in its repo, or
 `cd /opt/meet71 && bash scripts/deploy.sh`) builds and restarts only the
 `meet71` compose project.
 
+### Other apps on this host: Sign71
+
+Sign71 (document signing, repo `nayeem-ahmad/sign71`) runs the official
+unmodified DocuSeal image beside ERP71 at `https://sign.erp71.com`.
+
+- **It joins `erp71_default`.** Container `sign71-app-1:3000` sits on ERP71's
+  network so Caddy can reach it.
+- **`sign.erp71.com` lives in `/opt/erp71/Caddyfile.neighbors`**, not the git
+  `Caddyfile`. Edit that file in place (`cat` / `tee`, never `mv`) and reload
+  with `sync_caddy_config`. Do not put `basic_auth` on the host: submitter URLs
+  must stay public.
+- **Own database `sign71`** (role `sign71` on `erp71-db-1`) and volume
+  `sign71_data` at `/data`. Never point `DATABASE_URL` at the ERP71 database.
+- **One shared organisation.** Invite-only after the first admin. Signup must
+  stay closed. Do not onboard a shop whose contracts must be invisible to other
+  invitees.
+- **Deploy:** `cd /opt/sign71 && bash scripts/deploy.sh`. That script does not
+  edit Caddy.
+
+Confirm:
+
+```bash
+curl -sI https://sign.erp71.com | head -n 1
+```
+
+Expect `200` or `302` (setup/login), not `401`.
+
 ### Deny public access to `/api/v1/internal/*`
 
 Meet71 talks to ERP71 over the private `erp71_default` Docker network
