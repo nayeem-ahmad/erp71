@@ -73,7 +73,9 @@ FakeBackend shopBackend() {
         return apiError(401, 'Sign in to continue');
       }
       return shopperMeJson();
-    });
+    })
+    ..on('GET', '/shopper/me/shops', (_) => [])
+    ..on('GET', '/shopper/directory', (_) => []);
   return backend;
 }
 

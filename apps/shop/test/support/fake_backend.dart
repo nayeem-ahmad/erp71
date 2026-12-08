@@ -151,3 +151,17 @@ Map<String, Object?> shopperAuthResponse({
 Map<String, Object?> shopperMeJson({Map<String, Object?>? user}) => {
   'user': user ?? shopperUserJson(),
 };
+
+Map<String, Object?> shopCardJson({
+  String slug = 'kh',
+  String name = 'KH Trading',
+  String? storefrontLogo,
+  String? storefrontHeroHeadline = 'Fresh finds',
+  String? brandPrimaryColor = '#2563EB',
+}) => {
+  'slug': slug,
+  'name': name,
+  'storefront_logo': storefrontLogo,
+  'storefront_hero_headline': storefrontHeroHeadline,
+  'brand_primary_color': brandPrimaryColor,
+};

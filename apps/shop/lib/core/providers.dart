@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
+import '../features/home/shopper_repository.dart';
 import 'api/api_client.dart';
 import 'auth/auth_repository.dart';
 import 'auth/google_auth.dart';
@@ -36,6 +37,13 @@ final apiClientProvider = Provider<ApiClient>(
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepository(ref.watch(apiClientProvider)),
+);
+
+final shopperRepositoryProvider = Provider<ShopperRepository>(
+  (ref) => ShopperRepository(
+    ref.watch(apiClientProvider),
+    ref.watch(tokenStoreProvider),
+  ),
 );
 
 final googleAuthProvider = Provider<GoogleAuth>((ref) => PluginGoogleAuth());
