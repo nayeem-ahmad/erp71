@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ui/theme.dart';
+import '../ui/widgets.dart';
+import 'router.dart';
 
-class ShopApp extends StatelessWidget {
+class ShopApp extends ConsumerWidget {
   const ShopApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MaterialApp.router(
       title: 'ERP71 Shop',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       themeMode: ThemeMode.light,
-      home: Scaffold(appBar: AppBar(title: const Text('ERP71 Shop'))),
+      scaffoldMessengerKey: rootMessengerKey,
+      routerConfig: ref.watch(routerProvider),
     );
   }
 }

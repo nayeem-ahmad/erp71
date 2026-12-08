@@ -5,5 +5,5 @@ import 'app/app.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ProviderScope(child: ShopApp()));
+  runApp(ProviderScope(retry: (_, _) => null, child: const ShopApp()));
 }
