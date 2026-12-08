@@ -62,6 +62,13 @@ class FakeBackend {
   }
 }
 
+String? bearerToken(http.Request request) {
+  final raw = request.headers['authorization'];
+  if (raw == null || !raw.startsWith('Bearer ')) return null;
+  final token = raw.substring('Bearer '.length).trim();
+  return token.isEmpty ? null : token;
+}
+
 Map<String, Object?> ok(Object? data) => {'data': data};
 
 http.Response jsonResponse(Object? body, [int status = 200]) =>

@@ -68,7 +68,12 @@ FakeBackend shopBackend() {
     ..on('POST', '/shopper/auth/mobile', (_) => shopperAuthResponse())
     ..on('POST', '/shopper/auth/2fa/verify', (_) => shopperAuthResponse())
     ..on('POST', '/shopper/auth/logout', (_) => null)
-    ..on('GET', '/shopper/me', (_) => shopperMeJson());
+    ..on('GET', '/shopper/me', (request) {
+      if (bearerToken(request) == null) {
+        return apiError(401, 'Sign in to continue');
+      }
+      return shopperMeJson();
+    });
   return backend;
 }
 

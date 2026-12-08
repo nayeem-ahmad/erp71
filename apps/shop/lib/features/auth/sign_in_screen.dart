@@ -190,114 +190,98 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ),
       child: Scaffold(
         backgroundColor: AppColors.surface,
-        body: CustomScrollView(
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _BrandPanel(topInset: insets.top),
-                  Expanded(
-                    child: ColoredBox(
-                      color: AppColors.primary,
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(AppRadius.sheet),
-                          ),
+        body: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _BrandPanel(topInset: insets.top),
+              ColoredBox(
+                color: AppColors.primary,
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(AppRadius.sheet),
+                    ),
+                  ),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          24,
+                          26,
+                          24,
+                          insets.bottom + 24,
                         ),
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 400),
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                24,
-                                26,
-                                24,
-                                insets.bottom + 8,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Text(
-                                    'Sign in',
-                                    style: theme.textTheme.headlineSmall
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 22,
-                                        ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'Use Google or your mobile number. A new '
-                                    'account is created if you do not have one.',
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 20),
-                                  if (notice != null && _error == null) ...[
-                                    InlineNotice(message: notice),
-                                    const SizedBox(height: 12),
-                                  ],
-                                  if (_phoneStep == _PhoneStep.hidden) ...[
-                                    _GoogleButton(
-                                      busy: _busy,
-                                      onPressed: _signInGoogle,
-                                    ),
-                                    if (_phoneEnabled) ...[
-                                      const SizedBox(height: 12),
-                                      OutlinedButton(
-                                        onPressed: _busy
-                                            ? null
-                                            : () => setState(
-                                                () => _phoneStep =
-                                                    _PhoneStep.number,
-                                              ),
-                                        child: const Text(
-                                          'Continue with phone',
-                                        ),
-                                      ),
-                                    ],
-                                  ] else
-                                    _phoneForm(theme),
-                                  if (_error != null) ...[
-                                    const SizedBox(height: 12),
-                                    InlineNotice(
-                                      message: _error!,
-                                      tone: Tone.danger,
-                                    ),
-                                  ],
-                                  const Spacer(),
-                                  const SizedBox(height: 16),
-                                  const _TermsLine(),
-                                  if (kDebugMode)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 8),
-                                      child: Text(
-                                        'API: ${ref.watch(appConfigProvider).apiBaseUrl}',
-                                        textAlign: TextAlign.center,
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: AppColors.textHint,
-                                            ),
-                                      ),
-                                    ),
-                                ],
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Sign in',
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 22,
                               ),
                             ),
-                          ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Use Google or your mobile number. A new '
+                              'account is created if you do not have one.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            if (notice != null && _error == null) ...[
+                              InlineNotice(message: notice),
+                              const SizedBox(height: 12),
+                            ],
+                            if (_phoneStep == _PhoneStep.hidden) ...[
+                              _GoogleButton(
+                                busy: _busy,
+                                onPressed: _signInGoogle,
+                              ),
+                              if (_phoneEnabled) ...[
+                                const SizedBox(height: 12),
+                                OutlinedButton(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => setState(
+                                          () => _phoneStep = _PhoneStep.number,
+                                        ),
+                                  child: const Text('Continue with phone'),
+                                ),
+                              ],
+                            ] else
+                              _phoneForm(theme),
+                            if (_error != null) ...[
+                              const SizedBox(height: 12),
+                              InlineNotice(message: _error!, tone: Tone.danger),
+                            ],
+                            const SizedBox(height: 24),
+                            const _TermsLine(),
+                            if (kDebugMode)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                  'API: ${ref.watch(appConfigProvider).apiBaseUrl}',
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppColors.textHint,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

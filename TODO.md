@@ -2299,7 +2299,7 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
-- [x] **ERP71 Shop shopper Google/phone sign-in and login wall** — `POST /shopper/auth/google` `{ credential }`, phone + 2FA, token keys `shopper_access` / `storefront_access` / `storefront_slug`, no `/auth/refresh`. Signed-out may only be `/sign-in` and `/two-factor`. Stub Home AppBar `My shops`. Widget tests at 360×780 against an in-memory fake. — done 2026-12-09
+- [x] **ERP71 Shop shopper Google/phone sign-in and login wall** — `POST /shopper/auth/google` `{ credential }`, phone + 2FA, token keys `shopper_access` / `storefront_access` / `storefront_slug`, no `/auth/refresh`. Signed-out may only be `/sign-in` and `/two-factor`. Stub Home AppBar `My shops`. Widget tests at 360×780 against an in-memory fake. Review: sign-in is a `SingleChildScrollView`; restore tests require a shopper Bearer on `GET /shopper/me`. — done 2026-12-09
 
 - [x] **ERP71 Shop Flutter scaffold and CI** (`apps/shop`, `com.erp71.shop`) — Flutter 3.47.5 project, `AppColors`/`AppRadius`/`kTouchTarget`, `formatBDT`, smoke test pumping `ShopApp`, `.github/workflows/shop.yml` (does not gate VPS deploy). — done 2026-12-09
 
