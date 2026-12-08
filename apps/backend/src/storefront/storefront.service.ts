@@ -25,7 +25,7 @@ import { TotpService } from '../auth/totp.service';
 import { GoogleProfile, GoogleTokenService } from '../auth/google-token.service';
 import { FirebasePhoneProfile, FirebaseTokenService } from '../auth/firebase-token.service';
 import { applyVerifiedMobileIdentity } from '../auth/verified-mobile.util';
-import { AUTH_SCOPE_STOREFRONT } from '../auth/token-scope';
+import { AUTH_SCOPE_SHOPPER, AUTH_SCOPE_STOREFRONT } from '../auth/token-scope';
 import { StorefrontPagesService } from '../storefront-pages/storefront-pages.service';
 import { PasswordResetService } from '../password-reset/password-reset.service';
 import { EmailService } from '../email/email.service';
@@ -1082,6 +1082,77 @@ export class StorefrontService {
             }
         }
         return { success: true };
+    }
+
+    /**
+     * Shop-app Google sign-in. Resolves the User only — no shop, no Customer.
+     * Entering a slug later is what claims that tenant's record.
+     */
+    async shopperGoogleSignIn(dto: CustomerGoogleSignInDto) {
+        const profile = await this.google.verifyIdToken(dto.credential);
+        const { user } = await this.resolveUserForGoogle(profile);
+
+        if (this.totp.isEnabled(user.totp_secret)) {
+            return { requires_2fa: true, user_id: user.id };
+        }
+
+        return this.issueShopperAuthResponse(user);
+    }
+
+    /**
+     * Shop-app mobile sign-in. Same three-case User resolution as the website
+     * button, including `{ requires_signup, mobile }` when the number is new
+     * and no email has been supplied yet.
+     */
+    async shopperMobileSignIn(dto: CustomerMobileSignInDto) {
+        const profile = await this.firebase.verifyPhoneIdToken(dto.idToken);
+        const resolved = await this.resolveUserForVerifiedMobile(profile, dto);
+        if ('requires_signup' in resolved) return resolved;
+
+        const { user } = resolved;
+        if (this.totp.isEnabled(user.totp_secret)) {
+            return { requires_2fa: true, user_id: user.id };
+        }
+
+        return this.issueShopperAuthResponse(user);
+    }
+
+    /** Second leg of a 2FA shopper login: exchange a TOTP code for the session. */
+    async completeShopperTwoFactorLogin(userId: string, code: string) {
+        const user = await this.db.user.findUnique({ where: { id: userId } });
+        if (!user) {
+            throw new UnauthorizedException('Invalid credentials');
+        }
+
+        await this.totp.verifyTotpForLogin(userId, code);
+        return this.issueShopperAuthResponse(user);
+    }
+
+    async getShopperMe(userId: string) {
+        const user = await this.db.user.findUnique({
+            where: { id: userId },
+            select: { id: true, email: true, name: true },
+        });
+        if (!user) throw new NotFoundException('User not found');
+
+        return { user: { id: user.id, email: user.email, name: user.name } };
+    }
+
+    issueShopperAuthResponse(user: any) {
+        const payload = {
+            sub: user.id,
+            email: user.email,
+            stv: user.storefront_token_version ?? 0,
+            scope: AUTH_SCOPE_SHOPPER,
+        };
+        return {
+            access_token: this.jwtService.sign(payload, { expiresIn: '30d' }),
+            user: {
+                id: user.id,
+                email: user.email,
+                name: user.name,
+            },
+        };
     }
 
     async getCustomerProfile(slug: string, userId: string, tokenTenantId?: string | null) {

@@ -124,6 +124,9 @@ describe('StorefrontService', () => {
                 upsert: jest.fn(),
                 count: jest.fn(),
             },
+            tenantUser: {
+                create: jest.fn(),
+            },
             inventorySettings: {
                 findUnique: jest.fn(),
             },
@@ -2090,6 +2093,131 @@ describe('StorefrontService', () => {
 
             await expect(service.customerForgotPassword(slug, 'nobody@example.com')).resolves.toEqual(generic);
             expect(passwordResetService.requestReset).not.toHaveBeenCalled();
+        });
+    });
+
+    // ── shopper auth (identity without a shop) ────────────────────────────────
+
+    describe('shopper auth', () => {
+        const googleProfile = {
+            googleId: 'google-sub-1',
+            email: 'alice@example.com',
+            name: 'Alice',
+            picture: 'https://pic',
+        };
+
+        it('google unknown account creates User, no Customer, no TenantUser, shopper token without tid', async () => {
+            googleTokenService.verifyIdToken.mockResolvedValue(googleProfile);
+            db.user.findUnique.mockResolvedValue(null);
+            db.user.create.mockResolvedValue({
+                id: 'user-1',
+                email: googleProfile.email,
+                name: 'Alice',
+                storefront_token_version: 0,
+            });
+
+            const result: any = await service.shopperGoogleSignIn({ credential: 'tok' } as any);
+
+            expect(result.access_token).toBe('test-token');
+            expect(result.user).toEqual({ id: 'user-1', email: googleProfile.email, name: 'Alice' });
+            expect(db.user.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({ google_id: googleProfile.googleId, passwordHash: null }),
+                }),
+            );
+            expect(db.customer.create).not.toHaveBeenCalled();
+            expect(db.tenantUser.create).not.toHaveBeenCalled();
+
+            const [payload, signOptions] = jwtService.sign.mock.calls[0];
+            expect(payload.scope).toBe('shopper');
+            expect(payload).not.toHaveProperty('tid');
+            expect(payload).toEqual({
+                sub: 'user-1',
+                email: googleProfile.email,
+                stv: 0,
+                scope: 'shopper',
+            });
+            expect(signOptions).toEqual({ expiresIn: '30d' });
+        });
+
+        it('google existing storefront user signs in and does not create another Customer', async () => {
+            googleTokenService.verifyIdToken.mockResolvedValue(googleProfile);
+            db.user.findUnique.mockResolvedValue({
+                id: 'user-1',
+                email: googleProfile.email,
+                name: 'Alice',
+                google_id: googleProfile.googleId,
+                avatar_url: googleProfile.picture,
+                email_verified_at: new Date(),
+                storefront_token_version: 4,
+            });
+
+            const result: any = await service.shopperGoogleSignIn({ credential: 'tok' } as any);
+
+            expect(result.access_token).toBe('test-token');
+            expect(result.user).toEqual({ id: 'user-1', email: googleProfile.email, name: 'Alice' });
+            expect(db.user.create).not.toHaveBeenCalled();
+            expect(db.customer.create).not.toHaveBeenCalled();
+            expect(jwtService.sign).toHaveBeenCalledWith(
+                {
+                    sub: 'user-1',
+                    email: googleProfile.email,
+                    stv: 4,
+                    scope: 'shopper',
+                },
+                { expiresIn: '30d' },
+            );
+        });
+
+        it('google TOTP user returns { requires_2fa, user_id }', async () => {
+            googleTokenService.verifyIdToken.mockResolvedValue(googleProfile);
+            db.user.findUnique.mockResolvedValue({
+                id: 'user-1',
+                email: googleProfile.email,
+                name: googleProfile.name,
+                google_id: googleProfile.googleId,
+                avatar_url: googleProfile.picture,
+                email_verified_at: new Date(),
+                totp_secret: 'SECRET',
+            });
+            totpService.isEnabled.mockReturnValue(true);
+
+            await expect(service.shopperGoogleSignIn({ credential: 'tok' } as any)).resolves.toEqual({
+                requires_2fa: true,
+                user_id: 'user-1',
+            });
+            expect(jwtService.sign).not.toHaveBeenCalled();
+            expect(db.customer.create).not.toHaveBeenCalled();
+        });
+
+        it('mobile unknown number without email returns requires_signup', async () => {
+            firebaseTokenService.verifyPhoneIdToken.mockResolvedValue({
+                firebaseUid: 'fb-1',
+                phoneNumber: '+8801712345678',
+            });
+            db.user.findUnique.mockResolvedValue(null);
+
+            await expect(service.shopperMobileSignIn({ idToken: 'tok' } as any)).resolves.toEqual({
+                requires_signup: true,
+                mobile: '+8801712345678',
+            });
+            expect(db.user.create).not.toHaveBeenCalled();
+            expect(db.customer.create).not.toHaveBeenCalled();
+        });
+
+        it('logout increments storefront_token_version and invalidateUser', async () => {
+            const invalidate = jest.spyOn(authCache, 'invalidateUser');
+            db.user.update.mockResolvedValue({ id: 'user-1' });
+            db.customer.findMany.mockResolvedValue([]);
+
+            await expect(service.customerLogout('user-1')).resolves.toEqual({ success: true });
+
+            expect(db.user.update).toHaveBeenCalledWith({
+                where: { id: 'user-1' },
+                data: { storefront_token_version: { increment: 1 } },
+            });
+            expect(invalidate).toHaveBeenCalledWith('user-1');
+            expect(invalidate.mock.invocationCallOrder[0]).toBeGreaterThan(db.user.update.mock.invocationCallOrder[0]);
         });
     });
 });
