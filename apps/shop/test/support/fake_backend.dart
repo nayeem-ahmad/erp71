@@ -165,3 +165,63 @@ Map<String, Object?> shopCardJson({
   'storefront_hero_headline': storefrontHeroHeadline,
   'brand_primary_color': brandPrimaryColor,
 };
+
+Map<String, Object?> khEnterJson({String accessToken = 'storefront-kh'}) => {
+  'access_token': accessToken,
+  'customer': {
+    'id': 'c1',
+    'name': 'Karim',
+    'email': 'karim@example.com',
+    'phone': '01711111111',
+  },
+};
+
+Map<String, Object?> khProductJson({
+  String id = 'prod-knee',
+  String name = 'Knee Brace',
+  num sellingPrice = 450,
+  int stock = 5,
+}) => {
+  'id': id,
+  'name': name,
+  'selling_price': sellingPrice,
+  'compare_at_price': null,
+  'image_url': null,
+  'group_name': 'Orthopaedic',
+  'stock_quantity': stock,
+  'is_featured': false,
+};
+
+Map<String, Object?> khCatalogJson({List<Map<String, Object?>>? products}) => {
+  'tenant': {
+    'name': 'KH Trading',
+    'storefront_banner': null,
+    'storefront_hero_image': null,
+    'storefront_hero_headline': 'Fresh finds',
+    'storefront_logo': null,
+    'storefront_logo_show_name': true,
+    'brand_primary_color': '#f6691e',
+    'loyalty_enabled': false,
+    'loyalty_earn_rate': null,
+    'loyalty_redeem_rate': null,
+    'loyalty_min_redeem': null,
+  },
+  'categories': <Object?>[],
+  'trending_products': <Object?>[],
+  'all_products': products ?? [khProductJson()],
+  'menu_links': <Object?>[],
+  'payment_methods': [
+    {'code': 'CASH_ON_DELIVERY', 'name': 'Cash on delivery'},
+  ],
+};
+
+Map<String, Object?> khCustomerMeJson() => {
+  'id': 'c1',
+  'name': 'Karim',
+  'email': 'karim@example.com',
+  'phone': '01711111111',
+  'address': 'House 5, Road 2',
+  'loyalty_points': 0,
+  'total_spent': 0,
+  'last_delivery': {'address': 'House 5, Road 2', 'area': 'Dhanmondi'},
+};

@@ -5,6 +5,7 @@ import 'package:erp71_shop/core/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_backend.dart';
 
@@ -23,6 +24,7 @@ Future<void> pumpApp(
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
+  SharedPreferences.setMockInitialValues({});
 
   await tester.pumpWidget(
     ProviderScope(
@@ -75,7 +77,30 @@ FakeBackend shopBackend() {
       return shopperMeJson();
     })
     ..on('GET', '/shopper/me/shops', (_) => [])
-    ..on('GET', '/shopper/directory', (_) => []);
+    ..on('GET', '/shopper/directory', (_) => [])
+    ..on('GET', '/storefront/:slug', (request) {
+      final slug = request.url.pathSegments.isEmpty
+          ? ''
+          : request.url.pathSegments.last;
+      return {
+        'tenant': {
+          'name': slug,
+          'storefront_banner': null,
+          'storefront_hero_image': null,
+          'storefront_hero_headline': null,
+          'storefront_logo': null,
+          'storefront_logo_show_name': true,
+          'brand_primary_color': '#2563EB',
+        },
+        'categories': <Object?>[],
+        'trending_products': <Object?>[],
+        'all_products': <Object?>[],
+        'menu_links': <Object?>[],
+        'payment_methods': [
+          {'code': 'CASH_ON_DELIVERY', 'name': 'Cash on delivery'},
+        ],
+      };
+    });
   return backend;
 }
 

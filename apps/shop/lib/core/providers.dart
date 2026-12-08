@@ -3,7 +3,9 @@ import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
 import '../features/home/shopper_repository.dart';
+import '../features/shop/shop_repository.dart';
 import 'api/api_client.dart';
+import 'api/storefront_session.dart';
 import 'auth/auth_repository.dart';
 import 'auth/google_auth.dart';
 import 'auth/phone_auth.dart';
@@ -44,6 +46,18 @@ final shopperRepositoryProvider = Provider<ShopperRepository>(
     ref.watch(apiClientProvider),
     ref.watch(tokenStoreProvider),
   ),
+);
+
+final storefrontSessionProvider = Provider<StorefrontSession>(
+  (ref) => StorefrontSession(
+    ref.watch(apiClientProvider),
+    ref.watch(tokenStoreProvider),
+    ref.watch(shopperRepositoryProvider),
+  ),
+);
+
+final shopRepositoryProvider = Provider<ShopRepository>(
+  (ref) => ShopRepository(ref.watch(storefrontSessionProvider)),
 );
 
 final googleAuthProvider = Provider<GoogleAuth>((ref) => PluginGoogleAuth());

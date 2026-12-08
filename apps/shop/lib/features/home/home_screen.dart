@@ -228,7 +228,7 @@ class _BrandChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _parseHexColor(shop.brandPrimaryColor) ?? AppColors.primary;
+    final color = parseHexColor(shop.brandPrimaryColor) ?? AppColors.primary;
     final logo = shop.logo?.trim();
     return Container(
       width: 40,
@@ -265,19 +265,6 @@ class _Initials extends StatelessWidget {
       style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13),
     );
   }
-}
-
-Color? _parseHexColor(String? raw) {
-  if (raw == null) return null;
-  var hex = raw.trim();
-  if (hex.startsWith('#')) hex = hex.substring(1);
-  if (hex.length == 3) {
-    hex = hex.split('').map((c) => '$c$c').join();
-  }
-  if (hex.length != 6) return null;
-  final value = int.tryParse(hex, radix: 16);
-  if (value == null) return null;
-  return Color(0xFF000000 | value);
 }
 
 String _initialsOf(String name) {

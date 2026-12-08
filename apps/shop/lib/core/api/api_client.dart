@@ -8,8 +8,11 @@ import 'api_exception.dart';
 
 /// JSON over HTTP to the ERP71 API.
 ///
-/// Authenticated requests send the shopper access token. There is no
-/// `/auth/refresh`: a shopper JWT lasts 30 days, and a 401 ends the session.
+/// Authenticated requests send the shopper access token unless [bearer] is
+/// passed. There is no `/auth/refresh`: a shopper JWT lasts 30 days, and a
+/// shopper 401 ends the session. Storefront calls pass the storefront token
+/// with [expireOnUnauthorized] false so a storefront 401 does not sign the
+/// shopper out.
 /// Every success is enveloped as `{"data": …}`; convenience methods return
 /// what is inside it.
 class ApiClient {
@@ -32,26 +35,46 @@ class ApiClient {
     String path, {
     Map<String, Object?>? query,
     bool authenticated = true,
+    String? bearer,
+    bool expireOnUnauthorized = true,
   }) async => (await _send(
     'GET',
     path,
     query: query,
     authenticated: authenticated,
+    bearer: bearer,
+    expireOnUnauthorized: expireOnUnauthorized,
   ))?['data'];
 
   Future<dynamic> post(
     String path, {
     Object? body,
     bool authenticated = true,
+    String? bearer,
+    bool expireOnUnauthorized = true,
   }) async => (await _send(
     'POST',
     path,
     body: body,
     authenticated: authenticated,
+    bearer: bearer,
+    expireOnUnauthorized: expireOnUnauthorized,
   ))?['data'];
 
-  Future<dynamic> patch(String path, {Object? body}) async =>
-      (await _send('PATCH', path, body: body))?['data'];
+  Future<dynamic> patch(
+    String path, {
+    Object? body,
+    bool authenticated = true,
+    String? bearer,
+    bool expireOnUnauthorized = true,
+  }) async => (await _send(
+    'PATCH',
+    path,
+    body: body,
+    authenticated: authenticated,
+    bearer: bearer,
+    expireOnUnauthorized: expireOnUnauthorized,
+  ))?['data'];
 
   Future<dynamic> put(String path, {Object? body}) async =>
       (await _send('PUT', path, body: body))?['data'];
@@ -76,9 +99,13 @@ class ApiClient {
     Map<String, Object?>? query,
     Object? body,
     bool authenticated = true,
+    String? bearer,
+    bool expireOnUnauthorized = true,
   }) async {
     String? accessToken;
-    if (authenticated) {
+    if (bearer != null) {
+      accessToken = bearer;
+    } else if (authenticated) {
       accessToken = tokens.shopperAccess;
       if (accessToken == null) {
         _expire();
@@ -87,7 +114,7 @@ class ApiClient {
     }
 
     final response = await _perform(method, path, query, body, accessToken);
-    if (authenticated && response.statusCode == 401) {
+    if (authenticated && expireOnUnauthorized && response.statusCode == 401) {
       _expire();
     }
     return _decode(response);

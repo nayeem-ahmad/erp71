@@ -8,6 +8,11 @@ import '../features/auth/sign_in_screen.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/auth/two_factor_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/shop/account_screen.dart';
+import '../features/shop/cart_screen.dart';
+import '../features/shop/catalog_screen.dart';
+import '../features/shop/checkout_screen.dart';
+import '../features/shop/product_screen.dart';
 
 const _entryLocations = {'/splash', '/sign-in', '/two-factor'};
 
@@ -50,10 +55,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
       GoRoute(
         path: '/shop/:slug',
-        builder: (_, state) => Scaffold(
-          appBar: AppBar(title: Text(state.pathParameters['slug'] ?? '')),
-        ),
+        builder: (_, state) =>
+            CatalogScreen(slug: state.pathParameters['slug'] ?? ''),
+        routes: [
+          GoRoute(
+            path: 'p/:id',
+            builder: (_, state) => ProductScreen(
+              slug: state.pathParameters['slug'] ?? '',
+              productId: state.pathParameters['id'] ?? '',
+            ),
+          ),
+        ],
       ),
+      GoRoute(path: '/cart', builder: (_, _) => const CartScreen()),
+      GoRoute(path: '/checkout', builder: (_, _) => const CheckoutScreen()),
+      GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
     ],
   );
   ref.onDispose(() {

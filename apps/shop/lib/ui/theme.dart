@@ -39,6 +39,20 @@ abstract final class AppRadius {
 /// Minimum tappable size on a phone (the web's `min-h-touch`).
 const double kTouchTarget = 44;
 
+/// `#rgb` / `#rrggbb` to a [Color], or null when the string is not a colour.
+Color? parseHexColor(String? raw) {
+  if (raw == null) return null;
+  var hex = raw.trim();
+  if (hex.startsWith('#')) hex = hex.substring(1);
+  if (hex.length == 3) {
+    hex = hex.split('').map((c) => '$c$c').join();
+  }
+  if (hex.length != 6) return null;
+  final value = int.tryParse(hex, radix: 16);
+  if (value == null) return null;
+  return Color(0xFF000000 | value);
+}
+
 ThemeData buildAppTheme() {
   final scheme =
       ColorScheme.fromSeed(
