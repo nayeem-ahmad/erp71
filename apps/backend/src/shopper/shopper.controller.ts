@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ShopperGuard } from '../auth/shopper.guard';
 import {
@@ -59,5 +59,29 @@ export class ShopperController {
     @UseGuards(ShopperGuard)
     getShopperMe(@Req() req: any) {
         return this.storefrontService.getShopperMe(req.user.userId);
+    }
+
+    /** Protected: enabled storefronts this shopper already has a Customer row at */
+    @Get('me/shops')
+    @UseGuards(ShopperGuard)
+    listMyShops(@Req() req: any) {
+        return this.storefrontService.listMyShops(req.user.userId);
+    }
+
+    /** Protected: opt-in Discover directory. Optional `q` filters name or shop code. */
+    @Get('directory')
+    @UseGuards(ShopperGuard)
+    listDirectory(@Query('q') q?: string) {
+        return this.storefrontService.listDirectory(q);
+    }
+
+    /**
+     * Protected: enter an enabled storefront (listed or not) and mint a
+     * storefront token bound to that shop.
+     */
+    @Post('shops/:slug/enter')
+    @UseGuards(ShopperGuard)
+    enterShop(@Param('slug') slug: string, @Req() req: any) {
+        return this.storefrontService.enterShop(slug, req.user.userId);
     }
 }

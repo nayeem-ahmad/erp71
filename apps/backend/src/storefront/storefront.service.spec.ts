@@ -2220,4 +2220,197 @@ describe('StorefrontService', () => {
             expect(invalidate.mock.invocationCallOrder[0]).toBeGreaterThan(db.user.update.mock.invocationCallOrder[0]);
         });
     });
+
+    // ── shopper shops (my shops, discover, enter) ─────────────────────────────
+
+    describe('shopper shops', () => {
+        const slug = 'kh';
+        const shopper = {
+            id: 'user-1',
+            email: 'alice@example.com',
+            name: 'Alice',
+            google_id: 'google-sub-1',
+            email_verified_at: new Date(),
+            mobile: null,
+            storefront_token_version: 2,
+        };
+        const enabledTenant = {
+            ...mockTenant,
+            storefront_slug: slug,
+            storefront_listed: false,
+            brand_primary_color: '#2563EB',
+        };
+        const createdCustomer = {
+            id: 'cust-1',
+            name: 'Alice',
+            email: shopper.email,
+            phone: null,
+            customer_code: 'WEBABC123',
+            store_id: 'online-store',
+            user_id: shopper.id,
+        };
+
+        it('enter first visit creates Customer on online branch with WEB code; second visit same row', async () => {
+            db.tenant.findFirst.mockResolvedValue(enabledTenant);
+            db.user.findUnique.mockResolvedValue(shopper);
+            db.customer.findFirst.mockResolvedValue(null);
+            db.customer.create.mockResolvedValue(createdCustomer);
+
+            const first: any = await service.enterShop(slug, shopper.id);
+
+            expect(onlineBranch.ensure).toHaveBeenCalledWith(enabledTenant.id);
+            expect(db.customer.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({
+                        tenant_id: enabledTenant.id,
+                        store_id: 'online-store',
+                        user_id: shopper.id,
+                        customer_code: expect.stringMatching(/^WEB/),
+                    }),
+                }),
+            );
+            expect(first.access_token).toBe('test-token');
+            expect(first.customer).toEqual({
+                id: createdCustomer.id,
+                name: createdCustomer.name,
+                email: createdCustomer.email,
+                phone: createdCustomer.phone,
+            });
+            expect(jwtService.sign).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    sub: shopper.id,
+                    email: shopper.email,
+                    stv: 2,
+                    scope: 'storefront',
+                    tid: enabledTenant.id,
+                }),
+            );
+
+            db.customer.create.mockClear();
+            jwtService.sign.mockClear();
+            db.customer.findFirst.mockResolvedValue(createdCustomer);
+
+            const second: any = await service.enterShop(slug, shopper.id);
+
+            expect(db.customer.create).not.toHaveBeenCalled();
+            expect(second.customer.id).toBe(createdCustomer.id);
+            expect(jwtService.sign).toHaveBeenCalledWith(
+                expect.objectContaining({ scope: 'storefront', tid: enabledTenant.id, sub: shopper.id }),
+            );
+        });
+
+        it('enter disabled slug throws NotFoundException Shop not found or not available', async () => {
+            db.tenant.findFirst.mockResolvedValue(null);
+
+            const promise = service.enterShop('gone', shopper.id);
+            await expect(promise).rejects.toThrow(NotFoundException);
+            await expect(promise).rejects.toThrow('Storefront not found or not available');
+            expect(db.user.findUnique).not.toHaveBeenCalled();
+            expect(db.customer.create).not.toHaveBeenCalled();
+        });
+
+        it('enter listed=false still succeeds when enabled', async () => {
+            db.tenant.findFirst.mockResolvedValue({ ...enabledTenant, storefront_listed: false });
+            db.user.findUnique.mockResolvedValue(shopper);
+            db.customer.findFirst.mockResolvedValue(createdCustomer);
+
+            await expect(service.enterShop(slug, shopper.id)).resolves.toMatchObject({
+                access_token: 'test-token',
+                customer: { id: createdCustomer.id },
+            });
+            expect(db.tenant.findFirst).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: expect.objectContaining({
+                        storefront_slug: slug,
+                        storefront_enabled: true,
+                        deleted_at: null,
+                    }),
+                }),
+            );
+            const where = db.tenant.findFirst.mock.calls[0][0].where;
+            expect(where).not.toHaveProperty('storefront_listed');
+        });
+
+        it('directory omits unlisted and disabled', async () => {
+            db.tenant.findMany.mockResolvedValue([
+                {
+                    storefront_slug: 'kh',
+                    name: 'KH Trading',
+                    storefront_logo: 'logo.png',
+                    storefront_hero_headline: 'Welcome',
+                    brand_primary_color: '#2563EB',
+                },
+            ]);
+
+            const cards = await service.listDirectory();
+
+            expect(db.tenant.findMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: expect.objectContaining({
+                        storefront_enabled: true,
+                        storefront_listed: true,
+                        deleted_at: null,
+                        storefront_slug: { not: null },
+                    }),
+                    take: 100,
+                    orderBy: { name: 'asc' },
+                }),
+            );
+            expect(cards).toEqual([
+                {
+                    slug: 'kh',
+                    name: 'KH Trading',
+                    storefront_logo: 'logo.png',
+                    storefront_hero_headline: 'Welcome',
+                    brand_primary_color: '#2563EB',
+                },
+            ]);
+            expect(Object.keys(cards[0]).sort()).toEqual(
+                ['brand_primary_color', 'name', 'slug', 'storefront_hero_headline', 'storefront_logo'].sort(),
+            );
+        });
+
+        it('my shops includes unlisted enabled shops for this user only', async () => {
+            db.customer.findMany.mockResolvedValue([
+                {
+                    tenant: {
+                        storefront_slug: 'secret',
+                        name: 'Unlisted Shop',
+                        storefront_logo: null,
+                        storefront_hero_headline: null,
+                        brand_primary_color: null,
+                    },
+                },
+            ]);
+
+            const cards = await service.listMyShops(shopper.id);
+
+            expect(db.customer.findMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: expect.objectContaining({
+                        user_id: shopper.id,
+                        deleted_at: null,
+                        tenant: expect.objectContaining({
+                            storefront_enabled: true,
+                            deleted_at: null,
+                            storefront_slug: { not: null },
+                        }),
+                    }),
+                    orderBy: { tenant: { name: 'asc' } },
+                }),
+            );
+            const tenantWhere = db.customer.findMany.mock.calls[0][0].where.tenant;
+            expect(tenantWhere).not.toHaveProperty('storefront_listed');
+            expect(cards).toEqual([
+                {
+                    slug: 'secret',
+                    name: 'Unlisted Shop',
+                    storefront_logo: null,
+                    storefront_hero_headline: null,
+                    brand_primary_color: null,
+                },
+            ]);
+            expect(JSON.stringify(cards)).not.toMatch(/tenant-|@|phone/);
+        });
+    });
 });

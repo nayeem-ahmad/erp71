@@ -78,6 +78,16 @@ export function generateWebCustomerCode(): string {
 }
 
 import { OnlineBranchService } from '../stores/online-branch.service';
+
+/** Public shop card for My shops / Discover. No tenant ids, emails, or phones. */
+export type ShopCard = {
+    slug: string;
+    name: string;
+    storefront_logo: string | null;
+    storefront_hero_headline: string | null;
+    brand_primary_color: string | null;
+};
+
 /** An order as the notifications read it: its own row plus each line's product name. */
 type NotifiableOrder = {
     id: string;
@@ -1153,6 +1163,110 @@ export class StorefrontService {
                 name: user.name,
             },
         };
+    }
+
+    /** Public shop card. No tenant ids, emails, or phones. */
+    private toShopCard(tenant: {
+        storefront_slug: string | null;
+        name: string;
+        storefront_logo: string | null;
+        storefront_hero_headline: string | null;
+        brand_primary_color: string | null;
+    }): ShopCard | null {
+        if (!tenant.storefront_slug) return null;
+        return {
+            slug: tenant.storefront_slug,
+            name: tenant.name,
+            storefront_logo: tenant.storefront_logo,
+            storefront_hero_headline: tenant.storefront_hero_headline,
+            brand_primary_color: tenant.brand_primary_color,
+        };
+    }
+
+    /**
+     * My shops: every enabled storefront this user already has a Customer row
+     * at, listed or not. Discover is the opt-in list.
+     */
+    async listMyShops(userId: string): Promise<ShopCard[]> {
+        const rows = await this.db.customer.findMany({
+            where: {
+                user_id: userId,
+                deleted_at: null,
+                tenant: {
+                    storefront_enabled: true,
+                    deleted_at: null,
+                    storefront_slug: { not: null },
+                },
+            },
+            orderBy: { tenant: { name: 'asc' } },
+            select: {
+                tenant: {
+                    select: {
+                        storefront_slug: true,
+                        name: true,
+                        storefront_logo: true,
+                        storefront_hero_headline: true,
+                        brand_primary_color: true,
+                    },
+                },
+            },
+        });
+        return rows.map((row) => this.toShopCard(row.tenant)).filter((card): card is ShopCard => card !== null);
+    }
+
+    /**
+     * Discover: tenants who opted into the customer-app directory.
+     * Optional `q` matches name or shop code, case-insensitive, capped at 100.
+     */
+    async listDirectory(q?: string): Promise<ShopCard[]> {
+        const query = q?.trim();
+        const tenants = await this.db.tenant.findMany({
+            where: {
+                storefront_enabled: true,
+                storefront_listed: true,
+                deleted_at: null,
+                storefront_slug: { not: null },
+                ...(query
+                    ? {
+                          OR: [
+                              { name: { contains: query, mode: 'insensitive' as const } },
+                              { storefront_slug: { contains: query, mode: 'insensitive' as const } },
+                          ],
+                      }
+                    : {}),
+            },
+            take: 100,
+            orderBy: { name: 'asc' },
+            select: {
+                storefront_slug: true,
+                name: true,
+                storefront_logo: true,
+                storefront_hero_headline: true,
+                brand_primary_color: true,
+            },
+        });
+        return tenants.map((tenant) => this.toShopCard(tenant)).filter((card): card is ShopCard => card !== null);
+    }
+
+    /**
+     * Enter a shop by code. Listed is not required — anyone with an enabled
+     * slug gets a storefront session. Reuses the same Customer claim rules as
+     * website Google/mobile sign-in.
+     */
+    async enterShop(slug: string, userId: string) {
+        const tenant = await this.findEnabledTenant(slug);
+        const user = await this.db.user.findUnique({ where: { id: userId } });
+        if (!user) throw new NotFoundException('User not found');
+
+        const { customer } = await this.resolveCustomerForIdentity(tenant.id, user, {
+            name: user.name ?? user.email,
+            email: user.email,
+            emailVerified: Boolean(user.google_id) || Boolean(user.email_verified_at),
+            phone: user.mobile,
+            phoneVerified: Boolean(user.mobile),
+        });
+
+        return this.issueCustomerAuthResponse(user, customer, tenant.id);
     }
 
     async getCustomerProfile(slug: string, userId: string, tokenTenantId?: string | null) {
