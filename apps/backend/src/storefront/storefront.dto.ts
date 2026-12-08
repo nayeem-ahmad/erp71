@@ -217,6 +217,9 @@ export class StorefrontSettingsDto {
     storefront_enabled?: boolean;
 
     @IsOptional()
+    storefront_listed?: boolean;
+
+    @IsOptional()
     @IsString()
     storefront_banner?: string;
 

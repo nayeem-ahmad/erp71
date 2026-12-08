@@ -900,6 +900,7 @@ model Tenant {
   created_at                DateTime @default(now())
   storefront_slug           String?  @unique
   storefront_enabled        Boolean  @default(false)
+  storefront_listed         Boolean  @default(false)
   /// The branch the online storefront belongs to — its customers and orders.
   /// Created on first need (`OnlineBranchService`); null until then. A plain
   /// column rather than a relation: Tenant and Store already share one, and
