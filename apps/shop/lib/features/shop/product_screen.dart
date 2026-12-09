@@ -21,6 +21,7 @@ class ProductScreen extends ConsumerStatefulWidget {
 class _ProductScreenState extends ConsumerState<ProductScreen> {
   StorefrontProduct? _product;
   String? _selectedId;
+  int _qty = 1;
   bool _loading = true;
   Object? _error;
 
@@ -69,11 +70,18 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
     return null;
   }
 
+  int? get _maxQty {
+    final shop = _shop;
+    final id = _selected?.id ?? _product?.id;
+    if (shop == null || id == null) return null;
+    return shop.findProduct(id)?.stockQuantity;
+  }
+
   Future<void> _add() async {
     final product = _product;
     if (product == null) return;
     final id = _selected?.id ?? product.id;
-    await ref.read(cartControllerProvider.notifier).add(id);
+    await ref.read(cartControllerProvider.notifier).add(id, quantity: _qty);
   }
 
   @override
@@ -100,14 +108,28 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
               children: [
-                Text(
-                  product?.name ?? '',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  formatBDT(price),
-                  style: Theme.of(context).textTheme.titleMedium,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ProductPhoto(url: product?.imageUrl, size: 120),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            product?.name ?? '',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            formatBDT(price),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
                 if (product?.description != null) ...[
                   const SizedBox(height: 12),
@@ -126,11 +148,25 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
                       ),
                       enabled: variant.inStock,
                       onTap: variant.inStock
-                          ? () => setState(() => _selectedId = variant.id)
+                          ? () => setState(() {
+                              _selectedId = variant.id;
+                              final max = _shop
+                                  ?.findProduct(variant.id)
+                                  ?.stockQuantity;
+                              if (max != null && max > 0 && _qty > max) {
+                                _qty = max;
+                              }
+                            })
                           : null,
                     ),
                 ],
                 const SizedBox(height: 16),
+                QtyStepper(
+                  value: _qty,
+                  max: _maxQty,
+                  onChanged: (value) => setState(() => _qty = value),
+                ),
+                const SizedBox(height: 8),
                 FilledButton(
                   onPressed: inStock ? _add : null,
                   child: Text(inStock ? 'Add to cart' : 'Out of stock'),

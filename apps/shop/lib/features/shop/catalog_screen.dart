@@ -67,14 +67,18 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     }
   }
 
-  Future<void> _add(CatalogProduct product) async {
+  Future<void> _add(CatalogProduct product, int quantity) async {
     if (product.isFamily) {
       final variant = await pickVariant(context, product.variants);
       if (variant == null || !mounted) return;
-      await ref.read(cartControllerProvider.notifier).add(variant.id);
+      await ref
+          .read(cartControllerProvider.notifier)
+          .add(variant.id, quantity: quantity);
       return;
     }
-    await ref.read(cartControllerProvider.notifier).add(product.id);
+    await ref
+        .read(cartControllerProvider.notifier)
+        .add(product.id, quantity: quantity);
   }
 
   @override
@@ -127,7 +131,9 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                     _ProductCard(
                       slug: widget.slug,
                       product: product,
-                      onAdd: product.inStock ? () => _add(product) : null,
+                      onAdd: product.inStock
+                          ? (qty) => _add(product, qty)
+                          : null,
                     ),
                     const SizedBox(height: 8),
                   ],
@@ -137,53 +143,80 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   }
 }
 
-class _ProductCard extends StatelessWidget {
+class _ProductCard extends StatefulWidget {
   const _ProductCard({required this.slug, required this.product, this.onAdd});
 
   final String slug;
   final CatalogProduct product;
-  final VoidCallback? onAdd;
+  final Future<void> Function(int quantity)? onAdd;
+
+  @override
+  State<_ProductCard> createState() => _ProductCardState();
+}
+
+class _ProductCardState extends State<_ProductCard> {
+  int _qty = 1;
 
   @override
   Widget build(BuildContext context) {
+    final product = widget.product;
     final price = product.priceVaries
         ? 'From ${formatBDT(product.sellingPrice)}'
         : formatBDT(product.sellingPrice);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (product.groupName != null)
-              Text(
-                product.groupName!,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            InkWell(
-              onTap: () => context.push('/shop/$slug/p/${product.id}'),
-              child: Text(
-                product.name,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(price, style: Theme.of(context).textTheme.bodyMedium),
-            if (product.isFamily)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  '${product.variants.length} options',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: onAdd,
-              child: Text(
-                product.inStock
-                    ? (product.isFamily ? 'Choose options' : 'Add to cart')
-                    : 'Out of stock',
+            ProductPhoto(url: product.imageUrl),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (product.groupName != null)
+                    Text(
+                      product.groupName!,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  InkWell(
+                    onTap: () =>
+                        context.push('/shop/${widget.slug}/p/${product.id}'),
+                    child: Text(
+                      product.name,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(price, style: Theme.of(context).textTheme.bodyMedium),
+                  if (product.isFamily)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        '${product.variants.length} options',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  if (widget.onAdd != null)
+                    QtyStepper(
+                      value: _qty,
+                      max: product.stockQuantity,
+                      onChanged: (value) => setState(() => _qty = value),
+                    ),
+                  FilledButton(
+                    onPressed: widget.onAdd == null
+                        ? null
+                        : () => widget.onAdd!(_qty),
+                    child: Text(
+                      product.inStock
+                          ? (product.isFamily
+                                ? 'Choose options'
+                                : 'Add to cart')
+                          : 'Out of stock',
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
