@@ -152,6 +152,8 @@ class _CartLineTile extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
+            ProductPhoto(url: product?.imageUrl, size: 64),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

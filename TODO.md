@@ -2299,6 +2299,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **ERP71 Shop catalog: square product photo and qty on add** — square `ProductPhoto` on the left of catalog, product, and cart rows (placeholder when `image_url` is empty); `QtyStepper` on add (default 1, capped at stock). Checkout still posts qty 1 if the stepper is left alone. Widget tests at 360×780. — done 2026-12-09
+
 - [x] **ERP71 Shop Android testers via Firebase App Distribution** — `apps/shop/scripts/distribute-android.sh` signs with the staff upload key (`com.erp71.shop`, Firebase app `1:31523003932:android:24bee388450e7abbdd09d9`) and sends to the `pilot` group. — done 2026-12-09
 
 - [x] **ERP71 Shop v1: catalog, cart, COD checkout, account** — native catalog from `GET /storefront/:slug` (`all_products`, client-side name filter, family variant picker), device cart keyed by slug, COD `POST /storefront/:slug/orders` with the storefront Bearer (no `pointsToRedeem`, no WebView/gateways), confirmation `storefrontOrderRef`, account profile/orders/`POST /shopper/auth/logout`, silent re-enter on storefront 401. Widget tests at 360×780. — done 2026-12-09
