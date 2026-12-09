@@ -37,6 +37,7 @@ const mockSettings = {
     storefront_hero_headline: 'Welcome to My Store',
     storefront_logo: 'https://example.com/logo.png',
     storefront_logo_show_name: true,
+    storefront_listed: false,
 };
 
 function getFetchWithAuth() {
@@ -114,8 +115,79 @@ describe('StorefrontSettingsPage', () => {
     it('shows store slug label', async () => {
         render(<StorefrontSettingsPage />);
         await waitFor(() => {
-            expect(screen.getByText('Store Slug')).toBeInTheDocument();
+            expect(screen.getByText('Shop code')).toBeInTheDocument();
         });
+    });
+
+    it('labels the slug field Shop code', async () => {
+        render(<StorefrontSettingsPage />);
+        await waitFor(() => {
+            expect(screen.getByLabelText('Shop code')).toBeInTheDocument();
+        });
+    });
+
+    it('renders Show in the customer app switch from storefront_listed', async () => {
+        getFetchWithAuth().mockResolvedValue({ ...mockSettings, storefront_listed: true });
+
+        render(<StorefrontSettingsPage />);
+        await waitFor(() => {
+            expect(
+                screen.getByRole('switch', { name: 'Show in the customer app' }),
+            ).toBeInTheDocument();
+        });
+        expect(screen.getByRole('switch', { name: 'Show in the customer app' })).toHaveAttribute(
+            'aria-checked',
+            'true',
+        );
+        expect(screen.getByRole('switch', { name: 'Show in the customer app' })).not.toBeDisabled();
+        expect(screen.getByText('Show in the customer app')).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                'Signed-in customers can find this shop in ERP71 Shop. Anyone with the code can still enter it.',
+            ),
+        ).toBeInTheDocument();
+    });
+
+    it('PATCHes storefront_listed with the slug', async () => {
+        const fetchWithAuth = getFetchWithAuth();
+        fetchWithAuth.mockResolvedValueOnce(mockSettings).mockResolvedValueOnce({
+            ...mockSettings,
+            storefront_listed: true,
+        });
+
+        render(<StorefrontSettingsPage />);
+        await waitFor(() =>
+            screen.getByRole('switch', { name: 'Show in the customer app' }),
+        );
+        fireEvent.click(screen.getByRole('switch', { name: 'Show in the customer app' }));
+        fireEvent.click(screen.getByRole('button', { name: /save/i }));
+
+        await waitFor(() => {
+            expect(fetchWithAuth).toHaveBeenCalledWith(
+                '/tenants/storefront-settings',
+                expect.objectContaining({
+                    method: 'PATCH',
+                    body: expect.stringContaining('"storefront_listed":true'),
+                }),
+            );
+        });
+        expect(fetchWithAuth).toHaveBeenCalledWith(
+            '/tenants/storefront-settings',
+            expect.objectContaining({
+                body: expect.stringContaining('"storefront_slug":"my-store"'),
+            }),
+        );
+    });
+
+    it('disables the listed switch when the slug is empty', async () => {
+        getFetchWithAuth().mockResolvedValue({ ...mockSettings, storefront_slug: null });
+
+        render(<StorefrontSettingsPage />);
+        await waitFor(() =>
+            screen.getByRole('switch', { name: 'Show in the customer app' }),
+        );
+
+        expect(screen.getByRole('switch', { name: 'Show in the customer app' })).toBeDisabled();
     });
 
     it('shows hero headline label', async () => {

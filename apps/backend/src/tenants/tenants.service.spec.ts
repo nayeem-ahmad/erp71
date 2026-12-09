@@ -174,6 +174,28 @@ describe('TenantsService', () => {
         });
     });
 
+    describe('storefront_listed', () => {
+        it('round-trips storefront_listed on PATCH', async () => {
+            db.tenant.update.mockResolvedValue({});
+
+            await service.updateStorefrontSettings('tenant-1', { storefront_listed: true } as never);
+
+            expect(db.tenant.update).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({ storefront_listed: true }),
+                }),
+            );
+        });
+
+        it('does not require premiumStorefront to set storefront_listed', async () => {
+            db.tenant.update.mockResolvedValue({});
+
+            await service.updateStorefrontSettings('tenant-1', { storefront_listed: true } as never);
+
+            expect(planEntitlements.assertEntitlement).not.toHaveBeenCalled();
+        });
+    });
+
     it('returns tenant localization settings', async () => {
         db.tenant.findUnique.mockResolvedValue({
             default_locale: 'bn',

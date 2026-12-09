@@ -49,6 +49,7 @@ const PURPOSE_GUARDS = new Set([
     'RefereeGuard',
     'EmployeeGuard',
     'StorefrontCustomerGuard',
+    'ShopperGuard',
     'CareersJwtGuard',
     'JobSeekerGuard',
     'MetricsTokenGuard',

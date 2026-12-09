@@ -36,6 +36,7 @@ interface StorefrontSettings {
     storefront_logo: string | null;
     storefront_logo_show_name: boolean;
     storefront_order_sms: boolean;
+    storefront_listed: boolean;
 }
 
 export default function StorefrontSettingsPage() {
@@ -51,6 +52,7 @@ export default function StorefrontSettingsPage() {
     const [logo, setLogo] = useState('');
     const [logoShowName, setLogoShowName] = useState(true);
     const [orderSms, setOrderSms] = useState(false);
+    const [listed, setListed] = useState(false);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
     const [saveSuccess, setSaveSuccess] = useState(false);
@@ -66,6 +68,7 @@ export default function StorefrontSettingsPage() {
                 setLogo(data.storefront_logo || '');
                 setLogoShowName(data.storefront_logo_show_name ?? true);
                 setOrderSms(data.storefront_order_sms ?? false);
+                setListed(data.storefront_listed ?? false);
             })
             .catch((err) => console.error('Failed to load settings', err))
             .finally(() => setLoading(false));
@@ -90,6 +93,7 @@ export default function StorefrontSettingsPage() {
                     storefront_logo: logo.trim() || null,
                     storefront_logo_show_name: logoShowName,
                     storefront_order_sms: orderSms,
+                    storefront_listed: listed,
                 }),
             });
             setSlug(updated.storefront_slug || '');
@@ -100,6 +104,7 @@ export default function StorefrontSettingsPage() {
             setLogo(updated.storefront_logo || '');
             setLogoShowName(updated.storefront_logo_show_name ?? true);
             setOrderSms(updated.storefront_order_sms ?? false);
+            setListed(updated.storefront_listed ?? false);
             setSaveSuccess(true);
             setTimeout(() => setSaveSuccess(false), 3000);
         } catch (err: any) {
@@ -238,6 +243,24 @@ export default function StorefrontSettingsPage() {
                                             />
                                         </div>
                                     </Field>
+
+                                    {/* Same as Enable: Switch is a button, so
+                                        the row is a div and the switch names
+                                        itself. Disabled with no shop code —
+                                        Discover needs a slug. */}
+                                    <div className="flex min-h-touch items-center justify-between gap-4 border-t border-gray-100 pt-3">
+                                        <div>
+                                            <p className="text-sm font-medium text-gray-900">{m.listed.title}</p>
+                                            <p className="text-xs text-gray-500">{m.listed.hint}</p>
+                                        </div>
+                                        <Switch
+                                            id="storefront-listed"
+                                            checked={listed}
+                                            onCheckedChange={setListed}
+                                            disabled={!slug.trim()}
+                                            aria-label={m.listed.toggleAria}
+                                        />
+                                    </div>
 
                                     {/* One line where a 56px callout box used
                                         to be — the address is worth showing,

@@ -197,10 +197,15 @@ export const storefrontMessages = {
                     toggleAria: "স্টোরফ্রন্ট টগল",
                 },
                 slug: {
-                    label: "স্টোর স্লাগ",
+                    label: "দোকানের কোড",
                     prefix: "/store/",
                     placeholder: "my-store",
                     hint: "শুধু ছোট হাতের অক্ষর, সংখ্যা, হাইফেন। সর্বোচ্চ ৫০ অক্ষর।",
+                },
+                listed: {
+                    title: "কাস্টমার অ্যাপে দেখান",
+                    hint: "সাইন-ইন করা গ্রাহকরা ERP71 Shop-এ এই দোকান খুঁজে পাবেন। কোড থাকলে যে কেউ এখনও প্রবেশ করতে পারবেন।",
+                    toggleAria: "কাস্টমার অ্যাপে দেখান",
                 },
                 publicUrl: {
                     label: "পাবলিক URL",

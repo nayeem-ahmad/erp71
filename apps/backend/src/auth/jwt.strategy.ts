@@ -3,7 +3,12 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { DatabaseService } from '../database/database.service';
 import { AuthCacheService } from '../database/auth-cache.service';
-import { AUTH_SCOPE_APPLICANT, AUTH_SCOPE_STOREFRONT, resolveAuthScope } from './token-scope';
+import {
+    AUTH_SCOPE_APPLICANT,
+    AUTH_SCOPE_SHOPPER,
+    AUTH_SCOPE_STOREFRONT,
+    resolveAuthScope,
+} from './token-scope';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -48,9 +53,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         const scope = resolveAuthScope(payload.scope);
 
         // Reject tokens issued before a password change or logout. The three
-        // surfaces revoke independently: `tv` tracks the ERP app, `stv` the
-        // storefront customer portal, `atv` the careers portal.
-        if (scope === AUTH_SCOPE_STOREFRONT) {
+        // version counters revoke independently: `tv` tracks the ERP app, `stv`
+        // the storefront customer portal and the Shop app, `atv` the careers
+        // portal. Shopper tokens share `stv` with storefront so a shop logout
+        // ends both, and they carry no tenant claim.
+        if (scope === AUTH_SCOPE_STOREFRONT || scope === AUTH_SCOPE_SHOPPER) {
             if (payload.stv !== undefined && payload.stv !== user.storefront_token_version) {
                 throw new UnauthorizedException('Session invalidated');
             }
