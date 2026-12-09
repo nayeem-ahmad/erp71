@@ -13,6 +13,7 @@ import { JwtStrategy } from './jwt.strategy';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { OptionalJwtAuthGuard } from './optional-jwt-auth.guard';
 import { StorefrontCustomerGuard } from './storefront-customer.guard';
+import { ShopperGuard } from './shopper.guard';
 import { ApiKeyStrategy } from './api-key.strategy';
 import { ApiKeyGuard } from './api-key.guard';
 import { CombinedAuthGuard } from './combined-auth.guard';
@@ -42,6 +43,7 @@ import { FirebaseTokenService } from './firebase-token.service';
         JwtAuthGuard,
         OptionalJwtAuthGuard,
         StorefrontCustomerGuard,
+        ShopperGuard,
         ApiKeyStrategy,
         ApiKeyGuard,
         CombinedAuthGuard,
@@ -58,6 +60,7 @@ import { FirebaseTokenService } from './firebase-token.service';
         JwtAuthGuard,
         OptionalJwtAuthGuard,
         StorefrontCustomerGuard,
+        ShopperGuard,
         ApiKeyGuard,
         CombinedAuthGuard,
         PlatformAdminGuard,

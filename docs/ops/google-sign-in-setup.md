@@ -59,6 +59,26 @@ Restart the backend. That is the whole configuration:
   each platform gets its own client id under the same Google project, and tokens
   from any of them are accepted.
 
+## Native apps (staff and ERP71 Shop)
+
+The phones ask Google for an ID token addressed to the **web** OAuth client
+above (`serverClientId`). That is the same audience the backend already
+accepts. What each native app still needs is its own OAuth client in the
+**same Google Cloud project** (APIs & Services → Credentials → Create
+credentials → OAuth client ID):
+
+| App | Platform | Client type | What to enter |
+|-----|----------|-------------|---------------|
+| Staff (`apps/mobile`) | Android | Android | Package `com.erp71.app` and the SHA-1 of the signing key |
+| Staff | iOS | iOS | Bundle ID `com.erp71.app` |
+| ERP71 Shop (`apps/shop`) | Android | Android | Package `com.erp71.shop` and the SHA-1 of the signing key |
+| ERP71 Shop | iOS | iOS | Bundle ID `com.erp71.shop` |
+
+Android matches the app by package and signature; nothing goes in the app.
+iOS needs the client ID and its reversed form in the Xcode config. The web
+client stays first in `GOOGLE_CLIENT_ID` so `/auth/google/config` (and the
+shopper equivalent) still hands it out as `serverClientId`.
+
 ## 3. Verify
 
 ```bash

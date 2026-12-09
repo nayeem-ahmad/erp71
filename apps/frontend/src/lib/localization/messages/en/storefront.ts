@@ -197,10 +197,15 @@ export const storefrontMessages = {
                 toggleAria: 'Toggle storefront',
             },
             slug: {
-                label: 'Store Slug',
+                label: 'Shop code',
                 prefix: '/store/',
                 placeholder: 'my-store',
                 hint: 'Lowercase letters, numbers, hyphens only. Max 50 characters.',
+            },
+            listed: {
+                title: 'Show in the customer app',
+                hint: 'Signed-in customers can find this shop in ERP71 Shop. Anyone with the code can still enter it.',
+                toggleAria: 'Show in the customer app',
             },
             publicUrl: {
                 label: 'Public URL',

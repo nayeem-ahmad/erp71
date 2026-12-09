@@ -202,6 +202,11 @@ export const storefrontMessages = {
                 placeholder: 'my-store',
                 hint: "صرف چھوٹے حروف، اعداد اور ہائفن۔ زیادہ سے زیادہ 50 حروف۔",
             },
+            listed: {
+                title: 'Show in the customer app',
+                hint: 'Signed-in customers can find this shop in ERP71 Shop. Anyone with the code can still enter it.',
+                toggleAria: 'Show in the customer app',
+            },
             publicUrl: {
                 label: "عوامی URL",
                 open: "دکان کھولیں",

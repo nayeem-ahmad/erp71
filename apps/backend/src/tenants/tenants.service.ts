@@ -71,6 +71,7 @@ export class TenantsService {
             const data: Record<string, string | boolean | null> = {};
             if (dto.storefront_slug !== undefined) data.storefront_slug = dto.storefront_slug || null;
             if (dto.storefront_enabled !== undefined) data.storefront_enabled = dto.storefront_enabled;
+            if (dto.storefront_listed !== undefined) data.storefront_listed = dto.storefront_listed;
             if (dto.storefront_banner !== undefined) data.storefront_banner = dto.storefront_banner || null;
             if (dto.storefront_hero_image !== undefined) data.storefront_hero_image = dto.storefront_hero_image || null;
             if (dto.storefront_hero_headline !== undefined) data.storefront_hero_headline = dto.storefront_hero_headline || null;
@@ -86,6 +87,7 @@ export class TenantsService {
                 name: true,
                 storefront_slug: true,
                 storefront_enabled: true,
+                storefront_listed: true,
                 storefront_banner: true,
                 storefront_hero_image: true,
                 storefront_hero_headline: true,
@@ -104,6 +106,7 @@ export class TenantsService {
                 name: true,
                 storefront_slug: true,
                 storefront_enabled: true,
+                storefront_listed: true,
                 storefront_banner: true,
                 storefront_hero_image: true,
                 storefront_hero_headline: true,

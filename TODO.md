@@ -1861,6 +1861,7 @@ A CRM-first tenant landed on `RetailDashboard` — sales, stock, top products �
 ---
 
 ## ROADMAP — Post-launch features
+- [ ] **ERP71 Shop (customer app)** — spec `docs/superpowers/specs/2026-12-09-storefront-shopper-app-design.md`. Remaining after v1: wallets via Custom Tab, push, Bangla, password, store listing.
 - [ ] **Sign71 neighbor (DocuSeal at `sign.erp71.com`).** Spec: `docs/superpowers/specs/2026-12-06-sign71-neighbor-design.md`. Plan: `docs/superpowers/plans/2026-12-06-sign71-neighbor.md`. Own repo `/opt/sign71`, Caddy neighbors, Tools → Sign opens the URL. Invite-only one-org desk; no SSO/API/embed in v1. Added 2026-12-06. Container and DB are up; public DNS `sign.erp71.com` A → `66.116.236.127` is still required before first admin and the envelope smoke.
 - [ ] **Sprint detail: saved named views, task type, and blocked/dependencies.** Added 2026-11-14 with the sprint filter row. The filters live in the URL, which is enough to share a view; a named view needs somewhere to store the name (localStorage is per browser, a shared view needs a table — no schema change was made). Task type was skipped because `ProjectTask` has no type; `ProjectType` belongs to the project. Blocked / dependencies was skipped because there is no dependency relation.
 - [x] **Meeting minutes module** — added 2026-10-30, built 2026-11-11. See COMPLETED.
@@ -2297,6 +2298,16 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 - [ ] **Note counter: link to the cashier session.** "Should be in the drawer" is typed by hand. Opening the counter from a cashier session (or the day report) with the expected cash filled in would make the over/short check one tap.
 
 ## COMPLETED
+
+- [x] **ERP71 Shop v1: catalog, cart, COD checkout, account** — native catalog from `GET /storefront/:slug` (`all_products`, client-side name filter, family variant picker), device cart keyed by slug, COD `POST /storefront/:slug/orders` with the storefront Bearer (no `pointsToRedeem`, no WebView/gateways), confirmation `storefrontOrderRef`, account profile/orders/`POST /shopper/auth/logout`, silent re-enter on storefront 401. Widget tests at 360×780. — done 2026-12-09
+
+- [x] **ERP71 Shop Home: My shops, Enter code, Discover** — signed-in Home lists My shops (`GET /shopper/me/shops`), Enter code (`POST /shopper/shops/:slug/enter` stores storefront token then `/shop/:slug`), and Discover (`GET /shopper/directory`, empty icon + “No shops to discover yet”). Overflow Sign out. `parseShopCode` trims/lowercases and extracts `/store/<slug>` from pasted URLs. Widget tests at 360×780. — done 2026-12-09
+
+- [x] **ERP71 Shop shopper Google/phone sign-in and login wall** — `POST /shopper/auth/google` `{ credential }`, phone + 2FA, token keys `shopper_access` / `storefront_access` / `storefront_slug`, no `/auth/refresh`. Signed-out may only be `/sign-in` and `/two-factor`. Stub Home AppBar `My shops`. Widget tests at 360×780 against an in-memory fake. Review: sign-in is a `SingleChildScrollView`; restore tests require a shopper Bearer on `GET /shopper/me`. — done 2026-12-09
+
+- [x] **ERP71 Shop Flutter scaffold and CI** (`apps/shop`, `com.erp71.shop`) — Flutter 3.47.5 project, `AppColors`/`AppRadius`/`kTouchTarget`, `formatBDT`, smoke test pumping `ShopApp`, `.github/workflows/shop.yml` (does not gate VPS deploy). — done 2026-12-09
+
+- [x] **Storefront settings: Shop code label and customer-app listing toggle** — slug field labelled Shop code; opt-in **Show in the customer app** Switch reads/PATCHes `storefront_listed` (default off); Switch disabled when the slug is empty; public URL unchanged. Copy in en + real bn; listed keys in all nine locales. — done 2026-12-09
 
 - [x] **Edit Lead can select/change Contact** — Edit Lead modal reuses `LeadContactPicker`. `PATCH /crm/leads/:id` accepts `contact_id` (`''` unlinks); a named contact wins over identity matching. The lead's own name/phone/email are not overwritten. — done 2026-12-07
 

@@ -202,6 +202,11 @@ export const storefrontMessages = {
                     placeholder: "kedai-saya",
                     hint: "Huruf kecil, nombor, sengkang sahaja. Maksimum 50 aksara.",
                 },
+                listed: {
+                    title: 'Show in the customer app',
+                    hint: 'Signed-in customers can find this shop in ERP71 Shop. Anyone with the code can still enter it.',
+                    toggleAria: 'Show in the customer app',
+                },
                 publicUrl: {
                     label: "URL Awam",
                     open: "Buka kedai",

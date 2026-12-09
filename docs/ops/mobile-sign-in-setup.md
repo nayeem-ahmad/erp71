@@ -42,7 +42,13 @@ only the signed ID token that Firebase issues once the code is accepted.
    flow can be exercised end to end without spending SMS quota.
 5. **Project settings → General → Your apps** — if there is no Web app yet, add
    one ("Web", no hosting needed). Copy the `apiKey` and `projectId` from the
-   config snippet it shows.
+   config snippet it shows. Add native apps in the same project for each
+   Flutter package that will use phone sign-in:
+
+   | App | Android package | iOS bundle |
+   |-----|-----------------|------------|
+   | Staff (`apps/mobile`) | `com.erp71.app` | `com.erp71.app` |
+   | ERP71 Shop (`apps/shop`) | `com.erp71.shop` | `com.erp71.shop` |
 
 > The SMS quota on the Spark (free) plan is limited and Firebase throttles
 > aggressively per number and per IP. Check the quota before a launch that

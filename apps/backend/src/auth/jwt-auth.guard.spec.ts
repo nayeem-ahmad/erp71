@@ -88,6 +88,14 @@ describe('JwtAuthGuard', () => {
             );
         });
 
+        it('rejects a shopper token', () => {
+            const user = { userId: 'user-1', scope: 'shopper' };
+            expect(() => guard.handleRequest(null, user, null, null)).toThrow(UnauthorizedException);
+            expect(() => guard.handleRequest(null, user, null, null)).toThrow(
+                'This session is not valid for the application API',
+            );
+        });
+
         it('still rejects an unauthenticated request', () => {
             expect(() => guard.handleRequest(null, null, null, null)).toThrow(UnauthorizedException);
         });

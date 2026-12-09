@@ -25,7 +25,7 @@ import { TotpService } from '../auth/totp.service';
 import { GoogleProfile, GoogleTokenService } from '../auth/google-token.service';
 import { FirebasePhoneProfile, FirebaseTokenService } from '../auth/firebase-token.service';
 import { applyVerifiedMobileIdentity } from '../auth/verified-mobile.util';
-import { AUTH_SCOPE_STOREFRONT } from '../auth/token-scope';
+import { AUTH_SCOPE_SHOPPER, AUTH_SCOPE_STOREFRONT } from '../auth/token-scope';
 import { StorefrontPagesService } from '../storefront-pages/storefront-pages.service';
 import { PasswordResetService } from '../password-reset/password-reset.service';
 import { EmailService } from '../email/email.service';
@@ -78,6 +78,16 @@ export function generateWebCustomerCode(): string {
 }
 
 import { OnlineBranchService } from '../stores/online-branch.service';
+
+/** Public shop card for My shops / Discover. No tenant ids, emails, or phones. */
+export type ShopCard = {
+    slug: string;
+    name: string;
+    storefront_logo: string | null;
+    storefront_hero_headline: string | null;
+    brand_primary_color: string | null;
+};
+
 /** An order as the notifications read it: its own row plus each line's product name. */
 type NotifiableOrder = {
     id: string;
@@ -1082,6 +1092,181 @@ export class StorefrontService {
             }
         }
         return { success: true };
+    }
+
+    /**
+     * Shop-app Google sign-in. Resolves the User only — no shop, no Customer.
+     * Entering a slug later is what claims that tenant's record.
+     */
+    async shopperGoogleSignIn(dto: CustomerGoogleSignInDto) {
+        const profile = await this.google.verifyIdToken(dto.credential);
+        const { user } = await this.resolveUserForGoogle(profile);
+
+        if (this.totp.isEnabled(user.totp_secret)) {
+            return { requires_2fa: true, user_id: user.id };
+        }
+
+        return this.issueShopperAuthResponse(user);
+    }
+
+    /**
+     * Shop-app mobile sign-in. Same three-case User resolution as the website
+     * button, including `{ requires_signup, mobile }` when the number is new
+     * and no email has been supplied yet.
+     */
+    async shopperMobileSignIn(dto: CustomerMobileSignInDto) {
+        const profile = await this.firebase.verifyPhoneIdToken(dto.idToken);
+        const resolved = await this.resolveUserForVerifiedMobile(profile, dto);
+        if ('requires_signup' in resolved) return resolved;
+
+        const { user } = resolved;
+        if (this.totp.isEnabled(user.totp_secret)) {
+            return { requires_2fa: true, user_id: user.id };
+        }
+
+        return this.issueShopperAuthResponse(user);
+    }
+
+    /** Second leg of a 2FA shopper login: exchange a TOTP code for the session. */
+    async completeShopperTwoFactorLogin(userId: string, code: string) {
+        const user = await this.db.user.findUnique({ where: { id: userId } });
+        if (!user) {
+            throw new UnauthorizedException('Invalid credentials');
+        }
+
+        await this.totp.verifyTotpForLogin(userId, code);
+        return this.issueShopperAuthResponse(user);
+    }
+
+    async getShopperMe(userId: string) {
+        const user = await this.db.user.findUnique({
+            where: { id: userId },
+            select: { id: true, email: true, name: true },
+        });
+        if (!user) throw new NotFoundException('User not found');
+
+        return { user: { id: user.id, email: user.email, name: user.name } };
+    }
+
+    issueShopperAuthResponse(user: any) {
+        const payload = {
+            sub: user.id,
+            email: user.email,
+            stv: user.storefront_token_version ?? 0,
+            scope: AUTH_SCOPE_SHOPPER,
+        };
+        return {
+            access_token: this.jwtService.sign(payload, { expiresIn: '30d' }),
+            user: {
+                id: user.id,
+                email: user.email,
+                name: user.name,
+            },
+        };
+    }
+
+    /** Public shop card. No tenant ids, emails, or phones. */
+    private toShopCard(tenant: {
+        storefront_slug: string | null;
+        name: string;
+        storefront_logo: string | null;
+        storefront_hero_headline: string | null;
+        brand_primary_color: string | null;
+    }): ShopCard | null {
+        if (!tenant.storefront_slug) return null;
+        return {
+            slug: tenant.storefront_slug,
+            name: tenant.name,
+            storefront_logo: tenant.storefront_logo,
+            storefront_hero_headline: tenant.storefront_hero_headline,
+            brand_primary_color: tenant.brand_primary_color,
+        };
+    }
+
+    /**
+     * My shops: every enabled storefront this user already has a Customer row
+     * at, listed or not. Discover is the opt-in list.
+     */
+    async listMyShops(userId: string): Promise<ShopCard[]> {
+        const rows = await this.db.customer.findMany({
+            where: {
+                user_id: userId,
+                deleted_at: null,
+                tenant: {
+                    storefront_enabled: true,
+                    deleted_at: null,
+                    storefront_slug: { not: null },
+                },
+            },
+            orderBy: { tenant: { name: 'asc' } },
+            select: {
+                tenant: {
+                    select: {
+                        storefront_slug: true,
+                        name: true,
+                        storefront_logo: true,
+                        storefront_hero_headline: true,
+                        brand_primary_color: true,
+                    },
+                },
+            },
+        });
+        return rows.map((row) => this.toShopCard(row.tenant)).filter((card): card is ShopCard => card !== null);
+    }
+
+    /**
+     * Discover: tenants who opted into the customer-app directory.
+     * Optional `q` matches name or shop code, case-insensitive, capped at 100.
+     */
+    async listDirectory(q?: string): Promise<ShopCard[]> {
+        const query = q?.trim();
+        const tenants = await this.db.tenant.findMany({
+            where: {
+                storefront_enabled: true,
+                storefront_listed: true,
+                deleted_at: null,
+                storefront_slug: { not: null },
+                ...(query
+                    ? {
+                          OR: [
+                              { name: { contains: query, mode: 'insensitive' as const } },
+                              { storefront_slug: { contains: query, mode: 'insensitive' as const } },
+                          ],
+                      }
+                    : {}),
+            },
+            take: 100,
+            orderBy: { name: 'asc' },
+            select: {
+                storefront_slug: true,
+                name: true,
+                storefront_logo: true,
+                storefront_hero_headline: true,
+                brand_primary_color: true,
+            },
+        });
+        return tenants.map((tenant) => this.toShopCard(tenant)).filter((card): card is ShopCard => card !== null);
+    }
+
+    /**
+     * Enter a shop by code. Listed is not required — anyone with an enabled
+     * slug gets a storefront session. Reuses the same Customer claim rules as
+     * website Google/mobile sign-in.
+     */
+    async enterShop(slug: string, userId: string) {
+        const tenant = await this.findEnabledTenant(slug);
+        const user = await this.db.user.findUnique({ where: { id: userId } });
+        if (!user) throw new NotFoundException('User not found');
+
+        const { customer } = await this.resolveCustomerForIdentity(tenant.id, user, {
+            name: user.name ?? user.email,
+            email: user.email,
+            emailVerified: Boolean(user.google_id) || Boolean(user.email_verified_at),
+            phone: user.mobile,
+            phoneVerified: Boolean(user.mobile),
+        });
+
+        return this.issueCustomerAuthResponse(user, customer, tenant.id);
     }
 
     async getCustomerProfile(slug: string, userId: string, tokenTenantId?: string | null) {

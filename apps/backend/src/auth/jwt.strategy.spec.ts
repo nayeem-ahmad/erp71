@@ -134,4 +134,30 @@ describe('JwtStrategy', () => {
             ).resolves.toBeDefined();
         });
     });
+
+    describe('shopper tokens', () => {
+        it('accepts a matching storefront_token_version and does not carry a tenant claim', async () => {
+            const result = await strategy.validate({
+                sub: 'user-1',
+                stv: 2,
+                scope: 'shopper',
+                tid: 'tenant-1',
+            });
+            expect(result).toMatchObject({ scope: 'shopper', storefrontTenantId: null });
+        });
+
+        it('rejects a stale storefront_token_version', async () => {
+            await expect(
+                strategy.validate({ sub: 'user-1', stv: 1, scope: 'shopper' }),
+            ).rejects.toThrow('Session invalidated');
+        });
+
+        it('is unaffected by an app logout bumping token_version', async () => {
+            db.user.findUnique.mockResolvedValue({ ...user, token_version: 99 });
+            await expect(
+                strategy.validate({ sub: 'user-1', stv: 2, scope: 'shopper' }),
+            ).resolves.toBeDefined();
+        });
+    });
 });
+
