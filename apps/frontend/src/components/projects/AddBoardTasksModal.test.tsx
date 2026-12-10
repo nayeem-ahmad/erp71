@@ -6,7 +6,16 @@ import AddBoardTasksModal from './AddBoardTasksModal';
 import { api } from '@/lib/api';
 
 jest.mock('@/lib/api', () => ({
-    api: { getProjects: jest.fn(), getProjectTasks: jest.fn(), addBoardTasks: jest.fn() },
+    api: {
+        getProjects: jest.fn(),
+        getProjectTasks: jest.fn(),
+        addBoardTasks: jest.fn(),
+        getMe: jest.fn(),
+        getSprints: jest.fn(),
+        getProjectLabels: jest.fn(),
+        getProjectTaskAssignees: jest.fn(),
+        getProjectStories: jest.fn(),
+    },
 }));
 
 describe('AddBoardTasksModal', () => {
@@ -22,11 +31,44 @@ describe('AddBoardTasksModal', () => {
         });
         (api.getProjectTasks as jest.Mock).mockReset().mockResolvedValue({
             items: [
-                { id: 'k1', title: 'Fix login', project: { id: 'p1', code: 'ALP', name: 'Alpha' } },
-                { id: 'k2', title: 'Ship docs', project: { id: 'p2', code: 'BET', name: 'Beta' } },
+                {
+                    id: 'k1',
+                    title: 'Fix login',
+                    priority: 'HIGH',
+                    due_date: '2026-12-12',
+                    project: { id: 'p1', code: 'ALP', name: 'Alpha' },
+                    status: { id: 's1', name: 'To do', category: 'TODO' },
+                    assignee: { id: 'user-9', name: 'Karim', email: 'karim@acme.test' },
+                    sprint: { id: 'sp5', name: 'Sprint 5', status: 'PLANNED' },
+                    labels: [{ label: { id: 'l1', name: 'Bug', color: 'RED' } }],
+                },
+                {
+                    id: 'k2',
+                    title: 'Ship docs',
+                    priority: 'LOW',
+                    project: { id: 'p2', code: 'BET', name: 'Beta' },
+                    status: { id: 's2', name: 'In progress', category: 'IN_PROGRESS' },
+                    assigneeEmployee: { id: 'emp-3', name: 'Rahim Uddin' },
+                },
             ],
         });
         (api.addBoardTasks as jest.Mock).mockReset().mockResolvedValue({});
+        (api.getMe as jest.Mock).mockReset().mockResolvedValue({ id: 'user-me', tenants: [] });
+        (api.getSprints as jest.Mock).mockReset().mockResolvedValue([
+            { id: 'sp5', name: 'Sprint 5', status: 'PLANNED' },
+            { id: 'sp3', name: 'Sprint 3', status: 'COMPLETED' },
+        ]);
+        (api.getProjectLabels as jest.Mock).mockReset().mockResolvedValue([
+            { id: 'l1', name: 'Bug', color: 'RED' },
+            { id: 'l2', name: 'Client waiting', color: 'BLUE' },
+        ]);
+        (api.getProjectTaskAssignees as jest.Mock).mockReset().mockResolvedValue([
+            { key: 'user:user-9', name: 'Karim' },
+            { key: 'employee:emp-3', name: 'Rahim Uddin' },
+        ]);
+        (api.getProjectStories as jest.Mock).mockReset().mockResolvedValue([
+            { id: 'st1', code: 'US-1', title: 'Checkout' },
+        ]);
     });
 
     it('lists tasks from more than one project together', async () => {
@@ -53,7 +95,8 @@ describe('AddBoardTasksModal', () => {
         render(<AddBoardTasksModal boardId="b1" onClose={jest.fn()} onAdded={jest.fn()} />);
         await screen.findByText('Fix login');
 
-        fireEvent.change(screen.getByLabelText(/project/i), { target: { value: 'p2' } });
+        fireEvent.click(screen.getByRole('button', { name: /^Project$/ }));
+        fireEvent.click(screen.getByRole('checkbox', { name: /BET · Beta/ }));
 
         await waitFor(() =>
             expect(api.getProjectTasks).toHaveBeenLastCalledWith(
@@ -86,7 +129,8 @@ describe('AddBoardTasksModal', () => {
 
         fireEvent.click(screen.getByRole('checkbox', { name: /fix login/i }));
 
-        fireEvent.change(screen.getByLabelText(/project/i), { target: { value: 'p2' } });
+        fireEvent.click(screen.getByRole('button', { name: /^Project$/ }));
+        fireEvent.click(screen.getByRole('checkbox', { name: /BET · Beta/ }));
 
         // The filtered view no longer shows "Fix login" at all.
         await waitFor(() => expect(screen.queryByText('Fix login')).not.toBeInTheDocument());
@@ -342,5 +386,71 @@ describe('AddBoardTasksModal', () => {
         // k1 was picked before the search narrowed it out of view; submitting
         // without re-selecting anything must still include it.
         await waitFor(() => expect(api.addBoardTasks).toHaveBeenCalledWith('b1', ['k1']));
+    });
+
+    it('hides done tasks by default, and the rest of the filters go on the same request', async () => {
+        render(<AddBoardTasksModal boardId="b1" onClose={jest.fn()} onAdded={jest.fn()} />);
+        await screen.findByText('Fix login');
+
+        expect(api.getProjectTasks).toHaveBeenLastCalledWith(
+            expect.objectContaining({ hideDone: 'true', limit: 200 }),
+        );
+        expect(screen.getByRole('checkbox', { name: /hide done/i })).toBeChecked();
+
+        fireEvent.click(screen.getByRole('button', { name: /^Assignee$/ }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Karim' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Status$/ }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'To do' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Sprint$/ }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Sprint 5' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Priority$/ }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'High' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Labels$/ }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Bug' }));
+
+        await waitFor(() =>
+            expect(api.getProjectTasks).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    hideDone: 'true',
+                    assigneeId: 'user-9',
+                    statusCategory: 'TODO',
+                    sprintIds: 'sp5',
+                    priority: 'HIGH',
+                    labelIds: 'l1',
+                }),
+            ),
+        );
+    });
+
+    it('offers user stories once a project is picked', async () => {
+        render(<AddBoardTasksModal boardId="b1" onClose={jest.fn()} onAdded={jest.fn()} />);
+        await screen.findByText('Fix login');
+
+        expect(screen.queryByRole('button', { name: /^User story$/ })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /^Project$/ }));
+        fireEvent.click(screen.getByRole('checkbox', { name: /ALP · Alpha/ }));
+
+        expect(await screen.findByRole('button', { name: /^User story$/ })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /^User story$/ }));
+        fireEvent.click(await screen.findByRole('checkbox', { name: /US-1 · Checkout/ }));
+
+        await waitFor(() =>
+            expect(api.getProjectTasks).toHaveBeenLastCalledWith(
+                expect.objectContaining({ projectId: 'p1', storyIds: 'st1' }),
+            ),
+        );
+    });
+
+    it('shows status, assignee, priority, sprint, due date and labels on each row', async () => {
+        render(<AddBoardTasksModal boardId="b1" onClose={jest.fn()} onAdded={jest.fn()} />);
+        await screen.findByText('Fix login');
+
+        expect(screen.getByText('To do')).toBeInTheDocument();
+        expect(screen.getByText('Karim')).toBeInTheDocument();
+        expect(screen.getByText('High')).toBeInTheDocument();
+        expect(screen.getByText('Sprint 5')).toBeInTheDocument();
+        expect(screen.getByText('Bug')).toBeInTheDocument();
+        expect(screen.getByText('Rahim Uddin')).toBeInTheDocument();
     });
 });
