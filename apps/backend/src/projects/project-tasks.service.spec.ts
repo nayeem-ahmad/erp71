@@ -106,7 +106,12 @@ describe('ProjectTasksService', () => {
             projectTaskActivity: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
             projectComment: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
             projectAttachment: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
-            boardTask: { findMany: jest.fn().mockResolvedValue([]) },
+            board: { findMany: jest.fn().mockResolvedValue([]) },
+            boardTask: {
+                findMany: jest.fn().mockResolvedValue([]),
+                createMany: jest.fn().mockResolvedValue({ count: 0 }),
+                aggregate: jest.fn().mockResolvedValue({ _max: { sort_order: 2 } }),
+            },
             sprint: { findFirst: jest.fn().mockResolvedValue({ id: 'sprint-1', project_id: 'project-1' }) },
             sprintTask: { findMany: jest.fn().mockResolvedValue([]) },
             projectUserStory: {
@@ -2108,6 +2113,111 @@ describe('ProjectTasksService', () => {
 
             // `''` is the single-task update's spelling of "no story".
             expect(update.mock.calls.map(([, , dto]) => (dto as any).userStoryId)).toEqual(['story-1', '']);
+        });
+
+        describe('addBoardIds', () => {
+            const BOARD_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+            const BOARD_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+            /** Parent-order pass, then the access-scoped pass add-to-boards reads. */
+            const tasksOnBoards = (
+                rows: { id: string; parent_task_id: string | null; project_id: string }[],
+            ) => {
+                db.projectTask.findMany.mockImplementation(
+                    ({ select, where }: { select?: { project_id?: boolean }; where?: { id?: { in?: string[] } } }) => {
+                        const wanted = where?.id?.in;
+                        const matched = wanted ? rows.filter((row) => wanted.includes(row.id)) : rows;
+                        return Promise.resolve(
+                            select?.project_id
+                                ? matched.map(({ id, project_id }) => ({ id, project_id }))
+                                : matched.map(({ id, parent_task_id }) => ({ id, parent_task_id })),
+                        );
+                    },
+                );
+            };
+
+            beforeEach(() => {
+                db.board.findMany.mockResolvedValue([{ id: BOARD_A }, { id: BOARD_B }]);
+                tasksOnBoards([
+                    { id: 'task-1', parent_task_id: null, project_id: 'project-1' },
+                    { id: 'task-2', parent_task_id: null, project_id: 'project-2' },
+                ]);
+            });
+
+            it('puts the selection on each picked board without rewriting the tasks', async () => {
+                const update = jest.spyOn(service, 'update');
+
+                const result = await service.bulkUpdate(OWNER, {
+                    ids: ['task-1', 'task-2'],
+                    addBoardIds: [BOARD_A, BOARD_B],
+                } as never);
+
+                expect(update).not.toHaveBeenCalled();
+                expect(result).toEqual({ updated: 2, skipped: [] });
+                expect(db.boardTask.createMany).toHaveBeenCalledTimes(2);
+                expect(db.boardTask.createMany).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        skipDuplicates: true,
+                        data: expect.arrayContaining([
+                            expect.objectContaining({
+                                board_id: BOARD_A,
+                                task_id: 'task-1',
+                                tenant_id: 'tenant-1',
+                                added_by: OWNER.userId,
+                            }),
+                        ]),
+                    }),
+                );
+                expect(boardColumns.bindProject).toHaveBeenCalledWith('tenant-1', BOARD_A, 'project-1');
+                expect(boardColumns.bindProject).toHaveBeenCalledWith('tenant-1', BOARD_B, 'project-2');
+            });
+
+            it('skips a task the caller cannot see and still adds the rest', async () => {
+                tasksOnBoards([{ id: 'task-1', parent_task_id: null, project_id: 'project-1' }]);
+                db.board.findMany.mockResolvedValue([{ id: BOARD_A }]);
+
+                const result = await service.bulkUpdate(OWNER, {
+                    ids: ['task-1', 'ghost'],
+                    addBoardIds: [BOARD_A],
+                } as never);
+
+                expect(result.updated).toBe(1);
+                expect(result.skipped).toEqual([{ id: 'ghost', reason: expect.stringMatching(/not found/i) }]);
+                expect(db.boardTask.createMany.mock.calls[0][0].data.map((row: { task_id: string }) => row.task_id)).toEqual([
+                    'task-1',
+                ]);
+            });
+
+            it('refuses a board that is not in this tenant before changing anything', async () => {
+                db.board.findMany.mockResolvedValue([{ id: BOARD_A }]);
+
+                await expect(
+                    service.bulkUpdate(OWNER, {
+                        ids: ['task-1'],
+                        addBoardIds: [BOARD_A, BOARD_B],
+                    } as never),
+                ).rejects.toBeInstanceOf(NotFoundException);
+                expect(db.boardTask.createMany).not.toHaveBeenCalled();
+                expect(db.projectTask.update).not.toHaveBeenCalled();
+            });
+
+            it('still applies a field change when boards are picked as well', async () => {
+                db.board.findMany.mockResolvedValue([{ id: BOARD_A }]);
+
+                const result = await service.bulkUpdate(OWNER, {
+                    ids: ['task-1'],
+                    priority: 'HIGH',
+                    addBoardIds: [BOARD_A],
+                } as never);
+
+                expect(result).toEqual({ updated: 1, skipped: [] });
+                expect(db.projectTask.update.mock.calls.at(-1)[0].data.priority).toBe('HIGH');
+                expect(db.boardTask.createMany).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        data: [expect.objectContaining({ board_id: BOARD_A, task_id: 'task-1' })],
+                    }),
+                );
+            });
         });
     });
 

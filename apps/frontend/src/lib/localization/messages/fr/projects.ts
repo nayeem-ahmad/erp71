@@ -1438,6 +1438,7 @@ export const projectsMessages = {
         bulkDueClear: "Retirer l’échéance",
         bulkDueDate: "Nouvelle échéance",
         bulkAddLabels: "Ajouter des étiquettes",
+        bulkAddBoards: "Ajouter aux tableaux",
         bulkRemoveLabels: "Retirer des étiquettes",
         bulkStatusMixed: "Chacune passe dans la colonne de ce nom de son propre projet.",
         bulkStoryMixed: "Une story appartient à un seul projet : sur plusieurs projets, on peut seulement retirer la story.",

@@ -1438,6 +1438,7 @@ export const projectsMessages = {
         bulkDueClear: "नियत तारीख हटाएँ",
         bulkDueDate: "नई नियत तारीख",
         bulkAddLabels: "लेबल जोड़ें",
+        bulkAddBoards: "बोर्ड में जोड़ें",
         bulkRemoveLabels: "लेबल हटाएँ",
         bulkStatusMixed: "हर एक अपने प्रोजेक्ट में उसी नाम के कॉलम में जाता है।",
         bulkStoryMixed: "स्टोरी एक ही प्रोजेक्ट की होती है, इसलिए कई प्रोजेक्ट में आप केवल स्टोरी हटा सकते हैं।",

@@ -54,6 +54,7 @@ jest.mock('@/lib/api', () => {
             bulkDeleteProjectTasks: jest.fn(),
             bulkUpdateProjectTasks: jest.fn(),
             getSprints: jest.fn(),
+            getBoards: jest.fn(),
             getProjectStories: jest.fn(),
             setBoardColumnCardOrder: jest.fn(),
             getMe: jest.fn(),
@@ -148,6 +149,7 @@ describe('BoardPage', () => {
             { id: 's5', name: 'Sprint 5', status: 'PLANNED' },
             { id: 's3', name: 'Sprint 3', status: 'COMPLETED' },
         ]);
+        (api.getBoards as jest.Mock).mockReset().mockResolvedValue([]);
         (api.removeBoardCards as jest.Mock).mockReset().mockResolvedValue({
             id: 'b1',
             name: 'Release 4',

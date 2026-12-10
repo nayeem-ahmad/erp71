@@ -2299,6 +2299,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **Tasks bulk edit: add selected tasks to boards** — Edit on a multi-select of Tasks (and the board's Edit) offers "Add to boards"; `bulk-update` takes `addBoardIds` in the same request. Already-on-board is a no-op. — done 2026-12-10
+
 - [x] **ERP71 Shop tester 0.1.0 (3435)** — photo-grid catalog APK to Firebase `pilot` (release `6ttd1usea5pdo`). Notes: two products per row, category chips, tap + then change qty on the tile. — done 2026-12-10
 
 - [x] **ERP71 Shop catalog: 2-column photo grid** — catalog is a `GridView` of photo-first tiles (matching `/store/<slug>/shop`): sticky search, category chips from `group_name`, sale / out-of-stock badges, `+` adds 1 then a compact stepper (minus to 0 removes), families open Options. Product and cart rows still use the square `ProductPhoto`. Widget tests at 360×780. — done 2026-12-10

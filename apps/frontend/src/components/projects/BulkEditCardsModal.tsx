@@ -32,6 +32,9 @@ type DueMode = '' | 'set' | 'clear';
  * one can be picked only when the cards share a project (or are moving to
  * one); across several, "No story" is all that applies.
  *
+ * Boards are additive, like labels: picking one or more puts the selection on
+ * those boards without taking them off any other. Already-on-board is a no-op.
+ *
  * The dialog only gathers the change. The page that opened it sends it, in one
  * request, and reports what the server could and could not apply.
  */
@@ -96,6 +99,8 @@ export default function BulkEditCardsModal({
     const [dueDate, setDueDate] = useState('');
     const [adding, setAdding] = useState<string[]>([]);
     const [removing, setRemoving] = useState<string[]>([]);
+    const [addingBoards, setAddingBoards] = useState<string[]>([]);
+    const [boards, setBoards] = useState<{ id: string; name: string }[]>([]);
     const [sprints, setSprints] = useState<BoardSprint[]>([]);
 
     // Every open sprint in the workspace, not just the ones on the board:
@@ -111,6 +116,23 @@ export default function BulkEditCardsModal({
                 ),
             )
             .catch(() => setSprints([]));
+    }, []);
+
+    // Every live board in the workspace, the same list the Boards page shows.
+    // A failure only empties the picker — the rest of the dialog still applies.
+    useEffect(() => {
+        api.getBoards()
+            .then((list: unknown) =>
+                setBoards(
+                    (Array.isArray(list) ? (list as { id?: string; name?: string }[]) : [])
+                        .map((board) => ({
+                            id: board.id ?? '',
+                            name: (board.name ?? '').trim(),
+                        }))
+                        .filter((board) => board.id && board.name),
+                ),
+            )
+            .catch(() => setBoards([]));
     }, []);
 
     // The teams of the projects the cards are in, and of the project they are
@@ -189,6 +211,7 @@ export default function BulkEditCardsModal({
         ...(dueMode === 'set' && dueDate ? { dueDate } : {}),
         ...(adding.length > 0 ? { addLabelIds: adding } : {}),
         ...(removing.length > 0 ? { removeLabelIds: removing } : {}),
+        ...(addingBoards.length > 0 ? { addBoardIds: addingBoards } : {}),
     };
     const changed = Object.keys(changes).length > 0;
 
@@ -202,6 +225,12 @@ export default function BulkEditCardsModal({
         }
         setMine([...mine, labelId]);
         setOther((other) => other.filter((otherId) => otherId !== labelId));
+    };
+
+    const toggleBoard = (boardId: string) => {
+        setAddingBoards((current) =>
+            current.includes(boardId) ? current.filter((other) => other !== boardId) : [...current, boardId],
+        );
     };
 
     const labelGroup = (side: 'add' | 'remove', name: string, picked: string[]) => (
@@ -382,6 +411,31 @@ export default function BulkEditCardsModal({
                         {labelGroup('add', m.bulkAddLabels, adding)}
                         {labelGroup('remove', m.bulkRemoveLabels, removing)}
                     </div>
+                )}
+
+                {boards.length > 0 && (
+                    <Field label={m.bulkAddBoards} className="sm:col-span-2">
+                        <div role="group" aria-label={m.bulkAddBoards} className="flex flex-wrap gap-1.5">
+                            {boards.map((board) => {
+                                const on = addingBoards.includes(board.id);
+                                return (
+                                    <button
+                                        key={board.id}
+                                        type="button"
+                                        aria-pressed={on}
+                                        disabled={busy}
+                                        onClick={() => toggleBoard(board.id)}
+                                        className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium max-md:min-h-touch bg-gray-100 text-gray-800 ${
+                                            on ? 'ring-2 ring-blue-600 ring-offset-1' : 'opacity-70 hover:opacity-100'
+                                        }`}
+                                    >
+                                        {on && <Check aria-hidden className="h-3 w-3" />}
+                                        {board.name}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </Field>
                 )}
             </div>
             <ModalFooter>

@@ -13,6 +13,7 @@ jest.mock('@/lib/api', () => ({
         getProject: jest.fn(),
         getProjectColumns: jest.fn(),
         getProjectStories: jest.fn(),
+        getBoards: jest.fn(),
     },
 }));
 
@@ -92,6 +93,10 @@ describe('BulkEditCardsModal', () => {
                     : [{ id: 'st9', code: 'US-9', title: 'Payroll' }],
             ),
         );
+        (api.getBoards as jest.Mock).mockReset().mockResolvedValue([
+            { id: 'b1', name: 'Release 4' },
+            { id: 'b2', name: 'Support queue' },
+        ]);
     });
 
     it('keeps Apply off until a field is changed', async () => {
@@ -309,5 +314,39 @@ describe('BulkEditCardsModal', () => {
         expect(screen.getByRole('heading', { name: 'Edit 3 tasks' })).toBeInTheDocument();
         fireEvent.change(screen.getByLabelText('Priority'), { target: { value: 'LOW' } });
         expect(screen.getByRole('button', { name: 'Apply to 3 tasks' })).toBeEnabled();
+    });
+
+    describe('boards', () => {
+        it('sends the boards that were picked, and more than one is allowed', async () => {
+            const onSubmit = jest.fn();
+            render(<Harness onSubmit={onSubmit} />);
+            const adding = await screen.findByRole('group', { name: 'Add to boards' });
+
+            fireEvent.click(within(adding).getByRole('button', { name: 'Release 4' }));
+            fireEvent.click(within(adding).getByRole('button', { name: 'Support queue' }));
+            apply();
+
+            expect(onSubmit).toHaveBeenCalledWith({ addBoardIds: ['b1', 'b2'] });
+        });
+
+        it('leaves the boards out when the workspace has none', async () => {
+            (api.getBoards as jest.Mock).mockResolvedValue([]);
+            render(<Harness />);
+            await screen.findByRole('option', { name: 'Sprint 5' });
+
+            expect(screen.queryByRole('group', { name: 'Add to boards' })).not.toBeInTheDocument();
+        });
+
+        it('still opens when the boards cannot be read', async () => {
+            (api.getBoards as jest.Mock).mockRejectedValue(new Error('offline'));
+            const onSubmit = jest.fn();
+            render(<Harness onSubmit={onSubmit} />);
+
+            await waitFor(() => expect(api.getBoards).toHaveBeenCalled());
+            fireEvent.change(screen.getByLabelText('Priority'), { target: { value: 'LOW' } });
+            apply();
+            expect(onSubmit).toHaveBeenCalledWith({ priority: 'LOW' });
+            expect(screen.queryByRole('group', { name: 'Add to boards' })).not.toBeInTheDocument();
+        });
     });
 });
