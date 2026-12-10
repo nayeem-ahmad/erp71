@@ -2299,6 +2299,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **ERP71 Shop tester 0.1.0 (3435)** — photo-grid catalog APK to Firebase `pilot` (release `6ttd1usea5pdo`). Notes: two products per row, category chips, tap + then change qty on the tile. — done 2026-12-10
+
 - [x] **ERP71 Shop catalog: 2-column photo grid** — catalog is a `GridView` of photo-first tiles (matching `/store/<slug>/shop`): sticky search, category chips from `group_name`, sale / out-of-stock badges, `+` adds 1 then a compact stepper (minus to 0 removes), families open Options. Product and cart rows still use the square `ProductPhoto`. Widget tests at 360×780. — done 2026-12-10
 
 - [x] **ERP71 Shop catalog: square product photo and qty on add** — square `ProductPhoto` on the left of catalog, product, and cart rows (placeholder when `image_url` is empty); `QtyStepper` on add (default 1, capped at stock). Checkout still posts qty 1 if the stepper is left alone. Widget tests at 360×780. — done 2026-12-09
