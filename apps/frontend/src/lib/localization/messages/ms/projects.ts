@@ -1438,6 +1438,7 @@ export const projectsMessages = {
         bulkDueClear: 'Kosongkan tarikh akhir',
         bulkDueDate: 'Tarikh akhir baharu',
         bulkAddLabels: 'Tambah label',
+        bulkAddBoards: 'Tambah ke papan',
         bulkRemoveLabels: 'Buang label',
         bulkStatusMixed: "Setiap satu berpindah ke lajur dengan nama itu dalam projeknya sendiri.",
         bulkStoryMixed: "Cerita milik satu projek sahaja, jadi merentas beberapa projek anda hanya boleh membuang cerita.",

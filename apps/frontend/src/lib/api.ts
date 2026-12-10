@@ -1163,7 +1163,7 @@ export type EmployeeLoginState = {
 /**
  * One change set for the board's bulk edit. An absent field is left alone and
  * `null` clears it; labels are added and removed rather than replaced, since a
- * selection rarely shares one label set.
+ * selection rarely shares one label set. Boards are additive the same way.
  */
 export interface BulkTaskChanges {
     projectId?: string;
@@ -1178,6 +1178,8 @@ export interface BulkTaskChanges {
     dueDate?: string | null;
     addLabelIds?: string[];
     removeLabelIds?: string[];
+    /** Boards to put every selected task on; already-on-board is a no-op. */
+    addBoardIds?: string[];
 }
 
 /** The leads list's "Edit field": one or more fields to set on every selected lead. */

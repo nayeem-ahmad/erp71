@@ -1438,6 +1438,7 @@ export const projectsMessages = {
         bulkDueClear: "Quitar la fecha de vencimiento",
         bulkDueDate: "Nueva fecha de vencimiento",
         bulkAddLabels: "Añadir etiquetas",
+        bulkAddBoards: "Añadir a tableros",
         bulkRemoveLabels: "Quitar etiquetas",
         bulkStatusMixed: "Cada una pasa a la columna con ese nombre de su propio proyecto.",
         bulkStoryMixed: "Las historias pertenecen a un solo proyecto, así que entre varios proyectos solo se puede quitar la historia.",

@@ -1438,6 +1438,7 @@ export const projectsMessages = {
         bulkDueClear: "مسح تاريخ الاستحقاق",
         bulkDueDate: "تاريخ الاستحقاق الجديد",
         bulkAddLabels: "إضافة تسميات",
+        bulkAddBoards: "إضافة إلى اللوحات",
         bulkRemoveLabels: "إزالة تسميات",
         bulkStatusMixed: "تنتقل كل منها إلى العمود الذي يحمل هذا الاسم في مشروعها.",
         bulkStoryMixed: "تنتمي القصص إلى مشروع واحد، لذا لا يمكن عبر عدة مشاريع إلا إزالة القصة.",
