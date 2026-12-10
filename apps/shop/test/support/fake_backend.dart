@@ -181,15 +181,21 @@ Map<String, Object?> khProductJson({
   String name = 'Knee Brace',
   num sellingPrice = 450,
   int stock = 5,
+  String? groupName = 'Orthopaedic',
+  num? compareAtPrice,
+  List<Map<String, Object?>>? variants,
+  bool priceVaries = false,
 }) => {
   'id': id,
   'name': name,
   'selling_price': sellingPrice,
-  'compare_at_price': null,
+  'compare_at_price': compareAtPrice,
   'image_url': null,
-  'group_name': 'Orthopaedic',
+  'group_name': groupName,
   'stock_quantity': stock,
+  'price_varies': priceVaries,
   'is_featured': false,
+  'variants': ?variants,
 };
 
 Map<String, Object?> khCatalogJson({List<Map<String, Object?>>? products}) => {

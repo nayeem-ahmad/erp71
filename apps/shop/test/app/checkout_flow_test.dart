@@ -38,7 +38,7 @@ void main() {
       await _enterKh(tester);
 
       expect(find.text('Knee Brace'), findsOneWidget);
-      await tester.tap(find.text('Add to cart'));
+      await tester.tap(find.byTooltip('Add to cart'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Cart'));
@@ -95,12 +95,11 @@ void main() {
       expect(find.byType(ProductPhoto), findsOneWidget);
       expect(find.byIcon(Icons.image_outlined), findsOneWidget);
 
+      await tester.tap(find.byTooltip('Add to cart'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Increase quantity'));
       await tester.pumpAndSettle();
-      expect(find.text('2'), findsOneWidget);
-
-      await tester.tap(find.text('Add to cart'));
-      await tester.pumpAndSettle();
+      expect(find.text('2'), findsWidgets);
 
       await tester.tap(find.byTooltip('Cart'));
       await tester.pumpAndSettle();

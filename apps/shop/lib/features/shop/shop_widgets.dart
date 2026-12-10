@@ -81,17 +81,33 @@ String _initialsOf(String name) {
   return '${parts[0].substring(0, 1)}${parts[1].substring(0, 1)}'.toUpperCase();
 }
 
-/// Square product image on the left of catalog, product, and cart rows.
+/// Square product image. [size] is the side length; [ProductPhoto.fill]
+/// expands to the parent (use inside an [AspectRatio] or a sized box).
 class ProductPhoto extends StatelessWidget {
-  const ProductPhoto({super.key, this.url, this.size = 72});
+  const ProductPhoto({super.key, this.url, this.size = 72}) : fill = false;
+
+  const ProductPhoto.fill({super.key, this.url}) : size = 72, fill = true;
 
   final String? url;
   final double size;
+  final bool fill;
 
   @override
   Widget build(BuildContext context) {
     final src = url?.trim();
-    final placeholder = _PhotoPlaceholder(iconSize: size * 0.38);
+    final placeholder = _PhotoPlaceholder(iconSize: fill ? 28 : size * 0.38);
+    final image = src != null && src.isNotEmpty
+        ? Image.network(
+            src,
+            width: fill ? double.infinity : size,
+            height: fill ? double.infinity : size,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => placeholder,
+          )
+        : placeholder;
+    if (fill) {
+      return ColoredBox(color: AppColors.neutralTint, child: image);
+    }
     return SizedBox(
       width: size,
       height: size,
@@ -103,15 +119,7 @@ class ProductPhoto extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          child: src != null && src.isNotEmpty
-              ? Image.network(
-                  src,
-                  width: size,
-                  height: size,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => placeholder,
-                )
-              : placeholder,
+          child: image,
         ),
       ),
     );
@@ -144,45 +152,107 @@ class QtyStepper extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.max,
+    this.min = 1,
+    this.compact = false,
   });
 
   final int value;
   final ValueChanged<int> onChanged;
   final int? max;
+  final int min;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final atMin = value <= 1;
+    final atMin = value <= min;
     final atMax = max != null && max! > 0 && value >= max!;
+    final side = compact ? 36.0 : kTouchTarget;
     final buttonStyle = IconButton.styleFrom(
-      minimumSize: const Size(kTouchTarget, kTouchTarget),
+      minimumSize: Size(side, side),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       visualDensity: VisualDensity.compact,
+      foregroundColor: compact ? AppColors.primary : null,
     );
-    return Row(
+    final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
           tooltip: 'Decrease quantity',
           style: buttonStyle,
           onPressed: atMin ? null : () => onChanged(value - 1),
-          icon: const Icon(Icons.remove),
+          icon: Icon(Icons.remove, size: compact ? 18 : 24),
         ),
         SizedBox(
-          width: 28,
+          width: compact ? 22 : 28,
           child: Text(
             '$value',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
+            style: compact
+                ? Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(color: AppColors.primaryDark)
+                : Theme.of(context).textTheme.titleMedium,
           ),
         ),
         IconButton(
           tooltip: 'Increase quantity',
           style: buttonStyle,
           onPressed: atMax ? null : () => onChanged(value + 1),
-          icon: const Icon(Icons.add),
+          icon: Icon(Icons.add, size: compact ? 18 : 24),
         ),
       ],
+    );
+    if (!compact) return row;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.primaryTint,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+      ),
+      child: row,
+    );
+  }
+}
+
+/// Catalog tile control: a + that adds the first unit, then a compact stepper.
+class CatalogAddControl extends StatelessWidget {
+  const CatalogAddControl({
+    super.key,
+    required this.quantity,
+    required this.onAdd,
+    required this.onChanged,
+    this.max,
+  });
+
+  final int quantity;
+  final VoidCallback onAdd;
+  final ValueChanged<int> onChanged;
+  final int? max;
+
+  @override
+  Widget build(BuildContext context) {
+    if (quantity > 0) {
+      return QtyStepper(
+        value: quantity,
+        max: max,
+        min: 0,
+        compact: true,
+        onChanged: onChanged,
+      );
+    }
+    return IconButton.filled(
+      tooltip: 'Add to cart',
+      onPressed: onAdd,
+      style: IconButton.styleFrom(
+        minimumSize: const Size(36, 36),
+        maximumSize: const Size(36, 36),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
+      ),
+      icon: const Icon(Icons.add, size: 20),
     );
   }
 }
