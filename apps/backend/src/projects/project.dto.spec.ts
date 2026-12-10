@@ -284,8 +284,14 @@ describe('BulkUpdateTasksDto', () => {
                 dueDate: '2026-10-09',
                 addLabelIds: [UUID],
                 removeLabelIds: [UUID],
+                addBoardIds: [UUID],
             }),
         ).toEqual([]);
+    });
+
+    it('takes boards to add the tasks to, and refuses ones that are not uuids', () => {
+        expect(bulkErrors({ addBoardIds: [UUID, UUID] })).toEqual([]);
+        expect(bulkErrors({ addBoardIds: ['release-4'] })).toEqual(['addBoardIds']);
     });
 
     it('rejects ids that are not uuids, and an empty selection', () => {

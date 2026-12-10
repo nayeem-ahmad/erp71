@@ -48,6 +48,7 @@ jest.mock('@/lib/api', () => ({
         bulkDeleteProjectTasks: jest.fn(),
         bulkUpdateProjectTasks: jest.fn(),
         getSprints: jest.fn(),
+        getBoards: jest.fn(),
         getProjectStories: jest.fn(),
         getProjectEpics: jest.fn().mockResolvedValue([]),
         importProjectTasks: jest.fn(),
@@ -123,6 +124,10 @@ beforeEach(() => {
     api.bulkDeleteProjectTasks.mockReset().mockResolvedValue({ deleted: 1, skipped: 0 });
     api.bulkUpdateProjectTasks.mockReset().mockResolvedValue({ updated: 2, skipped: [] });
     api.getSprints.mockReset().mockResolvedValue([{ id: 'sp5', name: 'Sprint 5', status: 'PLANNED' }]);
+    api.getBoards.mockReset().mockResolvedValue([
+        { id: 'b1', name: 'Release 4' },
+        { id: 'b2', name: 'Support queue' },
+    ]);
     api.getProjectStories.mockReset().mockResolvedValue([]);
     api.importProjectTasks.mockReset().mockResolvedValue({
         created: 0, updated: 0, skipped: 0, errors: [],
@@ -641,6 +646,23 @@ describe('Tasks page', () => {
             expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
             expect(api.bulkUpdateProjectTasks).not.toHaveBeenCalled();
             expect(screen.getByText(/2 selected/)).toBeInTheDocument();
+        });
+
+        it('adds the selection to the boards picked in the same edit', async () => {
+            const { api } = jest.requireMock('@/lib/api');
+            const dialog = await editBoth();
+            const adding = await within(dialog).findByRole('group', { name: 'Add to boards' });
+
+            fireEvent.click(within(adding).getByRole('button', { name: 'Release 4' }));
+            fireEvent.click(within(adding).getByRole('button', { name: 'Support queue' }));
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Apply to 2 tasks' }));
+
+            await waitFor(() =>
+                expect(api.bulkUpdateProjectTasks).toHaveBeenCalledWith({
+                    ids: ['t1', 't2'],
+                    addBoardIds: ['b1', 'b2'],
+                }),
+            );
         });
     });
     /**

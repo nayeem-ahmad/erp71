@@ -1861,7 +1861,7 @@ A CRM-first tenant landed on `RetailDashboard` — sales, stock, top products �
 ---
 
 ## ROADMAP — Post-launch features
-- [ ] **ERP71 Shop (customer app)** — spec `docs/superpowers/specs/2026-12-09-storefront-shopper-app-design.md`. Remaining after v1: wallets via Custom Tab, push, Bangla, password, store listing.
+- [ ] **ERP71 Shop (customer app)** — spec `docs/superpowers/specs/2026-12-09-storefront-shopper-app-design.md`. Remaining after v1: wallets via Custom Tab, push, Bangla, password, store listing. Catalog is a 2-column photo grid (2026-12-10); a list-view toggle is still later.
 - [ ] **Sign71 neighbor (DocuSeal at `sign.erp71.com`).** Spec: `docs/superpowers/specs/2026-12-06-sign71-neighbor-design.md`. Plan: `docs/superpowers/plans/2026-12-06-sign71-neighbor.md`. Own repo `/opt/sign71`, Caddy neighbors, Tools → Sign opens the URL. Invite-only one-org desk; no SSO/API/embed in v1. Added 2026-12-06. Container and DB are up; public DNS `sign.erp71.com` A → `66.116.236.127` is still required before first admin and the envelope smoke.
 - [ ] **Sprint detail: saved named views, task type, and blocked/dependencies.** Added 2026-11-14 with the sprint filter row. The filters live in the URL, which is enough to share a view; a named view needs somewhere to store the name (localStorage is per browser, a shared view needs a table — no schema change was made). Task type was skipped because `ProjectTask` has no type; `ProjectType` belongs to the project. Blocked / dependencies was skipped because there is no dependency relation.
 - [x] **Meeting minutes module** — added 2026-10-30, built 2026-11-11. See COMPLETED.
@@ -2298,6 +2298,16 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 - [ ] **Note counter: link to the cashier session.** "Should be in the drawer" is typed by hand. Opening the counter from a cashier session (or the day report) with the expected cash filled in would make the over/short check one tap.
 
 ## COMPLETED
+
+- [x] **Tasks bulk edit: add selected tasks to boards** — Edit on a multi-select of Tasks (and the board's Edit) offers "Add to boards"; `bulk-update` takes `addBoardIds` in the same request. Already-on-board is a no-op. — done 2026-12-10
+
+- [x] **ERP71 Shop tester 0.1.0 (3435)** — photo-grid catalog APK to Firebase `pilot` (release `6ttd1usea5pdo`). Notes: two products per row, category chips, tap + then change qty on the tile. — done 2026-12-10
+
+- [x] **ERP71 Shop catalog: 2-column photo grid** — catalog is a `GridView` of photo-first tiles (matching `/store/<slug>/shop`): sticky search, category chips from `group_name`, sale / out-of-stock badges, `+` adds 1 then a compact stepper (minus to 0 removes), families open Options. Product and cart rows still use the square `ProductPhoto`. Widget tests at 360×780. — done 2026-12-10
+
+- [x] **ERP71 Shop catalog: square product photo and qty on add** — square `ProductPhoto` on the left of catalog, product, and cart rows (placeholder when `image_url` is empty); `QtyStepper` on add (default 1, capped at stock). Checkout still posts qty 1 if the stepper is left alone. Widget tests at 360×780. — done 2026-12-09
+
+- [x] **ERP71 Shop Android testers via Firebase App Distribution** — `apps/shop/scripts/distribute-android.sh` signs with the staff upload key (`com.erp71.shop`, Firebase app `1:31523003932:android:24bee388450e7abbdd09d9`) and sends to the `pilot` group. Builds: 0.1.0 (3431) first tester APK; 0.1.0 (3432) product photos + qty on add. — done 2026-12-09
 
 - [x] **ERP71 Shop v1: catalog, cart, COD checkout, account** — native catalog from `GET /storefront/:slug` (`all_products`, client-side name filter, family variant picker), device cart keyed by slug, COD `POST /storefront/:slug/orders` with the storefront Bearer (no `pointsToRedeem`, no WebView/gateways), confirmation `storefrontOrderRef`, account profile/orders/`POST /shopper/auth/logout`, silent re-enter on storefront 401. Widget tests at 360×780. — done 2026-12-09
 

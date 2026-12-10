@@ -1556,9 +1556,15 @@ export class ProjectTasksService {
         const adding = [...new Set(dto.addLabelIds ?? [])];
         const removing = new Set(dto.removeLabelIds ?? []);
         const relabel = adding.length > 0 || removing.size > 0;
-        if (Object.keys(patch).length === 0 && !relabel && !statusName) {
+        const boardIds = [...new Set(dto.addBoardIds ?? [])];
+        if (Object.keys(patch).length === 0 && !relabel && !statusName && boardIds.length === 0) {
             throw new BadRequestException('Choose something to change.');
         }
+
+        // Boards first: a missing one must not leave the field changes applied.
+        if (boardIds.length > 0) await this.assertBoards(viewer.tenantId, boardIds);
+
+        const hasPatch = Object.keys(patch).length > 0 || relabel || Boolean(statusName);
 
         // Parents first. A subtask moves with its parent, so one picked
         // alongside its parent is carried by the parent's move; run first, it
@@ -1597,36 +1603,105 @@ export class ProjectTasksService {
         };
 
         const outcome: BulkTaskOutcome = { updated: 0, skipped: [] };
-        for (const id of ordered) {
-            try {
-                let labelIds: string[] | undefined;
-                if (relabel) {
-                    const held = await this.db.projectTaskLabel.findMany({
-                        where: { tenant_id: viewer.tenantId, task_id: id },
-                        select: { label_id: true },
+        if (hasPatch) {
+            for (const id of ordered) {
+                try {
+                    let labelIds: string[] | undefined;
+                    if (relabel) {
+                        const held = await this.db.projectTaskLabel.findMany({
+                            where: { tenant_id: viewer.tenantId, task_id: id },
+                            select: { label_id: true },
+                        });
+                        labelIds = [
+                            ...new Set([
+                                ...held.map((row) => row.label_id).filter((labelId) => !removing.has(labelId)),
+                                ...adding.filter((labelId) => !removing.has(labelId)),
+                            ]),
+                        ];
+                    }
+                    await this.update(
+                        viewer,
+                        id,
+                        { ...patch, ...(labelIds ? { labelIds } : {}) } as UpdateTaskDto,
+                        statusName ? { statusNamed } : {},
+                    );
+                    outcome.updated += 1;
+                } catch (error) {
+                    outcome.skipped.push({
+                        id,
+                        reason: error instanceof Error ? error.message : 'Could not be updated',
                     });
-                    labelIds = [
-                        ...new Set([
-                            ...held.map((row) => row.label_id).filter((labelId) => !removing.has(labelId)),
-                            ...adding.filter((labelId) => !removing.has(labelId)),
-                        ]),
-                    ];
                 }
-                await this.update(
-                    viewer,
-                    id,
-                    { ...patch, ...(labelIds ? { labelIds } : {}) } as UpdateTaskDto,
-                    statusName ? { statusNamed } : {},
-                );
-                outcome.updated += 1;
-            } catch (error) {
-                outcome.skipped.push({
-                    id,
-                    reason: error instanceof Error ? error.message : 'Could not be updated',
-                });
+            }
+        }
+
+        if (boardIds.length > 0) {
+            const { added, missing } = await this.addTasksToBoards(viewer, boardIds, ids);
+            if (!hasPatch) {
+                outcome.updated = added.length;
+                outcome.skipped = missing.map((id) => ({ id, reason: 'Task not found' }));
             }
         }
         return outcome;
+    }
+
+    /** Live boards in this tenant; a missing id is a client bug, not a skip. */
+    private async assertBoards(tenantId: string, boardIds: string[]) {
+        const boards = await this.db.board.findMany({
+            where: { id: { in: boardIds }, tenant_id: tenantId, deleted_at: null },
+            select: { id: true },
+        });
+        if (boards.length !== boardIds.length) {
+            throw new NotFoundException('One or more boards were not found');
+        }
+    }
+
+    /**
+     * The same write `BoardsService.addTasks` does, over several boards, so the
+     * Tasks page's bulk edit stays one request. Already-on-board is a no-op.
+     * Missing tasks are reported rather than failing the batch.
+     */
+    private async addTasksToBoards(
+        viewer: ProjectViewer,
+        boardIds: string[],
+        taskIds: string[],
+    ): Promise<{ added: string[]; missing: string[] }> {
+        const tenantId = viewer.tenantId;
+        const found = await this.db.projectTask.findMany({
+            where: {
+                id: { in: taskIds },
+                tenant_id: tenantId,
+                deleted_at: null,
+                ...(await this.access.taskFilter(viewer)),
+            } as never,
+            select: { id: true, project_id: true },
+        });
+        const foundIds = new Set(found.map((task: { id: string }) => task.id));
+        const missing = taskIds.filter((id) => !foundIds.has(id));
+        if (found.length === 0) return { added: [], missing };
+
+        const projectIds = [...new Set(found.map((task: { project_id: string }) => task.project_id))];
+        for (const boardId of boardIds) {
+            const last = await this.db.boardTask.aggregate({
+                where: { board_id: boardId, tenant_id: tenantId },
+                _max: { sort_order: true },
+            });
+            let next = (last._max.sort_order ?? -1) + 1;
+            await this.db.boardTask.createMany({
+                data: found.map((task: { id: string }) => ({
+                    tenant_id: tenantId,
+                    board_id: boardId,
+                    task_id: task.id,
+                    sort_order: next++,
+                    added_by: viewer.userId,
+                })),
+                skipDuplicates: true,
+            });
+            for (const projectId of projectIds) {
+                await this.boardColumns.bindProject(tenantId, boardId, projectId);
+            }
+        }
+        return { added: [...foundIds], missing };
     }
 
     async remainingHistory(viewer: ProjectViewer, taskId: string) {

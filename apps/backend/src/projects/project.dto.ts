@@ -662,6 +662,8 @@ export class BulkDeleteTasksDto {
  * `null` clears the ones that can be cleared. Labels are added and removed
  * rather than replaced, because a selection rarely shares one label set and
  * "tag these five Blocked" must not strip whatever else each of them carries.
+ * Boards work the same way: `addBoardIds` puts the selection on those boards
+ * without taking them off any other.
  */
 export class BulkUpdateTasksDto {
     @IsArray()
@@ -708,6 +710,13 @@ export class BulkUpdateTasksDto {
 
     @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID(undefined, { each: true })
     removeLabelIds?: string[];
+
+    /**
+     * Boards to put every selected task on. Re-adding a card already on a
+     * board is a no-op, the same as `POST /projects/boards/:id/tasks`.
+     */
+    @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID(undefined, { each: true })
+    addBoardIds?: string[];
 }
 
 export class CreateTaskDto {

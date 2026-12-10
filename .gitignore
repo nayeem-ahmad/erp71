@@ -29,6 +29,7 @@ _bmad/
 _bmad-output/
 .kilocode/
 .kilocodemodes
+.commandcode/
 
 # Debug
 npm-debug.log*

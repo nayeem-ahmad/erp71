@@ -1,4 +1,5 @@
 import 'package:erp71_shop/core/auth/token_store.dart';
+import 'package:erp71_shop/features/shop/shop_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -37,7 +38,7 @@ void main() {
       await _enterKh(tester);
 
       expect(find.text('Knee Brace'), findsOneWidget);
-      await tester.tap(find.text('Add to cart'));
+      await tester.tap(find.byTooltip('Add to cart'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Cart'));
@@ -59,6 +60,9 @@ void main() {
         backend.lastBody('POST', '/storefront/kh/orders')['paymentMethod'],
         'CASH_ON_DELIVERY',
       );
+      expect(backend.lastBody('POST', '/storefront/kh/orders')['items'], [
+        {'productId': 'prod-knee', 'quantity': 1},
+      ]);
       expect(
         backend
             .lastBody('POST', '/storefront/kh/orders')
@@ -66,6 +70,52 @@ void main() {
         isFalse,
       );
       expect(find.text('K5LMNO6P'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'catalog shows a square product photo and posts the chosen quantity',
+    (tester) async {
+      final backend = shopBackend()
+        ..on('GET', '/shopper/me/shops', (_) => [])
+        ..on('GET', '/shopper/directory', (_) => [])
+        ..on('POST', '/shopper/shops/:slug/enter', (_) => khEnterJson())
+        ..on('GET', '/storefront/:slug', (_) => khCatalogJson())
+        ..on('GET', '/storefront/:slug/customer/me', (_) => khCustomerMeJson())
+        ..on(
+          'POST',
+          '/storefront/:slug/orders',
+          (_) => {'id': _orderId, 'status': 'PENDING', 'totalAmount': 900},
+        );
+
+      await pumpApp(tester, backend: backend);
+      await signInWithGoogle(tester);
+      await _enterKh(tester);
+
+      expect(find.byType(ProductPhoto), findsOneWidget);
+      expect(find.byIcon(Icons.image_outlined), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Add to cart'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Increase quantity'));
+      await tester.pumpAndSettle();
+      expect(find.text('2'), findsWidgets);
+
+      await tester.tap(find.byTooltip('Cart'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductPhoto), findsOneWidget);
+      expect(find.text('2'), findsAtLeastNWidgets(1));
+      expect(find.text('Total ৳ 900.00'), findsOneWidget);
+
+      await tester.tap(find.text('Checkout'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Place order'));
+      await tester.tap(find.text('Place order'));
+      await tester.pumpAndSettle();
+
+      expect(backend.lastBody('POST', '/storefront/kh/orders')['items'], [
+        {'productId': 'prod-knee', 'quantity': 2},
+      ]);
     },
   );
 

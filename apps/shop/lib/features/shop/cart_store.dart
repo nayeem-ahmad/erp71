@@ -80,12 +80,15 @@ class CartStore {
     return const [];
   }
 
-  int _qty(List<CartLine> lines, String productId) {
-    for (final line in lines) {
-      if (line.productId == productId) return line.quantity;
-    }
-    return 0;
+  int _qty(List<CartLine> lines, String productId) =>
+      quantityInCart(lines, productId);
+}
+
+int quantityInCart(List<CartLine> lines, String productId) {
+  for (final line in lines) {
+    if (line.productId == productId) return line.quantity;
   }
+  return 0;
 }
 
 class CartController extends Notifier<List<CartLine>> {

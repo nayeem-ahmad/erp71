@@ -1443,6 +1443,7 @@ export const projectsMessages = {
         bulkDueClear: 'Clear due date',
         bulkDueDate: 'New due date',
         bulkAddLabels: 'Add labels',
+        bulkAddBoards: 'Add to boards',
         bulkRemoveLabels: 'Remove labels',
         bulkStatusMixed: 'Each one moves to the column of that name in its own project.',
         bulkStoryMixed: 'Stories belong to one project, so across several projects only “No story” applies.',
