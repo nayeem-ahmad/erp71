@@ -38,10 +38,15 @@ export class ProjectSettingsService {
      * created before Phase 3L, or by a path that forgot to seed it, still has a
      * board rather than an empty screen.
      */
-    async listTaskStatuses(tenantId: string, includeInactive = false, projectId?: string) {
+    async listTaskStatuses(
+        tenantId: string,
+        includeInactive = false,
+        projectId?: string,
+        allProjects = false,
+    ) {
         const where = {
             tenant_id: tenantId,
-            project_id: projectId ?? null,
+            ...(allProjects ? {} : { project_id: projectId ?? null }),
             ...(includeInactive ? {} : { is_active: true }),
         };
         const order = [{ sort_order: 'asc' as const }, { created_at: 'asc' as const }];

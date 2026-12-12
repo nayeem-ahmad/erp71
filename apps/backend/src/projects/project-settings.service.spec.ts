@@ -143,6 +143,18 @@ describe('ProjectSettingsService', () => {
             );
         });
 
+        it('lists every project’s columns when asked for the workspace set', async () => {
+            await service.listTaskStatuses('tenant-1', false, undefined, true);
+
+            expect(db.projectTaskStatus.findMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+                }),
+            );
+            const where = db.projectTaskStatus.findMany.mock.calls[0][0].where;
+            expect(where).not.toHaveProperty('project_id');
+        });
+
         it('reads a project’s own columns when one is named', async () => {
             db.projectTaskStatus.findMany.mockResolvedValue(seeded);
 

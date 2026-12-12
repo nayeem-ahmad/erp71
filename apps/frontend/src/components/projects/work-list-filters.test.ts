@@ -33,6 +33,12 @@ describe('project list filters', () => {
         expect(storyMatches(open, filters, null, 'status')).toBe(true);
     });
 
+    it('sends named statuses as statusNames rather than the three categories', () => {
+        const filters: TaskFilterState = { ...EMPTY_TASK_FILTERS, statusNames: ['In review', 'Blocked'] };
+        expect(taskListParams(filters, 'user-me')).toMatchObject({ statusNames: 'In review,Blocked' });
+        expect(taskListParams(filters, 'user-me').statusCategory).toBeUndefined();
+    });
+
     it('matches a board by a project its cards belong to', () => {
         const board = { name: 'Release', card_count: 2, project_ids: ['p1'], created_by: 'u1' };
         expect(boardMatches(board, { ...{ search: '', cards: '' as const, projectIds: ['p1'], ownerIds: [], createdFrom: '', createdTo: '', updatedFrom: '', updatedTo: '' } }, 'u1')).toBe(true);

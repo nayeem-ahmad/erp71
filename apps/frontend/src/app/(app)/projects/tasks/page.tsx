@@ -28,7 +28,7 @@ import { RowActions, RowActionButton } from '@/components/table';
 import { ImportDialog, type ImportField } from '@/components/import-dialog';
 import TaskDetailPanel from '@/components/projects/TaskDetailPanel';
 import BulkEditCardsModal from '@/components/projects/BulkEditCardsModal';
-import type { ProjectLabel } from '@/components/projects/board-tasks';
+import { labelClass, labelsOf, type ProjectLabel } from '@/components/projects/board-tasks';
 import { copyTaskLink } from '@/components/projects/task-link';
 import { taskKeyOf } from '@/components/projects/task-card/model';
 import TaskQuickAdd from '@/components/projects/TaskQuickAdd';
@@ -73,9 +73,11 @@ interface TaskRow {
     title: string;
     priority: string;
     created_at: string;
+    start_date?: string | null;
     due_date?: string | null;
     estimate_hours?: string | null;
     remaining_hours?: string | null;
+    logged_hours?: number | string | null;
     /** Recent remaining readings, oldest first. Absent below two readings. */
     remaining_trend?: number[];
     status?: { id: string; name: string; category: string };
@@ -85,6 +87,9 @@ interface TaskRow {
     sprint?: { id: string; name: string; status: string } | null;
     assignee?: { id: string; name?: string | null; email: string } | null;
     assigneeEmployee?: { id: string; name: string } | null;
+    userStory?: { id: string; code: string; title: string } | null;
+    milestone?: { id: string; name: string } | null;
+    labels?: { label: ProjectLabel }[];
 }
 
 /** A row of `/project-tasks/assignees` — whoever holds a task the viewer can see. */
@@ -189,8 +194,11 @@ function TasksPage() {
     const [quickProject, setQuickProject] = useState('');
     const [allLabels, setAllLabels] = useState<ProjectLabel[]>([]);
     const [sprints, setSprints] = useState<{ id: string; name: string }[]>([]);
-    const [storyOptions, setStoryOptions] = useState<{ id: string; code: string; title: string }[]>([]);
+    const [storyOptions, setStoryOptions] = useState<
+        { id: string; code: string; title: string; project?: { id: string } | null; project_id?: string }[]
+    >([]);
     const [epicOptions, setEpicOptions] = useState<{ id: string; code: string; title: string }[]>([]);
+    const [namedStatuses, setNamedStatuses] = useState<{ name: string; category: string }[]>([]);
     const projectMeta = useProjectMeta();
 
     // Debounced only while somebody is actually typing, so a remembered search
@@ -233,11 +241,31 @@ function TasksPage() {
             .then((rows: unknown) => setSprints(Array.isArray(rows) ? (rows as { id: string; name: string }[]) : []))
             .catch(() => setSprints([]));
         api.getProjectStories()
-            .then((rows: unknown) => setStoryOptions(Array.isArray(rows) ? (rows as { id: string; code: string; title: string }[]) : []))
+            .then((rows: unknown) =>
+                setStoryOptions(
+                    Array.isArray(rows)
+                        ? (rows as { id: string; code: string; title: string; project?: { id: string } | null; project_id?: string }[])
+                        : [],
+                ),
+            )
             .catch(() => setStoryOptions([]));
         api.getProjectEpics()
             .then((rows: unknown) => setEpicOptions(Array.isArray(rows) ? (rows as { id: string; code: string; title: string }[]) : []))
             .catch(() => setEpicOptions([]));
+        api.getProjectTaskStatuses(false, true)
+            .then((rows: unknown) => {
+                const list = Array.isArray(rows) ? (rows as { name?: string; category?: string }[]) : [];
+                const seen = new Set<string>();
+                const unique: { name: string; category: string }[] = [];
+                for (const row of list) {
+                    const name = row.name?.trim();
+                    if (!name || seen.has(name)) continue;
+                    seen.add(name);
+                    unique.push({ name, category: row.category ?? 'TODO' });
+                }
+                setNamedStatuses(unique);
+            })
+            .catch(() => setNamedStatuses([]));
     }, []);
 
     /**
@@ -347,8 +375,14 @@ function TasksPage() {
             title: values.title.trim(),
             description: values.description.trim() || undefined,
             priority: values.priority,
+            statusId: values.statusId || undefined,
+            userStoryId: values.userStoryId || undefined,
+            sprintId: values.sprintId || undefined,
+            labelIds: values.labelIds.length ? values.labelIds : undefined,
+            startDate: values.startDate || undefined,
             dueDate: values.dueDate || undefined,
             estimateHours: values.estimateHours ? Number(values.estimateHours) : undefined,
+            remainingHours: values.remainingHours ? Number(values.remainingHours) : undefined,
             // An explicit choice wins; an untouched field falls back to the
             // same default the composer uses.
             ...(values.assignee
@@ -457,8 +491,36 @@ function TasksPage() {
         [bulkEditing],
     );
 
+    const pageHours = useMemo(
+        () => ({
+            estimate: items.reduce((sum, row) => sum + num(row.estimate_hours), 0),
+            remaining: items.reduce((sum, row) => sum + num(row.remaining_hours), 0),
+            logged: items.reduce((sum, row) => sum + num(row.logged_hours), 0),
+        }),
+        [items],
+    );
+    const hoursFooter = (value: number) => `${value}h`;
+
     const columns = useMemo(
         () => [
+            {
+                id: 'key',
+                header: m.fields.id,
+                accessorFn: (row: TaskRow) => taskKeyOf(row.reference, row.project),
+                size: 120,
+                cell: ({ row }: { row: { original: TaskRow } }) => {
+                    const key = taskKeyOf(row.original.reference, row.original.project);
+                    return (
+                        <button
+                            type="button"
+                            onClick={() => setOpenTaskId(row.original.id)}
+                            className="text-start font-medium text-blue-600 hover:underline"
+                        >
+                            {key || '—'}
+                        </button>
+                    );
+                },
+            },
             {
                 id: 'title',
                 header: m.task.title,
@@ -474,8 +536,17 @@ function TasksPage() {
                 ),
             },
             {
+                id: 'story',
+                header: m.stories.field,
+                accessorFn: (row: TaskRow) => row.userStory?.title ?? '',
+                meta: { hideOnMobile: true },
+                cell: ({ row }: { row: { original: TaskRow } }) =>
+                    row.original.userStory?.title ?? '—',
+            },
+            {
                 id: 'project',
                 header: m.fields.project,
+                accessorFn: (row: TaskRow) => row.project?.code ?? '',
                 cell: ({ row }: { row: { original: TaskRow } }) =>
                     row.original.project ? (
                         <Link
@@ -491,6 +562,7 @@ function TasksPage() {
             {
                 id: 'status',
                 header: m.fields.status,
+                accessorFn: (row: TaskRow) => row.status?.name ?? '',
                 // Editable in place: "mark it done" and "move it along" are the
                 // two commonest edits in the module, and neither is worth the
                 // ten requests of opening the card.
@@ -518,6 +590,7 @@ function TasksPage() {
             {
                 id: 'assignee',
                 header: m.fields.assignee,
+                accessorFn: (row: TaskRow) => assigneeLabel(row),
                 meta: { hideOnMobile: true },
                 cell: ({ row }: { row: { original: TaskRow } }) => {
                     const task = row.original;
@@ -541,6 +614,7 @@ function TasksPage() {
             {
                 id: 'sprint',
                 header: m.fields.sprint,
+                accessorFn: (row: TaskRow) => row.sprint?.name ?? '',
                 meta: { hideOnMobile: true },
                 cell: ({ row }: { row: { original: TaskRow } }) => row.original.sprint?.name ?? m.sprint.backlog,
             },
@@ -553,13 +627,47 @@ function TasksPage() {
                     m.priority[row.original.priority as keyof typeof m.priority] ?? row.original.priority,
             },
             {
+                id: 'labels',
+                header: m.labels.title,
+                enableSorting: false,
+                meta: { hideOnMobile: true },
+                cell: ({ row }: { row: { original: TaskRow } }) => {
+                    const labels = labelsOf(row.original);
+                    if (labels.length === 0) return '—';
+                    return (
+                        <span className="flex flex-wrap gap-1">
+                            {labels.map((label) => (
+                                <span
+                                    key={label.id}
+                                    className={`rounded px-1.5 py-0.5 font-medium ${labelClass(label.color)}`}
+                                >
+                                    {label.name}
+                                </span>
+                            ))}
+                        </span>
+                    );
+                },
+            },
+            {
+                id: 'estimate',
+                header: m.overview.estimated,
+                accessorKey: 'estimate_hours',
+                meta: { hideOnMobile: true, align: 'end' },
+                footer: () => hoursFooter(pageHours.estimate),
+                cell: ({ row }: { row: { original: TaskRow } }) => (
+                    <span className="tabular-nums">{num(row.original.estimate_hours)}h</span>
+                ),
+            },
+            {
                 id: 'remaining',
                 header: m.overview.remaining,
+                accessorKey: 'remaining_hours',
                 // The figure plus the 56px trend. The 150px default clips a
                 // long hour value once the sparkline is beside it.
                 size: 180,
                 minSize: 180,
                 meta: { hideOnMobile: true, align: 'end' },
+                footer: () => hoursFooter(pageHours.remaining),
                 // The figure, and where it has been. A column of bare numbers
                 // cannot tell a task converging from one stuck at 12h for a
                 // fortnight, which is the whole question somebody scanning this
@@ -584,6 +692,26 @@ function TasksPage() {
                 },
             },
             {
+                id: 'logged',
+                header: m.overview.logged,
+                accessorFn: (row: TaskRow) => num(row.logged_hours),
+                enableSorting: false,
+                meta: { hideOnMobile: true, align: 'end' },
+                footer: () => hoursFooter(pageHours.logged),
+                cell: ({ row }: { row: { original: TaskRow } }) => (
+                    <span className="tabular-nums">{num(row.original.logged_hours)}h</span>
+                ),
+            },
+            {
+                id: 'start_date',
+                header: m.dates.start,
+                accessorKey: 'start_date',
+                enableColumnFilter: false,
+                meta: { hideOnMobile: true },
+                cell: ({ row }: { row: { original: TaskRow } }) =>
+                    formatDate(row.original.start_date),
+            },
+            {
                 id: 'due_date',
                 header: m.fields.dueDate,
                 accessorKey: 'due_date',
@@ -593,6 +721,14 @@ function TasksPage() {
                     formatDate(row.original.due_date),
             },
             createdAtColumn(columnHelper, { header: t.common.createdAt, enableColumnFilter: false }),
+            {
+                id: 'milestone',
+                header: m.task.milestone,
+                accessorFn: (row: TaskRow) => row.milestone?.name ?? '',
+                meta: { hideOnMobile: true },
+                cell: ({ row }: { row: { original: TaskRow } }) =>
+                    row.original.milestone?.name ?? '—',
+            },
             {
                 id: 'actions',
                 header: m.fields.actions,
@@ -627,7 +763,7 @@ function TasksPage() {
         // render; listing it would rebuild every column on every keystroke in
         // the search box.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [m, t.common.createdAt, t.common.delete, t.common.edit, busy, projectMeta],
+        [m, t.common.createdAt, t.common.delete, t.common.edit, busy, projectMeta, pageHours],
     );
 
     /**
@@ -667,12 +803,18 @@ function TasksPage() {
                 id: 'status',
                 type: 'multi-select',
                 label: m.fields.status,
-                value: filters.statusCategories,
-                onChange: (statusCategories) => setFilter('statusCategories', statusCategories),
-                options: (['TODO', 'IN_PROGRESS', 'DONE'] as const).map((key) => ({
-                    value: key,
-                    label: m.statusCategory[key],
-                    count: count('status', key),
+                value: filters.statusNames,
+                onChange: (statusNames) => setFilter('statusNames', statusNames),
+                options: (namedStatuses.length
+                    ? namedStatuses
+                    : (['TODO', 'IN_PROGRESS', 'DONE'] as const).map((key) => ({
+                        name: m.statusCategory[key],
+                        category: key,
+                    }))
+                ).map((status) => ({
+                    value: status.name,
+                    label: status.name,
+                    count: count('status', status.name) ?? count('status', status.category),
                 })),
             },
             {
@@ -835,7 +977,7 @@ function TasksPage() {
             },
         ];
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [m, copy, work, filters, ownRecordsOnly, holders, projects, sprints, storyOptions, epicOptions, allLabels, counts, userId, setFilter]);
+    }, [m, copy, work, filters, ownRecordsOnly, holders, projects, sprints, storyOptions, epicOptions, allLabels, namedStatuses, counts, userId, setFilter]);
 
     const stats = useMemo(() => {
         const n = (value: number) => value.toLocaleString(locale);
@@ -975,6 +1117,7 @@ function TasksPage() {
                 bulkActionsDisabled={busy}
                 emptyMessage={filtered ? m.tasks.empty : m.task.noTasks}
                 emptyIcon={<ListTodo className="h-16 w-16 text-gray-200" />}
+                footerLabel={t.common.total}
             />
 
             <ImportDialog
@@ -991,6 +1134,7 @@ function TasksPage() {
                     projects={projects}
                     initial={creating}
                     projectMeta={projectMeta}
+                    catalog={{ stories: storyOptions, sprints, labels: allLabels }}
                     assigneeName={(key) => holders.find((a) => a.key === key)?.name}
                     onSubmit={createTask}
                     onClose={() => setCreating(null)}

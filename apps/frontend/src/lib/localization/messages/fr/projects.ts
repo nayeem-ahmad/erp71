@@ -58,6 +58,7 @@ export const projectsMessages = {
         assignee: "Assigné à",
         sprint: "Sprint",
         dueDate: "Échéance",
+        id: "ID",
     },
 
     status: {
