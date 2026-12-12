@@ -51,6 +51,7 @@ jest.mock('@/lib/api', () => ({
         getBoards: jest.fn(),
         getProjectStories: jest.fn(),
         getProjectEpics: jest.fn().mockResolvedValue([]),
+        getProjectTaskStatuses: jest.fn(),
         importProjectTasks: jest.fn(),
     },
 }));
@@ -68,10 +69,15 @@ jest.mock('@/components/projects/TaskDetailPanel', () => {
 const task = (overrides: Record<string, unknown> = {}) => ({
     id: 't1',
     title: 'Wire the meter',
+    reference: 14,
     priority: 'MEDIUM',
     created_at: '2026-08-19T04:00:00.000Z',
+    estimate_hours: '8',
+    remaining_hours: '4',
+    logged_hours: 3,
     status: { id: 's1', name: 'To do', category: 'TODO' },
     project: { id: 'p1', code: 'PRJ-0001', name: 'P1' },
+    userStory: { id: 'us1', code: 'US-1', title: 'Take a bKash payment' },
     ...overrides,
 });
 
@@ -129,6 +135,13 @@ beforeEach(() => {
         { id: 'b2', name: 'Support queue' },
     ]);
     api.getProjectStories.mockReset().mockResolvedValue([]);
+    api.getProjectTaskStatuses.mockReset().mockResolvedValue([
+        { id: 's1', name: 'To do', category: 'TODO' },
+        { id: 's2', name: 'In progress', category: 'IN_PROGRESS' },
+        { id: 's3', name: 'In review', category: 'IN_PROGRESS' },
+        { id: 's4', name: 'Done', category: 'DONE' },
+        { id: 's5', name: 'Blocked', category: 'TODO' },
+    ]);
     api.importProjectTasks.mockReset().mockResolvedValue({
         created: 0, updated: 0, skipped: 0, errors: [],
     });
@@ -257,28 +270,18 @@ describe('Tasks page', () => {
         expect(screen.getByRole('button', { name: /save and add another/i })).toBeInTheDocument();
     });
 
-    // Four tasks in five never leave MEDIUM; a select that always says "Medium"
-    // is a row of the form spent saying nothing.
-    it('keeps priority behind a link until somebody wants it', async () => {
+    it('opens the full new-task form, not a collapsed subset', async () => {
         render(<TasksPage />);
         await screen.findByText('Wire the meter');
         fireEvent.click(screen.getByRole('button', { name: /new task/i }));
 
-        // Scoped to the dialog: the page's own priority *filter* is also on screen.
         const dialog = within(screen.getByRole('dialog'));
-        expect(dialog.queryByLabelText(/^priority/i)).not.toBeInTheDocument();
-        fireEvent.click(dialog.getByRole('button', { name: /set priority/i }));
-        expect(await dialog.findByLabelText(/^priority/i)).toBeInTheDocument();
-    });
-
-    it('keeps the description collapsed until somebody wants it', async () => {
-        render(<TasksPage />);
-        await screen.findByText('Wire the meter');
-        fireEvent.click(screen.getByRole('button', { name: /new task/i }));
-
-        expect(screen.queryByLabelText(/^description/i)).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: /add description/i }));
-        expect(await screen.findByLabelText(/^description/i)).toBeInTheDocument();
+        expect(dialog.getByLabelText(/^priority/i)).toBeInTheDocument();
+        expect(dialog.getByLabelText(/^description/i)).toBeInTheDocument();
+        expect(dialog.getByLabelText(/^status/i)).toBeInTheDocument();
+        expect(dialog.getByLabelText(/user story/i)).toBeInTheDocument();
+        expect(dialog.getByLabelText(/^sprint/i)).toBeInTheDocument();
+        expect(dialog.getByLabelText(/start date/i)).toBeInTheDocument();
     });
 
     /**
@@ -489,6 +492,64 @@ describe('Tasks page', () => {
             expect(screen.getByRole('button', { name: 'View options' })).toBeInTheDocument();
             const remaining = screen.getByRole('columnheader', { name: /remaining/i });
             expect(remaining.className).toContain('text-end');
+        });
+
+        it('lists the task key, story title and hour columns', async () => {
+            render(<TasksPage />);
+            await screen.findByText('Wire the meter');
+
+            expect(screen.getByRole('columnheader', { name: /^id$/i })).toBeInTheDocument();
+            expect(screen.getByText('PRJ-0001-14')).toBeInTheDocument();
+            expect(screen.getByRole('columnheader', { name: /user story/i })).toBeInTheDocument();
+            expect(screen.getByText('Take a bKash payment')).toBeInTheDocument();
+            expect(screen.getByRole('columnheader', { name: /estimated/i })).toBeInTheDocument();
+            expect(screen.getByRole('columnheader', { name: /^logged$/i })).toBeInTheDocument();
+        });
+
+        it('offers every named board column in the status filter, not only the three categories', async () => {
+            render(<TasksPage />);
+            await screen.findByText('Wire the meter');
+
+            fireEvent.click(
+                screen.getAllByRole('button', { name: /^Status/ }).find((button) => button.getAttribute('aria-haspopup') === 'dialog')!,
+            );
+            const dialog = await screen.findByRole('dialog', { name: 'Status' });
+            expect(within(dialog).getByRole('checkbox', { name: /To do/i })).toBeInTheDocument();
+            expect(within(dialog).getByRole('checkbox', { name: /In progress/i })).toBeInTheDocument();
+            expect(within(dialog).getByRole('checkbox', { name: /In review/i })).toBeInTheDocument();
+            expect(within(dialog).getByRole('checkbox', { name: /Blocked/i })).toBeInTheDocument();
+            expect(within(dialog).getByRole('checkbox', { name: /^Done/i })).toBeInTheDocument();
+        });
+
+        it('filters by the named status, not the category bucket', async () => {
+            render(<TasksPage />);
+            await screen.findByText('Wire the meter');
+
+            fireEvent.click(
+                screen.getAllByRole('button', { name: /^Status/ }).find((button) => button.getAttribute('aria-haspopup') === 'dialog')!,
+            );
+            fireEvent.click(screen.getByRole('checkbox', { name: /In review/i }));
+
+            await waitFor(() => expect(lastQuery()).toMatchObject({ statusNames: 'In review' }));
+        });
+
+        it('asks the server to sort when a column header is clicked', async () => {
+            render(<TasksPage />);
+            await screen.findByText('Wire the meter');
+
+            fireEvent.click(screen.getByRole('columnheader', { name: /^id$/i }).querySelector('button')!);
+
+            await waitFor(() => expect(lastQuery()).toMatchObject({ sortBy: 'key' }));
+        });
+
+        it('totals estimate, remaining and logged hours on the current page', async () => {
+            render(<TasksPage />);
+            await screen.findByText('Wire the meter');
+
+            const footer = screen.getByRole('rowheader', { name: 'Total' }).closest('tr') as HTMLElement;
+            expect(footer.querySelector('[data-column-id="estimate"]')).toHaveTextContent('8h');
+            expect(footer.querySelector('[data-column-id="remaining"]')).toHaveTextContent('4h');
+            expect(footer.querySelector('[data-column-id="logged"]')).toHaveTextContent('3h');
         });
 
         it('narrows by priority', async () => {
@@ -1026,8 +1087,9 @@ describe('Tasks page remaining trend', () => {
         });
         render(<TasksPage />);
 
-        expect(await screen.findByTestId('remaining-trend')).toBeInTheDocument();
-        const figure = screen.getByText('5h');
+        const trend = await screen.findByTestId('remaining-trend');
+        const figure = trend.previousElementSibling as HTMLElement;
+        expect(figure).toHaveTextContent('5h');
         expect(figure).toHaveClass('shrink-0', 'whitespace-nowrap');
         expect(screen.getByRole('columnheader', { name: /remaining/i })).toHaveStyle({
             width: '180px',

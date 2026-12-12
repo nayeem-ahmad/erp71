@@ -71,6 +71,20 @@ describe('buildTaskListWhere', () => {
         );
     });
 
+    it('filters by named board columns across projects', () => {
+        const where = buildTaskListWhere(
+            TENANT,
+            { statusNames: 'In review,Blocked' },
+            'UTC',
+            null,
+            undefined,
+            NOW,
+        );
+        expect(where.AND).toEqual(
+            expect.arrayContaining([{ status: { name: { in: ['In review', 'Blocked'] } } }]),
+        );
+    });
+
     it('drops the dimension a count is ignoring', () => {
         const where = buildTaskListWhere(
             TENANT,

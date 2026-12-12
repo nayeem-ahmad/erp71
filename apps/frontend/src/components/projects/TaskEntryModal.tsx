@@ -9,6 +9,7 @@ import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
 import { routes } from '@/lib/routes';
 import { assigneeNoteFor } from './task-assignee';
+import { labelClass, type ProjectLabel } from './board-tasks';
 import type { ProjectMeta } from './use-project-meta';
 
 export interface TaskEntryValues {
@@ -19,8 +20,14 @@ export interface TaskEntryValues {
     priority: string;
     /** `user:<id>`, `employee:<id>`, or `''` for nobody — see `task-assignee.ts`. */
     assignee: string;
+    statusId: string;
+    userStoryId: string;
+    sprintId: string;
+    labelIds: string[];
+    startDate: string;
     dueDate: string;
     estimateHours: string;
+    remainingHours: string;
 }
 
 export const EMPTY_TASK_ENTRY: TaskEntryValues = {
@@ -30,9 +37,21 @@ export const EMPTY_TASK_ENTRY: TaskEntryValues = {
     priority: 'MEDIUM',
     // The one field the modal used to omit, and the one thing always set next.
     assignee: '',
+    statusId: '',
+    userStoryId: '',
+    sprintId: '',
+    labelIds: [],
+    startDate: '',
     dueDate: '',
     estimateHours: '',
+    remainingHours: '',
 };
+
+export interface TaskEntryCatalog {
+    stories?: { id: string; code: string; title: string; project?: { id: string } | null; project_id?: string }[];
+    sprints?: { id: string; name: string }[];
+    labels?: ProjectLabel[];
+}
 
 /**
  * The New Task form: one task, filed with everything it needs.
@@ -47,6 +66,7 @@ export default function TaskEntryModal({
     projects,
     initial,
     projectMeta,
+    catalog,
     assigneeName,
     subtitle,
     projectLocked = false,
@@ -56,6 +76,8 @@ export default function TaskEntryModal({
     projects: { id: string; code: string; name: string }[];
     /** Whatever the caller already knows — a project, a holder, a title typed elsewhere. */
     initial: Partial<TaskEntryValues>;
+    /** Stories, sprints and labels the full form can file against. */
+    catalog?: TaskEntryCatalog;
     /**
      * The caller's roster cache (`useProjectMeta`), so the dialog and the page
      * behind it share one read per project.
@@ -85,11 +107,13 @@ export default function TaskEntryModal({
     const { t } = useI18n();
     const m = t.projects;
 
-    const [form, setForm] = useState<TaskEntryValues>(() => ({ ...EMPTY_TASK_ENTRY, ...initial }));
+    const [form, setForm] = useState<TaskEntryValues>(() => ({
+        ...EMPTY_TASK_ENTRY,
+        ...initial,
+        labelIds: initial.labelIds ?? [],
+    }));
     const [errors, setErrors] = useState<{ projectId?: string; title?: string }>({});
     const [saving, setSaving] = useState(false);
-    const [showPriority, setShowPriority] = useState(false);
-    const [showDescription, setShowDescription] = useState(false);
     const titleRef = useRef<HTMLInputElement>(null);
     /** Nothing to file against — unless the caller has already fixed the project. */
     const noProject = projects.length === 0 && !projectLocked;
@@ -113,6 +137,13 @@ export default function TaskEntryModal({
     }, [form.projectId, loadProjectMeta]);
 
     const roster = projectMeta.peek(form.projectId)?.assignees ?? [];
+    const columns = projectMeta.peek(form.projectId)?.columns ?? [];
+    const stories = (catalog?.stories ?? []).filter((story) => {
+        const projectId = story.project?.id ?? story.project_id;
+        return !projectId || !form.projectId || projectId === form.projectId;
+    });
+    const sprints = catalog?.sprints ?? [];
+    const labels = catalog?.labels ?? [];
 
     /**
      * Why the Assignee list is short, when it is. An empty team also gets the
@@ -169,7 +200,7 @@ export default function TaskEntryModal({
            description and four pickers, and the only thing that ever closed
            it by accident was a mis-aimed click. Escape, Cancel and the
            header's X all still close it. */
-        <ModalShell onBackdropClick={onClose} dismissOnBackdrop={false}>
+        <ModalShell size="lg" onBackdropClick={onClose} dismissOnBackdrop={false}>
             <form onSubmit={(event) => void submit(event, false)}>
                 <ModalHeader title={m.task.newTask} subtitle={subtitle} onClose={onClose} />
                 <div className="space-y-3 p-3 md:p-4">
@@ -188,7 +219,12 @@ export default function TaskEntryModal({
                                 disabled={projects.length === 0}
                                 onChange={(e) => {
                                     const value = e.target.value;
-                                    setForm((f) => ({ ...f, projectId: value }));
+                                    setForm((f) => ({
+                                        ...f,
+                                        projectId: value,
+                                        statusId: '',
+                                        userStoryId: '',
+                                    }));
                                     setErrors((current) => ({ ...current, projectId: undefined }));
                                 }}
                             >
@@ -220,6 +256,16 @@ export default function TaskEntryModal({
                             autoFocus
                         />
                     </Field>
+                    <Field label={m.description.title}>
+                        <RichTextEditor
+                            rows={4}
+                            maxLength={5000}
+                            value={form.description}
+                            placeholder={m.description.placeholder}
+                            ariaLabel={m.description.title}
+                            onChange={(value) => setForm((f) => ({ ...f, description: value }))}
+                        />
+                    </Field>
                     {/* The field the modal used to leave out, and the one
                         thing always set next. It opens on the holder the
                         task would get anyway rather than blank, so the
@@ -249,31 +295,21 @@ export default function TaskEntryModal({
                         </Select>
                     </Field>
                     <div className="grid grid-cols-2 gap-3">
-                        <Field label={m.task.dueDate} htmlFor="new-task-due">
-                            <Input
-                                id="new-task-due"
-                                type="date"
-                                value={form.dueDate}
-                                onChange={(e) => setForm((f) => ({ ...f, dueDate: e.target.value }))}
-                            />
+                        <Field label={m.fields.status} htmlFor="new-task-status">
+                            <Select
+                                id="new-task-status"
+                                value={form.statusId}
+                                onFocus={() => form.projectId && void projectMeta.load(form.projectId)}
+                                onChange={(e) => setForm((f) => ({ ...f, statusId: e.target.value }))}
+                            >
+                                <option value="">{t.shared.dash}</option>
+                                {columns.map((column) => (
+                                    <option key={column.id} value={column.id}>
+                                        {column.name}
+                                    </option>
+                                ))}
+                            </Select>
                         </Field>
-                        <Field label={m.task.estimate} htmlFor="new-task-estimate">
-                            <Input
-                                id="new-task-estimate"
-                                type="number"
-                                min="0"
-                                step="0.25"
-                                value={form.estimateHours}
-                                onChange={(e) => setForm((f) => ({ ...f, estimateHours: e.target.value }))}
-                            />
-                        </Field>
-                    </div>
-
-                    {/* Priority is quiet until it is not MEDIUM. Four
-                        tasks in five never leave the default, and a
-                        select that always says "Medium" is a row of the
-                        form spent saying nothing. */}
-                    {showPriority || form.priority !== 'MEDIUM' ? (
                         <Field label={m.fields.priority} htmlFor="new-task-priority">
                             <Select
                                 id="new-task-priority"
@@ -287,38 +323,105 @@ export default function TaskEntryModal({
                                 ))}
                             </Select>
                         </Field>
-                    ) : (
-                        <button
-                            type="button"
-                            onClick={() => setShowPriority(true)}
-                            className="min-h-touch text-sm text-blue-600 hover:underline"
-                        >
-                            {m.quickAdd.setPriority}
-                        </button>
-                    )}
-
-                    {/* Collapsed, because it was the tallest control in
-                        the dialog serving the field most tasks never
-                        get. */}
-                    {showDescription || form.description ? (
-                        <Field label={m.description.title}>
-                            <RichTextEditor
-                                rows={4}
-                                maxLength={5000}
-                                value={form.description}
-                                placeholder={m.description.placeholder}
-                                ariaLabel={m.description.title}
-                                onChange={(value) => setForm((f) => ({ ...f, description: value }))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <Field label={m.stories.field} htmlFor="new-task-story">
+                            <Select
+                                id="new-task-story"
+                                value={form.userStoryId}
+                                onChange={(e) => setForm((f) => ({ ...f, userStoryId: e.target.value }))}
+                            >
+                                <option value="">{m.stories.none}</option>
+                                {stories.map((story) => (
+                                    <option key={story.id} value={story.id}>
+                                        {story.code} · {story.title}
+                                    </option>
+                                ))}
+                            </Select>
+                        </Field>
+                        <Field label={m.fields.sprint} htmlFor="new-task-sprint">
+                            <Select
+                                id="new-task-sprint"
+                                value={form.sprintId}
+                                onChange={(e) => setForm((f) => ({ ...f, sprintId: e.target.value }))}
+                            >
+                                <option value="">{m.sprint.backlog}</option>
+                                {sprints.map((sprint) => (
+                                    <option key={sprint.id} value={sprint.id}>
+                                        {sprint.name}
+                                    </option>
+                                ))}
+                            </Select>
+                        </Field>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <Field label={m.dates.start} htmlFor="new-task-start">
+                            <Input
+                                id="new-task-start"
+                                type="date"
+                                value={form.startDate}
+                                onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))}
                             />
                         </Field>
-                    ) : (
-                        <button
-                            type="button"
-                            onClick={() => setShowDescription(true)}
-                            className="min-h-touch text-sm text-blue-600 hover:underline"
-                        >
-                            {m.quickAdd.addDescription}
-                        </button>
+                        <Field label={m.task.dueDate} htmlFor="new-task-due">
+                            <Input
+                                id="new-task-due"
+                                type="date"
+                                value={form.dueDate}
+                                onChange={(e) => setForm((f) => ({ ...f, dueDate: e.target.value }))}
+                            />
+                        </Field>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <Field label={m.task.estimate} htmlFor="new-task-estimate">
+                            <Input
+                                id="new-task-estimate"
+                                type="number"
+                                min="0"
+                                step="0.25"
+                                value={form.estimateHours}
+                                onChange={(e) => setForm((f) => ({ ...f, estimateHours: e.target.value }))}
+                            />
+                        </Field>
+                        <Field label={m.overview.remaining} htmlFor="new-task-remaining">
+                            <Input
+                                id="new-task-remaining"
+                                type="number"
+                                min="0"
+                                step="0.25"
+                                value={form.remainingHours}
+                                onChange={(e) => setForm((f) => ({ ...f, remainingHours: e.target.value }))}
+                            />
+                        </Field>
+                    </div>
+                    {labels.length > 0 && (
+                        <Field label={m.labels.title}>
+                            <div className="flex flex-wrap gap-1.5" role="group" aria-label={m.labels.title}>
+                                {labels.map((label) => {
+                                    const selected = form.labelIds.includes(label.id);
+                                    return (
+                                        <button
+                                            key={label.id}
+                                            type="button"
+                                            aria-pressed={selected}
+                                            onClick={() =>
+                                                setForm((f) => ({
+                                                    ...f,
+                                                    labelIds: selected
+                                                        ? f.labelIds.filter((id) => id !== label.id)
+                                                        : [...f.labelIds, label.id],
+                                                }))
+                                            }
+                                            className={`rounded px-2 py-0.5 text-xs font-medium max-md:min-h-touch ${labelClass(label.color)} ${
+                                                selected ? 'ring-2 ring-blue-600' : 'opacity-70 hover:opacity-100'
+                                            }`}
+                                        >
+                                            {label.name}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </Field>
                     )}
                 </div>
                 <ModalFooter>

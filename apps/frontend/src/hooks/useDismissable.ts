@@ -15,6 +15,7 @@ export function useDismissable(
     ref: RefObject<HTMLElement | null>,
     onClose: () => void,
     enabled: boolean = true,
+    extra?: RefObject<HTMLElement | null>,
 ): void {
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
@@ -26,9 +27,9 @@ export function useDismissable(
             if (event.key === 'Escape') onCloseRef.current();
         };
         const onPointer = (event: MouseEvent) => {
-            if (ref.current && !ref.current.contains(event.target as Node)) {
-                onCloseRef.current();
-            }
+            const target = event.target as Node;
+            if (ref.current?.contains(target) || extra?.current?.contains(target)) return;
+            onCloseRef.current();
         };
 
         window.addEventListener('keydown', onKey);
@@ -39,5 +40,5 @@ export function useDismissable(
             window.clearTimeout(id);
             document.removeEventListener('mousedown', onPointer);
         };
-    }, [enabled, ref]);
+    }, [enabled, ref, extra]);
 }

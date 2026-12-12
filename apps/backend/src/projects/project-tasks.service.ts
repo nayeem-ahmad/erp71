@@ -82,10 +82,21 @@ const TASK_FILTERABLE: FilterableMap<Prisma.ProjectTaskWhereInput> = {
 };
 
 const TASK_SORTABLE: SortableMap = {
+    key: (dir) => [{ project: { code: dir } }, { reference: dir }],
     title: (dir) => ({ title: dir }),
+    story: (dir) => ({ userStory: { title: dir } }),
+    project: (dir) => ({ project: { code: dir } }),
+    status: (dir) => ({ status: { name: dir } }),
+    assignee: (dir) => [{ assignee: { name: dir } }, { assigneeEmployee: { name: dir } }],
+    sprint: (dir) => ({ sprint: { name: dir } }),
     priority: (dir) => ({ priority: dir }),
+    estimate: (dir) => ({ estimate_hours: dir }),
+    remaining: (dir) => ({ remaining_hours: dir }),
     due_date: (dir) => ({ due_date: dir }),
+    start_date: (dir) => ({ start_date: dir }),
     created_at: (dir) => ({ created_at: dir }),
+    updated_at: (dir) => ({ updated_at: dir }),
+    milestone: (dir) => ({ milestone: { name: dir } }),
     sort_order: (dir) => ({ sort_order: dir }),
 };
 

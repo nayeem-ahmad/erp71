@@ -580,6 +580,13 @@ export class ListTasksDto {
     @IsOptional() @IsString() @MaxLength(2000)
     statusCategories?: string;
 
+    /**
+     * Named board columns (`In review,Blocked`), so the Tasks filter can offer
+     * every column the workspace actually has rather than the three categories.
+     */
+    @IsOptional() @IsString() @MaxLength(2000)
+    statusNames?: string;
+
     @IsOptional() @IsString() @MaxLength(4000)
     projectIds?: string;
 
