@@ -980,7 +980,6 @@ describe('BoardPage', () => {
                     target: { value: '2026-10-01' },
                 });
                 fireEvent.change(dialog().getByLabelText(/^estimate/i), { target: { value: '3' } });
-                fireEvent.click(dialog().getByRole('button', { name: /set priority/i }));
                 fireEvent.change(dialog().getByLabelText(/^priority/i), { target: { value: 'HIGH' } });
                 fireEvent.click(dialog().getByRole('button', { name: /^save$/i }));
 
