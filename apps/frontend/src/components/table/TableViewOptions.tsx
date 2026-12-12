@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from 'react';
 import { Plus, Settings2 } from 'lucide-react';
 import { Switch } from '@/components/ui/Switch';
+import AnchoredDropdown from '@/components/document-entry/AnchoredDropdown';
 import { useDismissable } from '@/hooks/useDismissable';
 import { useI18n } from '@/lib/i18n';
 import { useTableViewSettings } from './useTableViewSettings';
@@ -172,7 +173,8 @@ export function TableViewOptions({
     const { settings, isOverridden, update, setOverride, reset } = useTableViewSettings(tableId);
     const [open, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
-    useDismissable(rootRef, () => setOpen(false), open);
+    const panelRef = useRef<HTMLDivElement>(null);
+    useDismissable(rootRef, () => setOpen(false), open, panelRef);
 
     const densityOptions = TABLE_DENSITIES.map((key: TableDensity) => ({ key, label: copy.densities[key] }));
     const fontOptions = TABLE_FONT_SIZES.map((key: TableFontSize) => ({
@@ -196,10 +198,14 @@ export function TableViewOptions({
                 <span className={iconOnly ? 'sr-only' : undefined}>{copy.title}</span>
             </button>
             {open ? (
-                <div
+                <AnchoredDropdown
+                    anchorRef={rootRef}
+                    panelRef={panelRef}
+                    matchAnchorWidth={false}
+                    align={typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? 'start' : 'end'}
                     role="dialog"
                     aria-label={copy.title}
-                    className="absolute end-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-1rem)] space-y-3 rounded-lg border border-gray-200 bg-white p-3 shadow-lg"
+                    className="w-72 space-y-3 rounded-lg border-gray-200 p-3"
                 >
                     {layout ? (
                         <Segmented label={layout.label} options={layout.options} value={layout.value} onChange={layout.onChange} />
@@ -235,7 +241,7 @@ export function TableViewOptions({
                             </div>
                         </>
                     ) : null}
-                </div>
+                </AnchoredDropdown>
             ) : null}
         </div>
     );

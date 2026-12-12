@@ -58,6 +58,7 @@ export const projectsMessages = {
         assignee: "المسؤول",
         sprint: "الدورة",
         dueDate: "الاستحقاق",
+        id: "المعرّف",
     },
 
     status: {

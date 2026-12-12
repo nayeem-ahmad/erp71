@@ -150,6 +150,7 @@ export function buildTaskListWhere(
     const created = omit === 'created' ? undefined : createdAtRange(query.createdFrom, query.createdTo, zone);
     const priorities = omit === 'priority' ? [] : csvOf(query.priorities, PRIORITIES);
     const categories = omit === 'status' ? [] : csvOf(query.statusCategories, STATUS_CATEGORIES);
+    const statusNames = omit === 'status' ? [] : csv(query.statusNames);
     const projects = omit === 'project' ? [] : csvIds(query.projectIds);
     const labels = omit === 'label' ? [] : csvIds(query.labelIds);
     const sprints = omit === 'sprint' ? [] : [...csvIds(query.sprintIds), ...csv(query.sprintIds).filter((v) => v === 'none')];
@@ -207,6 +208,9 @@ export function buildTaskListWhere(
     if (useAssigneeList) pushAnd(where, assigneeClause(parseAssigneeList(query.assignees)));
     if (categories.length && omit !== 'status') {
         pushAnd(where, { status: { category: equalityOrIn(categories) } });
+    }
+    if (statusNames.length && omit !== 'status') {
+        pushAnd(where, { status: { name: equalityOrIn(statusNames) } });
     }
     if (omit !== 'hideDone' && (query.hideDone === 'true' || query.hideDone === '1')) {
         pushAnd(where, { status: { category: { not: 'DONE' } } });

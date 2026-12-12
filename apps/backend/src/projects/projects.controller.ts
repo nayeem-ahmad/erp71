@@ -91,8 +91,14 @@ export class ProjectsController {
     listTaskStatuses(
         @Tenant() tenant: TenantContext,
         @Query('includeInactive') includeInactive?: string,
+        @Query('allProjects') allProjects?: string,
     ) {
-        return this.settings.listTaskStatuses(tenant.tenantId, includeInactive === 'true');
+        return this.settings.listTaskStatuses(
+            tenant.tenantId,
+            includeInactive === 'true',
+            undefined,
+            allProjects === 'true',
+        );
     }
 
     @Post('task-statuses')

@@ -7782,8 +7782,13 @@ export const api = {
         }),
     deleteProjectType: (id: string) => fetchWithAuth(`/projects/types/${id}`, { method: 'DELETE' }),
 
-    getProjectTaskStatuses: (includeInactive = false) =>
-        fetchWithAuth(`/projects/task-statuses${includeInactive ? '?includeInactive=true' : ''}`),
+    getProjectTaskStatuses: (includeInactive = false, allProjects = false) => {
+        const query = new URLSearchParams();
+        if (includeInactive) query.set('includeInactive', 'true');
+        if (allProjects) query.set('allProjects', 'true');
+        const suffix = query.toString();
+        return fetchWithAuth(`/projects/task-statuses${suffix ? `?${suffix}` : ''}`);
+    },
     createProjectTaskStatus: (data: { name: string; category: string; sortOrder?: number }) =>
         fetchWithAuth('/projects/task-statuses', {
             method: 'POST',

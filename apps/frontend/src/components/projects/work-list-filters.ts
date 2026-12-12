@@ -447,6 +447,8 @@ export interface TaskFilterState {
     assignees: string[];
     projectIds: string[];
     statusCategories: string[];
+    /** Named board columns (`To do`, `In review`), distinct from the three categories. */
+    statusNames: string[];
     priorities: string[];
     hideDone: boolean;
     due: DuePreset[];
@@ -471,6 +473,7 @@ export const EMPTY_TASK_FILTERS: TaskFilterState = {
     assignees: ['me'],
     projectIds: [],
     statusCategories: [],
+    statusNames: [],
     priorities: [],
     hideDone: false,
     due: [],
@@ -490,7 +493,7 @@ export const EMPTY_TASK_FILTERS: TaskFilterState = {
 };
 
 const TASK_URL = [
-    'q', 'assignee', 'projectId', 'status', 'priority', 'hideDone', 'due', 'dueFrom', 'dueTo',
+    'q', 'assignee', 'projectId', 'status', 'statusName', 'priority', 'hideDone', 'due', 'dueFrom', 'dueTo',
     'time', 'hours', 'label', 'sprint', 'epic', 'story', 'updated', 'updatedFrom', 'updatedTo',
     'createdFrom', 'createdTo',
 ];
@@ -517,6 +520,7 @@ export function parseTaskFilters(params: URLSearchParams): { filters: TaskFilter
     }
     const lists: [keyof TaskFilterState, string][] = [
         ['statusCategories', 'status'],
+        ['statusNames', 'statusName'],
         ['priorities', 'priority'],
         ['labelIds', 'label'],
         ['sprintIds', 'sprint'],
@@ -572,6 +576,7 @@ export function taskFiltersToQuery(current: URLSearchParams, filters: TaskFilter
     appendAll(next, 'assignee', filters.assignees);
     appendAll(next, 'projectId', filters.projectIds);
     appendAll(next, 'status', filters.statusCategories);
+    appendAll(next, 'statusName', filters.statusNames);
     appendAll(next, 'priority', filters.priorities);
     if (filters.hideDone) next.set('hideDone', '1');
     appendAll(next, 'due', filters.due);
@@ -618,11 +623,13 @@ export function taskListParams(
             : filters.projectIds.length > 1
               ? { projectIds: filters.projectIds.join(',') }
               : {}),
-        ...(filters.statusCategories.length === 1
-            ? { statusCategory: filters.statusCategories[0] }
-            : filters.statusCategories.length > 1
-              ? { statusCategories: filters.statusCategories.join(',') }
-              : {}),
+        ...(filters.statusNames.length
+            ? { statusNames: filters.statusNames.join(',') }
+            : filters.statusCategories.length === 1
+              ? { statusCategory: filters.statusCategories[0] }
+              : filters.statusCategories.length > 1
+                ? { statusCategories: filters.statusCategories.join(',') }
+                : {}),
         ...(filters.priorities.length === 1
             ? { priority: filters.priorities[0] }
             : filters.priorities.length > 1
@@ -662,6 +669,7 @@ export function coerceTaskFilters(stored: Record<string, unknown> | null, seeded
     else if (typeof stored.assignee === 'string' && stored.assignee && stored.assignee !== 'anyone') next.assignees = [stored.assignee];
     list('projectIds', 'projectId');
     list('statusCategories', 'statusCategory');
+    list('statusNames');
     list('priorities', 'priority');
     list('labelIds');
     list('sprintIds');
