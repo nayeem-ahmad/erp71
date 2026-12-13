@@ -18,6 +18,7 @@ const PRO_FEATURES = {
     premiumAccounting: true,
     premiumCrm: true,
     premiumManufacturing: true,
+    premiumService: true,
     teamChat: true,
 };
 
@@ -45,7 +46,7 @@ describe('APP_REGISTRY', () => {
     it('lists the business apps, which are the only ones an owner may hide', () => {
         expect([...BUSINESS_APP_IDS].sort()).toEqual([
             'accounting', 'crm', 'expenses', 'hr', 'imports', 'inventory',
-            'manufacturing', 'projects', 'purchase', 'sales', 'storefront',
+            'manufacturing', 'projects', 'purchase', 'sales', 'service', 'storefront',
         ]);
     });
 });
@@ -70,6 +71,7 @@ describe('resolveAppStates', () => {
         expect(states.accounting).toBe('locked');
         expect(states.expenses).toBe('locked');
         expect(states.manufacturing).toBe('locked');
+        expect(states.service).toBe('locked');
         expect(states.chat).toBe('locked');
         expect(states.sales).toBe('available');
     });
@@ -80,10 +82,11 @@ describe('resolveAppStates', () => {
     });
 
     it('treats a module whose platform switch is off as unavailable, not locked', () => {
-        const switches = { ...ALL_SWITCHES_ON, manufacturing: false, projects: false };
+        const switches = { ...ALL_SWITCHES_ON, manufacturing: false, projects: false, service: false };
         const states = resolveAppStates(input({ platformFeatures: switches, planFeatures: {} }));
         expect(states.manufacturing).toBe('unavailable');
         expect(states.projects).toBe('unavailable');
+        expect(states.service).toBe('unavailable');
     });
 
     it('applies the shell-level permission gates to members and not to the owner', () => {

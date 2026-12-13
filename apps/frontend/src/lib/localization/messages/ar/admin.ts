@@ -919,6 +919,10 @@ export const adminMessages = {
                 label: 'التصنيع',
                 hint: 'وحدة التصنيع (وصفات قوائم المواد وأوامر الإنتاج) لمنشآت الخطة المميّزة. مفعّل افتراضيًا — استخدمه كمفتاح إيقاف.',
             },
+            service: {
+                label: 'Service',
+                hint: 'After-sales jobs (complaints, technicians, spares and bills). Off by default — use this as a kill switch once a plan grants the module.',
+            },
             aiChat: {
                 label: 'مساعد الذكاء الاصطناعي',
                 hint: 'روبوت محادثة لبيانات النشاط في الرأس. يتطلب الخطة المميّزة ويستهلك رصيد الذكاء الاصطناعي. معطّل افتراضيًا.',

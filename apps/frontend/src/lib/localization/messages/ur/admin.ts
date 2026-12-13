@@ -919,6 +919,10 @@ export const adminMessages = {
                 label: 'مینوفیکچرنگ',
                 hint: 'پریمیم پلان کے ٹیننٹ کے لیے مینوفیکچرنگ ماڈیول (بی او ایم ترکیبیں اور پیداواری جابز)۔ بطورِ ڈیفالٹ آن — اسے بند کرنے کے سوئچ کے طور پر استعمال کریں۔',
             },
+            service: {
+                label: 'Service',
+                hint: 'After-sales jobs (complaints, technicians, spares and bills). Off by default — use this as a kill switch once a plan grants the module.',
+            },
             aiChat: {
                 label: 'اے آئی اسسٹنٹ',
                 hint: 'ہیڈر میں کاروباری ڈیٹا کا چیٹ بوٹ۔ اس کے لیے پریمیم پلان درکار ہے اور یہ اے آئی کریڈٹ خرچ کرتا ہے۔ بطورِ ڈیفالٹ آف۔',

@@ -137,6 +137,7 @@ describe('resolveSidebarModules — app states match the legacy gates', () => {
                         canAccessAccounting: (viewer.isOwner || viewer.permissions.includes('VIEW_LEDGER'))
                             && paid && Boolean(plan.features.premiumAccounting),
                         canAccessManufacturing: switches.manufacturing && Boolean(plan.features.premiumManufacturing),
+                        canAccessService: switches.service && Boolean(plan.features.premiumService),
                         canAccessProjects: switches.projects && (viewer.isOwner || viewer.permissions.includes('VIEW_PROJECTS')),
                         helpEnabled: switches.help,
                         supportEnabled: switches.support || switches.feedback,

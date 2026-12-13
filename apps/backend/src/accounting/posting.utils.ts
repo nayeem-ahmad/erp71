@@ -40,7 +40,9 @@ export type PostingEventType =
     // above, both post through postMultiLeg with accounts fixed by the platform
     // chart of accounts, so neither has a PostingRule and neither ever will.
     | 'platform_billing'
-    | 'platform_expense';
+    | 'platform_expense'
+    | 'service_invoice'
+    | 'service_spare_issue';
 
 export interface AutoPostInput {
     tx: Prisma.TransactionClient;

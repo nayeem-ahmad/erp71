@@ -77,6 +77,21 @@ export interface PermissionGroup {
 
 export const PERMISSION_BACKFILL_GROUPS: PermissionGroup[] = [
     {
+        // Existing shops must not silently gain Jobs. The group only applies
+        // when the role holds none of the new keys.
+        key: 'service',
+        permissions: [
+            StorePermission.VIEW_SERVICE,
+            StorePermission.CREATE_SERVICE_JOB,
+            StorePermission.ASSIGN_SERVICE_JOB,
+            StorePermission.SERVICE_TECH,
+            StorePermission.ISSUE_SERVICE_SPARE,
+            StorePermission.CLOSE_SERVICE_JOB,
+            StorePermission.MANAGE_SERVICE_BILL,
+            StorePermission.MANAGE_SERVICE_SETTINGS,
+        ],
+    },
+    {
         // VIEW_ALL_MEETINGS is deliberately absent. It overrides attendee-only
         // visibility, so handing it to every existing manager as part of a
         // backfill would quietly undo the point of a private meeting. Same

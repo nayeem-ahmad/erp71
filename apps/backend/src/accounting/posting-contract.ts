@@ -73,6 +73,9 @@ export const POSTING_CONTRACT: PostingContractEntry[] = [
     { eventType: 'sale', conditionKey: 'payment_mode', conditionValue: 'nagad', emittedBy: 'sales.service.ts:325', expectation: 'rule' },
     { eventType: 'sale', conditionKey: 'payment_mode', conditionValue: 'credit', emittedBy: 'sales.service.ts:289', expectation: 'rule' },
 
+    { eventType: 'service_invoice', conditionKey: 'payment_mode', conditionValue: 'credit', emittedBy: 'service/bills.service.ts confirm', expectation: 'rule' },
+    { eventType: 'service_spare_issue', conditionKey: 'none', conditionValue: null, emittedBy: 'service/spares.service.ts', expectation: 'skip', skipReason: 'v1 stock qty only; warranty expense is v2' },
+
     // ── sales returns ────────────────────────────────────────────────────────
     // settleSalesReturn: a full refund is one voucher on its first tender's
     // mode (:788); a partial one posts AR for what came off the due (:763) and

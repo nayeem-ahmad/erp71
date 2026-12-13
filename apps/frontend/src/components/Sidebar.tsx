@@ -74,6 +74,7 @@ export default function Sidebar({
     canAccessAccountingAdvanced = false,
     canAccessPremiumCrm = false,
     canAccessManufacturing = false,
+    canAccessService = false,
     canAccessProjects = false,
     canAccessPlatformAccounting = false,
     canAccessAdmin = false,
@@ -103,6 +104,7 @@ export default function Sidebar({
     canAccessAccountingAdvanced?: boolean;
     canAccessPremiumCrm?: boolean;
     canAccessManufacturing?: boolean;
+    canAccessService?: boolean;
     canAccessProjects?: boolean;
     /** The platform's own books in the admin console — its own platform switch. */
     canAccessPlatformAccounting?: boolean;
@@ -250,6 +252,7 @@ export default function Sidebar({
             canAccessAccountingAdvanced,
             canAccessPremiumCrm,
             canAccessManufacturing,
+            canAccessService,
             canAccessProjects,
             canAccessPlatformAccounting,
             canAccessAdmin,
@@ -282,6 +285,7 @@ export default function Sidebar({
         canAccessAccountingAdvanced,
         canAccessPremiumCrm,
         canAccessManufacturing,
+        canAccessService,
         canAccessProjects,
         canAccessPlatformAccounting,
         canAccessAdmin,

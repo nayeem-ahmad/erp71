@@ -376,6 +376,7 @@ export const componentsMessages = {
             appDescriptions: {
                 accounting: "Baucar, lejar, penyesuaian bank dan penyata yang diminta akauntan: untung rugi, kunci kira-kira, aliran tunai dan VAT.",
                 manufacturing: "Bil bahan dan kerja pengeluaran, dengan kos sebenar setiap unit yang anda hasilkan.",
+            service: 'Complaints, technician jobs, spare issue and service bills.',
                 chat: "Sembang pasukan dengan saluran dan mesej terus, di dalam ERP71.",
             },
             pulse: {
@@ -388,6 +389,7 @@ export const componentsMessages = {
                 purchase: "Pesanan belian terbuka: {count}",
                 storefront: "Pesanan dalam talian baharu: {count}",
                 manufacturing: "Kerja sedang berjalan: {count}",
+            service: '{count, plural, one {# open job} other {# open jobs}}',
                 imports: "Penghantaran dalam perjalanan: {count}",
             },
             settings: {

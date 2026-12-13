@@ -84,6 +84,12 @@ export const APP_REGISTRY: Record<string, AppDefinition> = {
     entitlement: 'premiumManufacturing',
     platformFeature: 'manufacturing',
   },
+  service: {
+    id: 'service',
+    kind: 'business',
+    entitlement: 'premiumService',
+    platformFeature: 'service',
+  },
   hr: { id: 'hr', kind: 'business' },
   chat: { id: 'chat', kind: 'utility', entitlement: 'teamChat' },
   // Notes and whatever helpers join it. Every plan, every member: each tool

@@ -1,7 +1,7 @@
 # Service Operations v1 — electronics field service on ERP71
 
 **Date:** 2026-12-14
-**Status:** Draft pending review
+**Status:** Approved for implementation (review holes locked 2026-12-14)
 **Asked as:** study an electronics-company ERP scope (complaint → technician →
 spare → bill → close, with photo proof) and write the v1 spec for what ERP71
 is missing. The gap analysis named Service Management as a new product on the
@@ -127,8 +127,8 @@ New business app `service`, sold like Manufacturing.
 | Surface | Detail |
 |---|---|
 | Entitlement | `premiumService` in `PLAN_ENTITLEMENT_REGISTRY` (`group: 'modules'`, default `false`) |
-| Platform switch | `service` on `PlatformFeatures` (same pair as `manufacturing`) |
-| Sidebar | Module **Service** after Inventory, before Manufacturing |
+| Platform switch | `service` on `PlatformFeatures` (setting key `service_enabled`; same pair as `manufacturing`). Controllers use `PlatformFeatureGuard` + `@RequiresPlatformFeature('service')` plus `@RequiresFeature('premiumService')`. |
+| Sidebar | Module **Service** after Projects (`sortOrder` 11). Manufacturing shifts to 12, HR to 13. Existing saved layouts pick the module up via `sync-nav-layout.ts --nodes=service,…`. |
 | Web routes | `/service`, `/service/complaints`, `/service/jobs`, `/service/objects`, `/service/bills`, `/service/setup` |
 | Staff Android | New **Jobs** tab on `apps/mobile` (Home / Approvals / Alerts / Cashiers / CRM / Jobs / Ask). Hidden unless the member holds `SERVICE_TECH` or `VIEW_SERVICE` and the entitlement is on |
 | Shop app | Unchanged |
@@ -207,7 +207,7 @@ CustomerObject
   customer_id            // required
   product_id             // catalogue model, required
   serial_number          // required, unique per tenant
-  product_serial_id?     // set when it matches ProductSerial
+  product_serial_id?     // resolved as (tenant_id, product_id, serial_number)
   sale_id?
   production_date?       // stored; not used in v1 warranty math
   sold_at?               // warranty clock
@@ -298,15 +298,27 @@ ServiceWorkOrder
   customer_object_id
   technician_employee_id?
   status                 // OPEN | ASSIGNED | IN_PROGRESS | CLOSED
-  warranty_mode          // WARRANTY | NON_WARRANTY  (set at diagnosis, editable until first spare)
+  warranty_mode          // WARRANTY | NON_WARRANTY  (server-set at diagnosis; editable until first spare)
   physical_damage        Boolean
   appointment_at?
   started_at?
   closed_at?
   close_reason?          // REPAIRED | UNREPAIRED | CANCELLED
   parent_work_order_id?  // v2 regional WO
+  delivery_otp_hash?
+  delivery_otp_expires_at?
+  delivery_otp_attempts  Int @default(0)
   created_by
 ```
+
+`warranty_mode` is **never taken from the client as the source of truth**.
+`POST .../diagnose` accepts `physicalDamage` (and optional `soldAt` fill-in
+on the object). The server computes `inWarranty` from the formula above and
+writes `WARRANTY` or `NON_WARRANTY`. A client-sent `warrantyMode` is ignored.
+
+Spare issue is refused (`DIAGNOSIS_REQUIRED`) until diagnosis is saved. A
+later diagnose after the first spare is refused (`SPARE_ALREADY_ISSUED`);
+edit warranty by VOID of a confirmed bill, not by re-diagnosing.
 
 ### ServiceSymptom
 
@@ -352,10 +364,16 @@ ServiceSpareIssue
 ```
 
 `CONSUMED` writes `InventoryMovement.movement_type = 'SERVICE_ISSUE'`
-(quantity_delta negative, `reference_type = 'SERVICE_WO'`).
+(quantity_delta negative, `reference_type = 'SERVICE_WO'`). Cost behaviour
+is **QUANTITY_ONLY**: stock qty leaves at the current average; that average
+is snapshotted on the line (`unit_cost` / `line_cost`) for the bill. The
+pool is not revalued.
+
 `RETURNED` writes `SERVICE_ISSUE_RETURN` (positive). Cost behaviour is
-QUANTITY_ONLY for the pool (same as a warehouse transfer): average cost is
-snapshotted on the line for the bill, stock qty moves, no inventory revalue.
+**REVALUE at the snapshotted `unit_cost`** (same pattern as
+`PROJECT_ISSUE_REVERSAL`): goods rejoin at the cost they left at, so issue
+then return nets the pool to zero. It is not a warehouse-transfer-style
+qty-only receipt.
 
 One issue document per warehouse per action. A technician consuming from the
 bag and an SC issuing a PCB are two documents on the same WO.
@@ -394,10 +412,11 @@ ServiceBill
 
 **Warranty vs paid in v1 is the whole job, not the line.** Diagnosis
 `physicalDamage = true` or failed date check sets `warranty_mode =
-NON_WARRANTY`. On `WARRANTY`, every consumed spare is free: estimate
-builds a bill with `total` 0 (no visit, no labour, no spare prices) and
-auto-CONFIRMs. Part-level free/paid (consumables, accessories) waits on
-the client Excel engine.
+NON_WARRANTY`. On `WARRANTY`, close (and estimate) auto-builds a bill
+with `total` 0 (no visit, no labour, no spare prices) and auto-CONFIRMs
+it. Confirm at `total` 0 **skips** `due_balance`, CCT, and
+`autoPostFromRules`. Part-level free/paid (consumables, accessories)
+waits on the client Excel engine.
 
 **Estimate (`POST .../bill/estimate`)** rebuilds DRAFT or ESTIMATED from:
 
@@ -411,22 +430,42 @@ Operator-picked lines are not a v1 UI. After estimate, SC may add a
 single ADJUSTMENT line (discount/waiver) while ESTIMATED. CONFIRMED
 freezes lines. A spare issue or return after ESTIMATED, before confirm,
 requires a fresh estimate (the next Confirm refuses `BILL_STALE`). After
-CONFIRMED, spare changes need `VOID` (sets VOID, WO stays IN_PROGRESS)
-then a new estimate — `MANAGE_SERVICE_BILL`.
+CONFIRMED, spare changes need `VOID` then a new estimate —
+`MANAGE_SERVICE_BILL`. SC staff who run the happy path (estimate /
+confirm / collect / VOID) hold `MANAGE_SERVICE_BILL`.
+
+**VOID** reuses the **same** `ServiceBill` row. It:
+
+1. Refuses if status is not `CONFIRMED` (`BILL_NOT_CONFIRMED`). Collecting
+   then voiding is v2; COLLECTED bills are not voidable in v1.
+2. Calls `voidAutoPostedVoucher` for `service_invoice` / this bill id
+   (no-op if confirm skipped posting because `total` was 0).
+3. Reverses `Customer.due_balance` by the confirmed total and writes a
+   balancing `SERVICE_INVOICE` CCT with negative amount (or a dedicated
+   reversal row whose `customerLedgerDueDelta` is `−amount`).
+4. Sets status `VOID`. The WO stays `IN_PROGRESS`. Estimate may run again
+   and creates a **new** bill row (the unique is one *non-VOID* bill per
+   WO; VOID rows stay as history). Unique constraint:
+   `@@unique([work_order_id])` is **not** enough — use a partial unique
+   on `(tenant_id, work_order_id) WHERE status <> 'VOID'` (Prisma
+   `service_bills_one_active_per_wo` raw unique index in the migration).
 
 Zero-total bills (all warranty jobs; waived non-warranty) auto-CONFIRM
-and skip collect. Non-warranty with `total > 0`: ESTIMATED → CONFIRMED →
-COLLECTED, then close.
+and skip collect, CCT, due, and the voucher. Non-warranty with
+`total > 0`: ESTIMATED → CONFIRMED → COLLECTED, then close.
+
+**COLLECTED** only when `paid` covers `total` (within 0.005). A partial
+tender leaves the bill `CONFIRMED` with `paid` increased; close still
+refuses `BILL_NOT_COLLECTED`.
 
 **Due and posting (credit then collect):**
 
-`confirm` is the money event. It behaves like a completed **credit sale**
-on this customer:
+`confirm` is the money event when `total > 0`:
 
-- `Customer.due_balance` += `total` (same helpers as `SalesService`)
-- a `CustomerCreditTransaction` of type `CREDIT_SALE` (or a dedicated
-  `SERVICE_INVOICE` type if adding an enum value is cheaper than overloading;
-  builder picks one and lists it on `MONEY_MODEL_CONTRACT`)
+- `Customer.due_balance` += `total` via `customerLedgerDueDelta`
+- a `CustomerCreditTransaction` of type **`SERVICE_INVOICE`** (do not
+  overload `CREDIT_SALE`). `customerLedgerDueDelta` treats
+  `SERVICE_INVOICE` the same as `CREDIT_SALE` (raises due).
 - `autoPostFromRules('service_invoice', payment_mode: 'credit')`
   Dr AR / Cr Service Revenue 410102 (+ tax as a sale does)
 
@@ -435,13 +474,15 @@ on this customer:
 - `due_balance` -= paid (floors at zero the same way other payments do)
 - `CustomerCreditTransaction` PAYMENT
 - `autoPostFromRules('customer_payment', payment_mode from tenders)`
-- `ServiceBill.paid` and status COLLECTED
+- `ServiceBill.paid` += this tender; status becomes COLLECTED only when
+  `paid >= total`
 
 Do not post `service_invoice` again at collect. Tenders use the concern
 SC’s branch payment methods. No second cash drawer.
 
 Credit-limit check on confirm uses `assertCustomerCreditForSale` (same
-as a credit invoice). Over-limit refuses `CREDIT_LIMIT`.
+as a credit invoice). Over-limit refuses `CREDIT_LIMIT`. Confirm at
+`total` 0 skips the credit-limit check.
 
 ---
 
@@ -560,10 +601,12 @@ filtered in v1 (HR skills exist; wiring them to goods_class is v2).
 
 ### Account / posting
 
-New event type `service_invoice`. Default rule, payment_mode cash / bank /
-bkash / nagad / credit, same shape as `sale`:
+New event type `service_invoice`. **Bootstrap only the credit rule**
+(`condition_key: payment_mode`, `condition_value: credit`). Do not seed
+cash / bank / bkash / nagad `service_invoice` rules in v1 — confirm never
+emits those modes. Collect uses existing `customer_payment` rules.
 
-- Dr tender or AR
+- Dr AR
 - Cr **Service Revenue** (new default account `410102`, sibling of Sales
   Revenue `410101`)
 
@@ -576,14 +619,15 @@ expense GL is v2.
 
 Add the tuples to `POSTING_CONTRACT` and `MONEY_MODEL_CONTRACT` in the same
 PR as the first `autoPostFromRules` call. `sync:accounting` bootstraps the
-Service Revenue account and the five payment_mode rules.
+Service Revenue account and the **one** credit `service_invoice` rule.
 
-Confirm always posts `service_invoice` / credit (see ServiceBill). Collect
-always posts `customer_payment`. Cash-at-confirm is v2.
+Confirm posts `service_invoice` / credit when `total > 0` (see ServiceBill).
+Collect posts `customer_payment`. Cash-at-confirm is v2.
 
 ### Document numbering
 
-Add to `NUMBERING_DOC_TYPES` with group `SERVICE` (new group):
+Add `SERVICE` to `NUMBERING_DOC_GROUPS` (label "Service"). Add to
+`NUMBERING_DOC_TYPES` with group `SERVICE`:
 
 | Type | Prefix | Scopes |
 |---|---|---|
@@ -637,7 +681,8 @@ endpoint for tech callers ignores `storeId=all`.
 ## API
 
 All routes: JWT + tenant interceptor + `@RequiresFeature('premiumService')`
-+ store permission. Prefix `/service`.
++ `@RequiresPlatformFeature('service')` (`PlatformFeatureGuard`) + store
+permission. Prefix `/service`.
 
 ```
 # Setup
@@ -755,6 +800,15 @@ New feature `lib/features/service/` (Jobs list, job detail, camera step).
   registrar already supports arbitrary types; otherwise a follow-up PR.
 
 Cashiers / CRM tabs stay. Jobs is another root tab, shown when entitled.
+
+`MobileAccess` grows a `jobs` flag: entitled (`premiumService`) and
+(`SERVICE_TECH` or `VIEW_SERVICE` or OWNER). `ShellBranch.jobs` is a new
+stateful-shell branch. `any` includes `jobs`, so a technician-only login
+lands on Jobs instead of `/no-crm`.
+
+`geolocator` is a **new** Flutter dependency on `apps/mobile` (camera
+already uses `image_picker`). Pin a current stable and add it in the Jobs
+PR's `pubspec.yaml`.
 
 ---
 
@@ -880,6 +934,19 @@ Do not run backend and frontend Jest in parallel.
     while DRAFT/ESTIMATED. CONFIRMED is frozen (`BILL_STALE` / VOID).
 18. **Object Excel never creates customers.** Unknown phone or sku skips
     the row. Duplicate serial skips; it does not rewrite.
+19. **VOID keeps the bill row**, calls `voidAutoPostedVoucher`, reverses
+    due, and leaves a partial unique so a new estimate can insert a fresh
+    bill. COLLECTED bills are not voidable in v1.
+20. **CCT type is `SERVICE_INVOICE`**, not `CREDIT_SALE`. Confirm at
+    `total` 0 posts nothing.
+21. **`service_invoice` bootstraps credit only.** Collect uses
+    `customer_payment`.
+22. **Spare return REVALUEs** at the issued line’s snapshotted `unit_cost`.
+    Issue is QUANTITY_ONLY.
+23. **Jobs is a first-class mobile shell tab.** `MobileAccess.jobs` keeps
+    a technician-only login off `/no-crm`.
+24. **Warranty mode is server-computed.** Spare-before-diagnose is
+    refused. Diagnose-after-spare is refused.
 
 ---
 
@@ -911,5 +978,5 @@ slices, each mergeable:
 6. **Technician Jobs tab** (camera, mine=1, OTP).
 7. **Excel templates + print + i18n leftover locales.**
 
-Do not start a slice until the spec is approved. Loan Process, Brown Goods,
-SFA settlement, and the charge engine each get their own spec later.
+Loan Process, Brown Goods, SFA settlement, and the charge engine each get
+their own spec later.

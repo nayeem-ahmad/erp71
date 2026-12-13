@@ -25,6 +25,7 @@ export function creditDueAmount(totalAmount: number, amountPaid: number): number
 export function customerLedgerDueDelta(type: string, amount: number, discount = 0): number {
     switch (type) {
         case 'CREDIT_SALE':
+        case 'SERVICE_INVOICE':
         case 'PAYOUT':
             return amount;
         case 'PAYMENT':

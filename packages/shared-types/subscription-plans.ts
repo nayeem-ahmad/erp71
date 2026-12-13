@@ -230,6 +230,14 @@ export const PLAN_ENTITLEMENT_REGISTRY: PlanEntitlementDefinition[] = [
     group: 'modules',
   },
   {
+    key: 'premiumService',
+    type: 'boolean',
+    label: 'Service module',
+    description: 'After-sales jobs: complaints, technician dispatch, spare issue, photo proof and service bills.',
+    defaultValue: false,
+    group: 'modules',
+  },
+  {
     key: 'premiumStorefront',
     type: 'boolean',
     label: 'eCommerce storefront',
@@ -584,6 +592,7 @@ export const NON_PROJECT_MODULE_READ_PERMISSIONS = [
   'VIEW_IMPORTS',
   'VIEW_BLOG',
   'VIEW_MEETINGS',
+  'VIEW_SERVICE',
   'MANAGE_USERS',
 ] as const;
 

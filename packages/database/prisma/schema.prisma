@@ -1144,6 +1144,14 @@ model Tenant {
   productionJobs             ProductionJob[]
   productionWastages         ProductionWastage[]
   productionJobCosts         ProductionJobCost[]
+  customerObjects            CustomerObject[]
+  serviceComplaints          ServiceComplaint[]
+  serviceWorkOrders          ServiceWorkOrder[]
+  serviceSymptoms            ServiceSymptom[]
+  servicePhotos              ServicePhoto[]
+  serviceSpareIssues         ServiceSpareIssue[]
+  serviceChargeRates         ServiceChargeRate[]
+  serviceBills               ServiceBill[]
   supplierPaymentAllocations SupplierPaymentAllocation[]
   loyaltyTransactions        LoyaltyTransaction[]
   discountCodes              DiscountCode[]
@@ -1952,12 +1960,19 @@ model Store {
   // every store picker show the name alone, so a repeat leaves "which branch am
   // I looking at?" with no answer. Case folding is the service's job — Postgres
   // compares these bytewise.
+  /// NONE | SALES | SERVICE_CENTER | BOTH. Existing shops stay NONE.
+  service_kind             String                   @default("NONE")
+
   printTemplateAssignments PrintTemplateStoreAssignment[]
   /// Limited payment methods offered at this branch.
   paymentMethodStores      PaymentMethodStore[]
   cashDrawers              Account[]                    @relation("AccountDrawer")
   employees                Employee[]                   @relation("EmployeeHomeBranch")
   payrollRuns              PayrollRun[]                 @relation("PayrollRunBranch")
+  customerObjects          CustomerObject[]
+  serviceComplaints        ServiceComplaint[]
+  serviceWorkOrders        ServiceWorkOrder[]
+  serviceBills             ServiceBill[]
 
   @@unique([tenant_id, name])
   @@unique([tenant_id, code])
@@ -1989,11 +2004,16 @@ model Warehouse {
   code       String
   is_default Boolean  @default(false)
   is_active  Boolean  @default(true)
+  /// GENERAL | SERVICE_CENTER | TECHNICIAN_BAG
+  location_kind String  @default("GENERAL")
+  /// Required iff TECHNICIAN_BAG. Partial unique lives in migration SQL.
+  employee_id   String?
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
   tenant                               Tenant               @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   store                                Store                @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  bagTechnician                        Employee?            @relation("TechnicianBag", fields: [employee_id], references: [id])
   productStocks                        ProductStock[]
   inventoryMovements                   InventoryMovement[]
   transferSourceRows                   WarehouseTransfer[]  @relation("TransferSourceWarehouse")
@@ -2021,6 +2041,7 @@ model Warehouse {
   purchaseReturns     PurchaseReturn[]     @relation("PurchaseReturnWarehouse")
   purchaseReturnItems PurchaseReturnItem[] @relation("PurchaseReturnItemWarehouse")
   projectMaterialIssues ProjectMaterialIssue[]
+  serviceSpareIssues    ServiceSpareIssue[]
 
   @@unique([tenant_id, code])
   // A branch cannot hold two warehouses of the same name: the pickers on every
@@ -2196,6 +2217,9 @@ model Product {
   prices                 ProductPrice[]
   priceListItems         PriceListItem[]
   warrantyClaims         WarrantyClaim[]
+  customerObjects        CustomerObject[]
+  serviceSpareIssueLines ServiceSpareIssueLine[]
+  serviceBillLines       ServiceBillLine[]
   storefrontOrderItems   StorefrontOrderItem[]
   bomRecipe              BomRecipe?
   bomComponents          BomComponent[]           @relation("BomComponent")
@@ -3544,6 +3568,8 @@ model Customer {
   salesOrders         SalesOrder[]
   quotations          Quotation[]
   warrantyClaims      WarrantyClaim[]
+  customerObjects     CustomerObject[]
+  serviceComplaints   ServiceComplaint[]
   loyaltyTransactions LoyaltyTransaction[]
   interactions        CustomerInteraction[]
   crmFollowUps        CrmFollowUp[]
@@ -6495,6 +6521,10 @@ model Employee {
   skills                  PersonSkill[]
   invitations             UserInvitation[]
   costRates               EmployeeCostRate[]
+  bagWarehouses           Warehouse[]               @relation("TechnicianBag")
+  assignedWorkOrders      ServiceWorkOrder[]        @relation("ServiceTechnician")
+  servicePhotos           ServicePhoto[]
+  serviceSpareIssues      ServiceSpareIssue[]
 
   @@unique([tenant_id, employee_code])
   @@unique([tenant_id, phone])
@@ -9603,6 +9633,272 @@ model ProjectMaterialIssueLine {
 
   @@index([issue_id])
   @@map("project_material_issue_lines")
+}
+
+/// Installed unit in the field. Survives every work order. Unique serial per tenant.
+model CustomerObject {
+  id                String    @id @default(uuid())
+  tenant_id         String
+  object_number     String
+  customer_id       String
+  product_id        String
+  serial_number     String
+  product_serial_id String?
+  sale_id           String?
+  production_date   DateTime? @db.Date
+  sold_at           DateTime?
+  /// SALE | REGISTRATION | UNKNOWN
+  warranty_source   String    @default("UNKNOWN")
+  /// WITH_CUSTOMER | WITH_TECHNICIAN
+  status            String    @default("WITH_CUSTOMER")
+  store_id          String?
+  notes             String?
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @updatedAt
+
+  tenant     Tenant              @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  customer   Customer            @relation(fields: [customer_id], references: [id])
+  product    Product             @relation(fields: [product_id], references: [id])
+  store      Store?              @relation(fields: [store_id], references: [id])
+  complaints ServiceComplaint[]
+  workOrders ServiceWorkOrder[]
+  photos     ServicePhoto[]
+
+  @@unique([tenant_id, serial_number])
+  @@unique([tenant_id, object_number])
+  @@index([tenant_id, customer_id])
+  @@index([tenant_id, product_id])
+  @@map("customer_objects")
+}
+
+model ServiceSymptom {
+  id          String   @id @default(uuid())
+  tenant_id   String
+  code        String
+  label       String
+  goods_class String   @default("WHITE")
+  is_active   Boolean  @default(true)
+  sort_order  Int      @default(0)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  tenant     Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  complaints ServiceComplaint[]
+  workOrders ServiceWorkOrder[]
+
+  @@unique([tenant_id, code])
+  @@index([tenant_id, is_active, sort_order])
+  @@map("service_symptoms")
+}
+
+model ServiceComplaint {
+  id                 String   @id @default(uuid())
+  tenant_id          String
+  store_id           String
+  complaint_number   String
+  /// PHONE | WALK_IN | POS
+  channel            String
+  customer_id        String
+  customer_object_id String
+  area_text          String?
+  symptom_id         String?
+  description        String?
+  /// HOME only in v1
+  service_type       String   @default("HOME")
+  /// WHITE only in v1
+  goods_class        String   @default("WHITE")
+  /// OPEN | LINKED
+  status             String   @default("OPEN")
+  created_by         String?
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  tenant         Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  store          Store             @relation(fields: [store_id], references: [id])
+  customer       Customer          @relation(fields: [customer_id], references: [id])
+  customerObject CustomerObject    @relation(fields: [customer_object_id], references: [id])
+  symptom        ServiceSymptom?   @relation(fields: [symptom_id], references: [id])
+  workOrder      ServiceWorkOrder?
+
+  @@unique([tenant_id, complaint_number])
+  @@index([tenant_id, store_id, created_at])
+  @@index([tenant_id, customer_id])
+  @@index([tenant_id, customer_object_id])
+  @@map("service_complaints")
+}
+
+model ServiceWorkOrder {
+  id                      String    @id @default(uuid())
+  tenant_id               String
+  store_id                String
+  work_order_number       String
+  complaint_id            String    @unique
+  customer_object_id      String
+  technician_employee_id  String?
+  symptom_id              String?
+  /// OPEN | ASSIGNED | IN_PROGRESS | CLOSED
+  status                  String    @default("OPEN")
+  /// WARRANTY | NON_WARRANTY. Server-set at diagnosis.
+  warranty_mode           String?
+  physical_damage         Boolean   @default(false)
+  appointment_at          DateTime?
+  started_at              DateTime?
+  diagnosed_at            DateTime?
+  closed_at               DateTime?
+  /// REPAIRED | UNREPAIRED | CANCELLED
+  close_reason            String?
+  parent_work_order_id    String?
+  delivery_otp_hash       String?
+  delivery_otp_expires_at DateTime?
+  delivery_otp_attempts   Int       @default(0)
+  acked_at                DateTime?
+  spares_seq              Int       @default(0)
+  created_by              String?
+  created_at              DateTime  @default(now())
+  updated_at              DateTime  @updatedAt
+
+  tenant         Tenant              @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  store          Store               @relation(fields: [store_id], references: [id])
+  complaint      ServiceComplaint    @relation(fields: [complaint_id], references: [id])
+  customerObject CustomerObject      @relation(fields: [customer_object_id], references: [id])
+  technician     Employee?           @relation("ServiceTechnician", fields: [technician_employee_id], references: [id])
+  parent         ServiceWorkOrder?   @relation("ServiceWoParent", fields: [parent_work_order_id], references: [id])
+  children       ServiceWorkOrder[]  @relation("ServiceWoParent")
+  photos         ServicePhoto[]
+  spareIssues    ServiceSpareIssue[]
+  bills          ServiceBill[]
+  symptom        ServiceSymptom?     @relation(fields: [symptom_id], references: [id])
+
+  @@unique([tenant_id, work_order_number])
+  @@index([tenant_id, store_id, status, created_at])
+  @@index([tenant_id, technician_employee_id, status])
+  @@index([tenant_id, customer_object_id, status])
+  @@map("service_work_orders")
+}
+
+model ServicePhoto {
+  id                     String   @id @default(uuid())
+  tenant_id              String
+  work_order_id          String
+  customer_object_id     String
+  /// DIAGNOSIS | OLD_SPARE | NEW_SPARE | DELIVERY | DELIVERY_SIGN
+  step                   String
+  storage_key            String
+  captured_at            DateTime
+  latitude               Float?
+  longitude              Float?
+  technician_employee_id String?
+  /// CAMERA | UPLOAD
+  capture_source         String
+  created_at             DateTime @default(now())
+
+  tenant         Tenant         @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  workOrder      ServiceWorkOrder @relation(fields: [work_order_id], references: [id], onDelete: Cascade)
+  customerObject CustomerObject @relation(fields: [customer_object_id], references: [id])
+  technician     Employee?      @relation(fields: [technician_employee_id], references: [id])
+
+  @@index([tenant_id, work_order_id, step])
+  @@index([tenant_id, customer_object_id])
+  @@map("service_photos")
+}
+
+model ServiceSpareIssue {
+  id            String   @id @default(uuid())
+  tenant_id     String
+  work_order_id String
+  warehouse_id  String
+  issued_by     String?
+  created_at    DateTime @default(now())
+
+  tenant    Tenant                   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  workOrder ServiceWorkOrder         @relation(fields: [work_order_id], references: [id], onDelete: Cascade)
+  warehouse Warehouse                @relation(fields: [warehouse_id], references: [id])
+  issuer    Employee?                @relation(fields: [issued_by], references: [id])
+  lines     ServiceSpareIssueLine[]
+
+  @@index([tenant_id, work_order_id])
+  @@map("service_spare_issues")
+}
+
+model ServiceSpareIssueLine {
+  id         String   @id @default(uuid())
+  issue_id   String
+  product_id String
+  quantity   Int
+  unit_cost  Decimal? @db.Decimal(12, 2)
+  line_cost  Decimal? @db.Decimal(14, 2)
+  /// CONSUMED | RETURNED
+  role       String   @default("CONSUMED")
+
+  issue   ServiceSpareIssue @relation(fields: [issue_id], references: [id], onDelete: Cascade)
+  product Product           @relation(fields: [product_id], references: [id])
+
+  @@index([issue_id])
+  @@map("service_spare_issue_lines")
+}
+
+model ServiceChargeRate {
+  id         String   @id @default(uuid())
+  tenant_id  String
+  /// VISIT | LABOUR_HOME
+  kind       String
+  amount     Decimal  @db.Decimal(12, 2)
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+
+  @@unique([tenant_id, kind])
+  @@map("service_charge_rates")
+}
+
+model ServiceBill {
+  id                       String    @id @default(uuid())
+  tenant_id                String
+  store_id                 String
+  work_order_id            String
+  bill_number              String
+  /// DRAFT | ESTIMATED | CONFIRMED | COLLECTED | VOID
+  status                   String    @default("DRAFT")
+  subtotal                 Decimal   @default(0) @db.Decimal(12, 2)
+  tax                      Decimal   @default(0) @db.Decimal(12, 2)
+  total                    Decimal   @default(0) @db.Decimal(12, 2)
+  paid                     Decimal   @default(0) @db.Decimal(12, 2)
+  estimated_at             DateTime?
+  spares_seq_at_estimate   Int?
+  customer_confirmed_at    DateTime?
+  collected_at             DateTime?
+  created_at               DateTime  @default(now())
+  updated_at               DateTime  @updatedAt
+
+  tenant    Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  store     Store             @relation(fields: [store_id], references: [id])
+  workOrder ServiceWorkOrder  @relation(fields: [work_order_id], references: [id])
+  lines     ServiceBillLine[]
+
+  @@unique([tenant_id, bill_number])
+  @@index([tenant_id, work_order_id])
+  @@index([tenant_id, store_id, status])
+  @@map("service_bills")
+}
+
+model ServiceBillLine {
+  id          String  @id @default(uuid())
+  bill_id     String
+  /// SPARE | VISIT | LABOUR | ADJUSTMENT
+  kind        String
+  product_id  String?
+  quantity    Decimal @db.Decimal(12, 3)
+  unit_price  Decimal @db.Decimal(12, 2)
+  line_total  Decimal @db.Decimal(12, 2)
+  description String?
+
+  bill    ServiceBill @relation(fields: [bill_id], references: [id], onDelete: Cascade)
+  product Product?    @relation(fields: [product_id], references: [id])
+
+  @@index([bill_id])
+  @@map("service_bill_lines")
 }
 
 /// A cross-cutting label on an *hour*, not on a task: "Billable", "Support",

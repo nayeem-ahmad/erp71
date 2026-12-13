@@ -379,6 +379,7 @@ export const componentsMessages = {
         appDescriptions: {
             accounting: "القيود والدفاتر ومطابقة البنك والقوائم التي يطلبها المحاسب: الأرباح والخسائر والميزانية والتدفق النقدي وضريبة القيمة المضافة.",
             manufacturing: "قوائم المواد وأوامر الإنتاج، مع التكلفة الفعلية لكل وحدة تصنعها.",
+            service: 'Complaints, technician jobs, spare issue and service bills.',
             chat: "دردشة الفريق بقنوات ورسائل مباشرة داخل ERP71.",
         },
         pulse: {
@@ -391,6 +392,7 @@ export const componentsMessages = {
             purchase: "أوامر شراء مفتوحة: {count}",
             storefront: "طلبات إلكترونية جديدة: {count}",
             manufacturing: "أوامر قيد التنفيذ: {count}",
+            service: '{count, plural, one {# open job} other {# open jobs}}',
             imports: "شحنات في الطريق: {count}",
         },
         settings: {
