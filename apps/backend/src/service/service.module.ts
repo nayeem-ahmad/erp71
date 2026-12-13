@@ -15,6 +15,8 @@ import { SparesController } from './spares.controller';
 import { SparesService } from './spares.service';
 import { BillsController } from './bills.controller';
 import { BillsService } from './bills.service';
+import { SetupController } from './setup.controller';
+import { SetupService } from './setup.service';
 
 @Module({
     imports: [forwardRef(() => AuthModule), AssetsModule],
@@ -26,8 +28,9 @@ import { BillsService } from './bills.service';
         PhotosController,
         SparesController,
         BillsController,
+        SetupController,
     ],
-    providers: [ServiceHubService, ComplaintsService, WorkOrdersService, ObjectsService, PhotosService, SparesService, BillsService],
-    exports: [ServiceHubService, ComplaintsService, WorkOrdersService, ObjectsService, PhotosService, SparesService, BillsService],
+    providers: [ServiceHubService, ComplaintsService, WorkOrdersService, ObjectsService, PhotosService, SparesService, BillsService, SetupService],
+    exports: [ServiceHubService, ComplaintsService, WorkOrdersService, ObjectsService, PhotosService, SparesService, BillsService, SetupService],
 })
 export class ServiceModule {}

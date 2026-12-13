@@ -11,6 +11,7 @@ import { useI18n } from '@/lib/i18n';
 import { routes } from '@/lib/routes';
 import { nestedPageBreadcrumbs } from '@/lib/page-breadcrumbs';
 import { formatBDT } from '@/lib/format';
+import { printServiceBill, printServiceJob } from '@/lib/service-print';
 
 const PHOTO_STEPS = ['DIAGNOSIS', 'OLD_SPARE', 'NEW_SPARE', 'DELIVERY', 'DELIVERY_SIGN'] as const;
 
@@ -282,6 +283,41 @@ export default function ServiceJobDetailPage() {
         }
     }
 
+    const printLabels = {
+        jobCard: s.jobCard,
+        printBill: s.printBill,
+        serial: s.serial,
+        customer: s.customer,
+        product: s.product,
+        technician: s.technician,
+        status: s.status,
+        sparesTitle: s.sparesTitle,
+        qty: s.qty,
+        amount: s.amount,
+        billTotal: s.billTotal,
+        billPaid: s.billPaid,
+    };
+
+    async function printJobCard() {
+        if (!job) return;
+        try {
+            await printServiceJob(job, printLabels);
+        } catch (error: unknown) {
+            toast.error(error instanceof Error ? error.message : s.saveFailed);
+        }
+    }
+
+    async function printActiveBill() {
+        const bill = (job?.bills ?? []).find((row) => row.status !== 'VOID');
+        if (!job || !bill) return;
+        try {
+            const full = await api.getServiceBill(bill.id);
+            await printServiceBill(full, job.id, printLabels);
+        } catch (error: unknown) {
+            toast.error(error instanceof Error ? error.message : s.saveFailed);
+        }
+    }
+
     async function voidBill() {
         setSaving(true);
         try {
@@ -363,6 +399,10 @@ export default function ServiceJobDetailPage() {
                 icon={<ClipboardList className="h-5 w-5" aria-hidden />}
                 actions={
                     <>
+                        <Button variant="secondary" onClick={() => void printJobCard()}>{s.printJob}</Button>
+                        {activeBill && (
+                            <Button variant="secondary" onClick={() => void printActiveBill()}>{s.printBill}</Button>
+                        )}
                         {(job.status === 'OPEN' || job.status === 'ASSIGNED') && (
                             <Button onClick={() => void assign()} disabled={saving}>{s.assign}</Button>
                         )}

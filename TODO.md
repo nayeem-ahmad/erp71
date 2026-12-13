@@ -2302,6 +2302,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **Service Operations v1 Task 7 (setup, import, print)** — `/service/setup` symptoms, unique VISIT/LABOUR_HOME rates, technician bags, object Excel import skip codes, `PrintDocType` SERVICE_WO/SERVICE_BILL. On `feat/service-operations-v1`; ROADMAP stays open until the feature ships. — done 2026-12-14
+
 - [x] **Service Operations v1 design spec** — tenant `service` module (complaint → WO → spare issue → photos → credit-then-collect bill). Spec `docs/superpowers/specs/2026-12-14-service-operations-v1-design.md`. PR #1136 merged to `dev` as `9dd3c81b1`. Not released to `main`. Awaiting human approval before plans. — done 2026-12-13
 
 - [x] **Board Add tasks picker: seven filters and extra columns** — `AddBoardTasksModal` keeps search and Hide done (on by default) on one row, then wrapping FilterBar chips for Project, Assignee, Status, Sprint, Priority, Labels, and User story (only after one project is picked). Queries go through `taskListParams` (`hideDone`, assignees, status, sprint, priority, labels, story). Each row shows status, assignee, priority, sprint, due date, labels, and project. Modal `xl`. Tests 19/19. Merged to `dev` as PR #1131 (`a344a7fcd`). Labels “No label” follow-up still open. — done 2026-12-13 / 2026-12-10

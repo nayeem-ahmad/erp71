@@ -8497,6 +8497,38 @@ export const api = {
         fetchWithAuth(`/service/work-orders/${workOrderId}/bill/void`, { method: 'POST' }),
     closeServiceWorkOrder: (id: string) =>
         fetchWithAuth(`/service/work-orders/${id}/close`, { method: 'POST' }),
+    getServiceSetupSymptoms: () => fetchWithAuth('/service/setup/symptoms'),
+    createServiceSymptom: (data: { code: string; label: string }) =>
+        fetchWithAuth('/service/symptoms', {
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    updateServiceSymptom: (id: string, data: { label?: string; isActive?: boolean; sortOrder?: number }) =>
+        fetchWithAuth(`/service/symptoms/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    getServiceChargeRates: () => fetchWithAuth('/service/charge-rates'),
+    upsertServiceChargeRate: (kind: string, amount: number) =>
+        fetchWithAuth(`/service/charge-rates/${kind}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ amount }),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    createServiceBag: (employeeId: string) =>
+        fetchWithAuth('/service/bags', {
+            method: 'POST',
+            body: JSON.stringify({ employeeId }),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    importServiceObjects: (rows: Record<string, unknown>[]) =>
+        fetchWithAuth('/service/objects/import', {
+            method: 'POST',
+            body: JSON.stringify({ rows }),
+            headers: { 'Content-Type': 'application/json' },
+        }),
 };
 
 /**

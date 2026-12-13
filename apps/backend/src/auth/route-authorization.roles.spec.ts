@@ -262,6 +262,13 @@ describe('route authorization by role', () => {
             'GET /service/objects/lookup',
             'GET /service/objects/:id',
             'POST /service/objects',
+            'POST /service/objects/import',
+            'GET /service/charge-rates',
+            'PATCH /service/charge-rates/:kind',
+            'GET /service/setup/symptoms',
+            'POST /service/symptoms',
+            'PATCH /service/symptoms/:id',
+            'POST /service/bags',
         ]);
         canReach('a Service Technician', template('service_technician'), [
             'GET /service',
@@ -285,6 +292,10 @@ describe('route authorization by role', () => {
             'POST /service/work-orders/:id/bill/void',
             'POST /service/work-orders/:id/close',
             'POST /service/objects',
+            'POST /service/objects/import',
+            'PATCH /service/charge-rates/:kind',
+            'POST /service/symptoms',
+            'POST /service/bags',
         ]);
     });
 

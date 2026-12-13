@@ -24,6 +24,7 @@ jest.mock('@/lib/api', () => ({
         voidServiceBill: jest.fn(),
         closeServiceWorkOrder: jest.fn(),
         getPaymentMethods: jest.fn(),
+        getServiceBill: jest.fn(),
     },
 }));
 
@@ -45,6 +46,7 @@ const { api } = jest.requireMock('@/lib/api') as {
         voidServiceBill: jest.Mock;
         closeServiceWorkOrder: jest.Mock;
         getPaymentMethods: jest.Mock;
+        getServiceBill: jest.Mock;
     };
 };
 
@@ -67,6 +69,7 @@ describe('ServiceJobDetailPage', () => {
         render(<ServiceJobDetailPage />);
         await waitFor(() => expect(screen.getByRole('heading', { name: 'WO-00001' })).toBeInTheDocument());
         expect(screen.getByRole('button', { name: 'Assign' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Print job' })).toBeInTheDocument();
         expect(screen.getByText(/SN-100/)).toBeInTheDocument();
     });
 

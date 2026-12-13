@@ -66,7 +66,9 @@ export type PrintDocType =
     | 'PURCHASE_RETURN'
     | 'LIST_REPORT'
     | 'PAYSLIP'
-    | 'DAILY_REPORT';
+    | 'DAILY_REPORT'
+    | 'SERVICE_WO'
+    | 'SERVICE_BILL';
 
 export type HeaderLayout =
     | 'logo-left'      // logo + company on the left, document block on the right
