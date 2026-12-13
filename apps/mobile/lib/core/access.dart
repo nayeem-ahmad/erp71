@@ -34,6 +34,9 @@ abstract final class AreaPermissions {
 
   /// Reading every branch at once (`storeId=all`).
   static const consolidated = 'VIEW_CONSOLIDATED_REPORTS';
+
+  /// Service Operations jobs: assigned work, photos, bag spares.
+  static const service = {'SERVICE_TECH', 'VIEW_SERVICE'};
 }
 
 /// What the signed-in member can open on the phone in one workspace.
@@ -44,6 +47,7 @@ class MobileAccess {
     required this.crm,
     this.approvals = false,
     this.ask = false,
+    this.jobs = false,
   });
 
   factory MobileAccess.of(Workspace workspace) {
@@ -59,6 +63,10 @@ class MobileAccess {
       // only keeps the button off for a workspace whose plan has no AI.
       ask:
           workspace.subscriptionActive && workspace.hasPlanFeature('premiumAi'),
+      jobs:
+          workspace.subscriptionActive &&
+          workspace.hasPlanFeature('premiumService') &&
+          any(AreaPermissions.service),
     );
   }
 
@@ -77,7 +85,10 @@ class MobileAccess {
   /// Asking the assistant about the business.
   final bool ask;
 
-  bool get any => home || cashiers || crm || approvals;
+  /// Assigned service jobs for a technician (or anyone who can view them).
+  final bool jobs;
+
+  bool get any => home || cashiers || crm || approvals || jobs;
 
   /// Someone who runs the shop, not only its sales pipeline. They get the
   /// business tabs, with the CRM folded into one; a CRM-only member keeps the
@@ -91,6 +102,8 @@ class MobileAccess {
       ? '/approvals'
       : cashiers
       ? '/cashiers'
+      : jobs
+      ? '/jobs'
       : '/crm';
 
   /// Whether [location] is an area this member may open. Anything outside the
@@ -103,6 +116,7 @@ class MobileAccess {
     if (under('/home')) return home;
     if (under('/approvals')) return approvals;
     if (under('/cashiers')) return cashiers;
+    if (under('/jobs')) return jobs;
     if (under('/crm') ||
         under('/leads') ||
         under('/activities') ||

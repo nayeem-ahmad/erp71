@@ -114,6 +114,23 @@ class ApiClient {
   Future<dynamic> delete(String path) async =>
       (await _send('DELETE', path))?['data'];
 
+  /// Multipart POST. Leaves `Content-Type` to the request so the boundary
+  /// is set; a JSON content-type would make Nest's file interceptor miss
+  /// the part.
+  Future<dynamic> postMultipart(
+    String path, {
+    required List<int> bytes,
+    required String filename,
+    String field = 'file',
+    Map<String, String> fields = const {},
+  }) async => (await _sendMultipart(
+    path,
+    bytes: bytes,
+    filename: filename,
+    field: field,
+    fields: fields,
+  ))?['data'];
+
   /// Builds `baseUrl + path`, dropping null and empty query values so callers
   /// can pass every filter unconditionally. Dates must already be strings:
   /// the CRM's date filters want the workspace's `YYYY-MM-DD`, which only the
@@ -182,6 +199,88 @@ class ApiClient {
     if (response.statusCode != 401) return false;
     final parsed = ApiException.fromResponse(401, response.body);
     return parsed.code != ApiException.tenantContextCode;
+  }
+
+  Future<Map<String, dynamic>?> _sendMultipart(
+    String path, {
+    required List<int> bytes,
+    required String filename,
+    required String field,
+    required Map<String, String> fields,
+  }) async {
+    final current = tokens.tokens;
+    if (current == null) {
+      _expire();
+      throw ApiException.sessionEnded();
+    }
+    if (current.expiresWithin(renewalWindow, _now())) {
+      try {
+        await refresh();
+      } on ApiException catch (e) {
+        if (e.isUnauthorized) rethrow;
+      }
+    }
+
+    var usedToken = tokens.tokens?.accessToken;
+    var response = await _performMultipart(
+      path,
+      bytes,
+      filename,
+      field,
+      fields,
+      usedToken,
+    );
+    if (_isExpiredToken(response)) {
+      if (tokens.tokens?.accessToken == usedToken) {
+        await refresh();
+      }
+      usedToken = tokens.tokens?.accessToken;
+      response = await _performMultipart(
+        path,
+        bytes,
+        filename,
+        field,
+        fields,
+        usedToken,
+      );
+      if (_isExpiredToken(response)) {
+        _expire();
+        throw ApiException.sessionEnded();
+      }
+    }
+    return _decode(response);
+  }
+
+  Future<http.Response> _performMultipart(
+    String path,
+    List<int> bytes,
+    String filename,
+    String field,
+    Map<String, String> fields,
+    String? accessToken,
+  ) async {
+    final request = http.MultipartRequest('POST', uri(path));
+    request.headers['Accept'] = 'application/json';
+    if (accessToken != null) {
+      request.headers['Authorization'] = 'Bearer $accessToken';
+      final tenantId = tokens.tenantId;
+      if (tenantId != null) request.headers['x-tenant-id'] = tenantId;
+      final storeId = tokens.storeId;
+      if (storeId != null) request.headers['x-store-id'] = storeId;
+    }
+    request.fields.addAll(fields);
+    request.files.add(
+      http.MultipartFile.fromBytes(field, bytes, filename: filename),
+    );
+
+    try {
+      final streamed = await _http.send(request).timeout(timeout);
+      return await http.Response.fromStream(streamed).timeout(timeout);
+    } on TimeoutException {
+      throw ApiException.offline();
+    } on http.ClientException {
+      throw ApiException.offline();
+    }
   }
 
   Future<http.Response> _perform(

@@ -27,6 +27,8 @@ import '../features/crm/leads/leads_screen.dart';
 import '../features/crm/no_crm_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/home/more_screen.dart';
+import '../features/service/job_detail_screen.dart';
+import '../features/service/jobs_screen.dart';
 import '../features/workspace/workspace_screens.dart';
 
 /// Screens that belong to getting signed in, and are left once that is done.
@@ -247,6 +249,21 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/approvals',
                 builder: (_, _) => const ApprovalsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/jobs',
+                builder: (_, _) => const JobsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, state) =>
+                        JobDetailScreen(jobId: state.pathParameters['id']!),
+                  ),
+                ],
               ),
             ],
           ),

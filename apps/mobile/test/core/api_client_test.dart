@@ -102,6 +102,30 @@ void main() {
   });
 
   group('headers', () {
+    test('posts a file as multipart, not JSON', () async {
+      await signIn();
+      backend.on(
+        'POST',
+        '/service/work-orders/wo-1/photos',
+        (_) => {'id': 'ph-1'},
+      );
+
+      final data = await api.postMultipart(
+        '/service/work-orders/wo-1/photos',
+        bytes: const [1, 2, 3, 4],
+        filename: 'shot.jpg',
+        fields: const {'step': 'DIAGNOSIS', 'captureSource': 'CAMERA'},
+      );
+
+      expect(data, {'id': 'ph-1'});
+      final req = backend
+          .sent('POST', '/service/work-orders/wo-1/photos')
+          .single;
+      expect(req.headers['content-type'], contains('multipart/form-data'));
+      expect(req.headers['content-type'], isNot(contains('application/json')));
+      expect(req.headers['Authorization'], 'Bearer access-1');
+    });
+
     test('sends the token, the workspace and the branch', () async {
       await signIn();
       backend.on('GET', '/crm/activities', (_) => page(const []));
