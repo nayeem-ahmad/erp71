@@ -8420,6 +8420,12 @@ export const api = {
         return fetchWithAuth(`/service/work-orders/summary${suffix ? `?${suffix}` : ''}`);
     },
     getServiceWorkOrder: (id: string) => fetchWithAuth(`/service/work-orders/${id}`),
+    getServiceTechnicians: (storeId?: string) => {
+        const query = new URLSearchParams();
+        if (storeId) query.set('storeId', storeId);
+        const suffix = query.toString();
+        return fetchWithAuth(`/service/technicians${suffix ? `?${suffix}` : ''}`);
+    },
     assignServiceWorkOrder: (id: string, data: { technicianEmployeeId: string; appointmentAt?: string }) =>
         fetchWithAuth(`/service/work-orders/${id}/assign`, {
             method: 'POST',
@@ -8487,6 +8493,12 @@ export const api = {
         fetchWithAuth(`/service/work-orders/${workOrderId}/bill/estimate`, { method: 'POST' }),
     confirmServiceBill: (workOrderId: string) =>
         fetchWithAuth(`/service/work-orders/${workOrderId}/bill/confirm`, { method: 'POST' }),
+    adjustServiceBill: (workOrderId: string, data: { amount: number; description?: string }) =>
+        fetchWithAuth(`/service/work-orders/${workOrderId}/bill/adjust`, {
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
     collectServiceBill: (workOrderId: string, data: { tenders: Array<{ paymentMethodId: string; amount: number }> }) =>
         fetchWithAuth(`/service/work-orders/${workOrderId}/bill/collect`, {
             method: 'POST',

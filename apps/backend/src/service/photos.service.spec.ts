@@ -80,4 +80,20 @@ describe('PhotosService', () => {
         expect(assets.uploadBuffer).not.toHaveBeenCalled();
         expect(db.servicePhoto.create).not.toHaveBeenCalled();
     });
+
+    it('refuses a technician photographing another technician’s job', async () => {
+        db.serviceWorkOrder.findFirst.mockResolvedValue({
+            id: 'wo-other',
+            tenant_id: TENANT,
+            store_id: 'store-sc',
+            technician_employee_id: 'emp-other',
+        });
+        const file = { buffer: Buffer.from('jpeg'), originalname: 'shot.jpg', mimetype: 'image/jpeg' };
+        const err = await service.create(ctx, 'wo-other', {
+            step: 'DIAGNOSIS',
+            captureSource: 'CAMERA',
+        }, file as any).catch((e: unknown) => e);
+        expect(codeOf(err)).toBe('WO_NOT_ASSIGNED');
+        expect(assets.uploadBuffer).not.toHaveBeenCalled();
+    });
 });

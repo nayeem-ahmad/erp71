@@ -8,7 +8,7 @@ import { zonedTodayWindow } from '../common/tenant-time.util';
 import { SmsService } from '../sms/sms.service';
 import { serviceBadRequest, serviceForbidden, serviceNotFound } from './service-errors';
 import { assertTransition } from './service-transitions';
-import { hasPermissionAtStore, isServiceTechOnly } from './service-access';
+import { assertOwnJobIfTechOnly, hasPermissionAtStore, isServiceTechOnly } from './service-access';
 import { computeWarrantyMode } from './service-warranty';
 import { PhotosService } from './photos.service';
 import { BillsService } from './bills.service';
@@ -105,6 +105,7 @@ export class WorkOrdersService {
             },
         });
         if (!row) serviceNotFound('WORK_ORDER_NOT_FOUND', 'Work order was not found.');
+        await assertOwnJobIfTechOnly(this.db, ctx, row);
         const spareWarehouses = await this.db.warehouse.findMany({
             where: {
                 tenant_id: ctx.tenantId,
@@ -145,6 +146,28 @@ export class WorkOrdersService {
             }),
         ]);
         return { open, assigned, inProgress, awaitingBill, closedToday };
+    }
+
+    async listTechnicians(ctx: TenantContext, storeId: string) {
+        const grants = await this.db.userStorePermission.findMany({
+            where: {
+                tenant_id: ctx.tenantId,
+                store_id: storeId,
+                permission: 'SERVICE_TECH' as StorePermission,
+            },
+            select: { user_id: true },
+        });
+        const userIds = [...new Set(grants.map((grant: { user_id: string }) => grant.user_id))];
+        if (!userIds.length) return [];
+        return this.db.employee.findMany({
+            where: {
+                tenant_id: ctx.tenantId,
+                status: 'ACTIVE',
+                user_id: { in: userIds },
+            },
+            select: { id: true, name: true, phone: true, employee_code: true },
+            orderBy: { name: 'asc' },
+        });
     }
 
     async assign(ctx: TenantContext, id: string, dto: AssignWorkOrderDto) {
@@ -292,6 +315,7 @@ export class WorkOrdersService {
             },
         });
         if (!wo) serviceNotFound('WORK_ORDER_NOT_FOUND', 'Work order was not found.');
+        await assertOwnJobIfTechOnly(this.db, ctx, wo);
         assertTransition(wo.status as 'IN_PROGRESS', 'diagnose');
 
         const spareCount = await this.db.serviceSpareIssue.count({
@@ -343,6 +367,7 @@ export class WorkOrdersService {
             },
         });
         if (!wo) serviceNotFound('WORK_ORDER_NOT_FOUND', 'Work order was not found.');
+        await assertOwnJobIfTechOnly(this.db, ctx, wo);
         assertTransition(wo.status as 'IN_PROGRESS', 'ackDelivery');
 
         if (file?.buffer?.byteLength && this.photos) {
@@ -472,15 +497,17 @@ export class WorkOrdersService {
             }
         }
 
-        const updated = await this.db.serviceWorkOrder.update({
-            where: { id: wo.id },
-            data: { status: 'CLOSED', closed_at: new Date() },
-            include: WO_INCLUDE,
-        });
-        await this.db.customerObject.update({
-            where: { id: wo.customer_object_id },
-            data: { status: 'WITH_CUSTOMER' },
-        });
+        const [updated] = await this.db.$transaction([
+            this.db.serviceWorkOrder.update({
+                where: { id: wo.id },
+                data: { status: 'CLOSED', closed_at: new Date() },
+                include: WO_INCLUDE,
+            }),
+            this.db.customerObject.update({
+                where: { id: wo.customer_object_id },
+                data: { status: 'WITH_CUSTOMER' },
+            }),
+        ]);
         return updated;
     }
 

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { StorePermission } from '@erp71/shared-types';
 import { DatabaseService } from '../database/database.service';
 import { TenantContext } from '../database/tenant.decorator';
@@ -11,7 +11,7 @@ import { nextCustomerCreditNumber } from '../customers/customer-payment-number.u
 import { serviceBadRequest, serviceForbidden, serviceNotFound } from './service-errors';
 import { assertTransition } from './service-transitions';
 import { hasPermissionAtStore } from './service-access';
-import { CollectBillDto, ListBillsQueryDto } from './bills.dto';
+import { AdjustBillDto, CollectBillDto, ListBillsQueryDto } from './bills.dto';
 
 const BILL_INCLUDE = {
     lines: { include: { product: { select: { id: true, name: true, sku: true } } } },
@@ -165,7 +165,14 @@ export class BillsService {
             const total = Number(bill.total);
             const customer = await this.loadCustomer(tx, ctx.tenantId, wo);
             if (total > 0.005) {
-                assertCustomerCreditForSale(customer, total);
+                try {
+                    assertCustomerCreditForSale(customer, total);
+                } catch (err) {
+                    if (err instanceof BadRequestException) {
+                        serviceBadRequest('CREDIT_LIMIT', badRequestMessage(err, 'Credit limit exceeded.'));
+                    }
+                    throw err;
+                }
                 const delta = customerLedgerDueDelta('SERVICE_INVOICE', total);
                 const balanceAfter = Number(customer.due_balance) + delta;
                 await tx.customer.update({
@@ -303,6 +310,9 @@ export class BillsService {
             if (bill.status !== 'CONFIRMED') {
                 serviceBadRequest('BILL_NOT_CONFIRMED', 'Only a confirmed unpaid bill can be voided.');
             }
+            if (Number(bill.paid) > 0.005) {
+                serviceBadRequest('BILL_ALREADY_COLLECTED', 'A bill with a collection cannot be voided.');
+            }
             const total = Number(bill.total);
             await voidAutoPostedVoucher(tx, ctx.tenantId, 'service_invoice', bill.id);
             if (total > 0.005) {
@@ -331,6 +341,59 @@ export class BillsService {
             return tx.serviceBill.update({
                 where: { id: bill.id },
                 data: { status: 'VOID' },
+                include: { lines: true },
+            });
+        });
+    }
+
+    async adjust(ctx: TenantContext, workOrderId: string, dto: AdjustBillDto) {
+        return this.db.$transaction(async (tx) => {
+            await this.assertCanManage(tx, ctx, workOrderId);
+            const wo = await this.loadWorkOrder(tx, ctx.tenantId, workOrderId);
+            const bill = await tx.serviceBill.findFirst({
+                where: { tenant_id: ctx.tenantId, work_order_id: wo.id, status: { not: 'VOID' } },
+            });
+            if (!bill || bill.status !== 'ESTIMATED') {
+                serviceBadRequest('BILL_NOT_ESTIMATED', 'Adjust only while the bill is estimated.');
+            }
+            const amount = roundMoney(dto.amount);
+            const existingAdj = await tx.serviceBillLine.findFirst({
+                where: { bill_id: bill.id, kind: 'ADJUSTMENT' },
+            });
+            if (existingAdj) {
+                await tx.serviceBillLine.update({
+                    where: { id: existingAdj.id },
+                    data: {
+                        unit_price: amount,
+                        line_total: amount,
+                        quantity: 1,
+                        description: dto.description ?? 'Adjustment',
+                    },
+                });
+            } else {
+                await tx.serviceBillLine.create({
+                    data: {
+                        bill_id: bill.id,
+                        kind: 'ADJUSTMENT',
+                        quantity: 1,
+                        unit_price: amount,
+                        line_total: amount,
+                        description: dto.description ?? 'Adjustment',
+                    },
+                });
+            }
+            const lines = await tx.serviceBillLine.findMany({ where: { bill_id: bill.id } });
+            const subtotal = roundMoney(lines.reduce((sum, line) => sum + Number(line.line_total), 0));
+            const status = subtotal <= 0.005 ? 'CONFIRMED' : 'ESTIMATED';
+            return tx.serviceBill.update({
+                where: { id: bill.id },
+                data: {
+                    subtotal,
+                    tax: 0,
+                    total: subtotal,
+                    status,
+                    customer_confirmed_at: status === 'CONFIRMED' ? new Date() : bill.customer_confirmed_at,
+                },
                 include: { lines: true },
             });
         });
@@ -440,4 +503,14 @@ export class BillsService {
 
 function roundMoney(value: number): number {
     return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function badRequestMessage(err: BadRequestException, fallback: string): string {
+    const res = err.getResponse();
+    if (typeof res === 'string' && res.trim()) return res;
+    if (res && typeof res === 'object' && 'message' in res) {
+        const message = (res as { message: unknown }).message;
+        if (typeof message === 'string' && message.trim()) return message;
+    }
+    return fallback;
 }

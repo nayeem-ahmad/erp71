@@ -280,6 +280,13 @@ step "prisma db push" \
 step sync:branch-constraints \
     npm run sync:branch-constraints --workspace=@erp71/database
 
+# sync:service-constraints runs AFTER db push. The push drops indexes the
+# schema does not describe, and the one-active-bill unique, the one-bag
+# unique, and the one-in-flight-WO unique are raw SQL. This puts them back
+# on every boot.
+step sync:service-constraints \
+    npm run sync:service-constraints --workspace=@erp71/database
+
 # sync:expense-heads runs AFTER db push. The push adds ExpenseHead and a
 # nullable ExpenseEntry.head_id and copies nothing, so every expense recorded
 # before this release would have no head. This creates one head per category

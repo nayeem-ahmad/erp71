@@ -195,19 +195,39 @@ export class ComplaintsService {
                     }),
                 ),
             });
-            const workOrder = await tx.serviceWorkOrder.create({
-                data: {
-                    tenant_id: tenantId,
-                    store_id: concern.id,
-                    work_order_number: workOrderNumber,
-                    complaint_id: complaint.id,
-                    customer_object_id: customerObject.id,
-                    symptom_id: dto.symptomId ?? null,
-                    status: 'OPEN',
-                    appointment_at: dto.appointmentAt ? new Date(dto.appointmentAt) : null,
-                    created_by: ctx.userId,
-                },
-            });
+            let workOrder;
+            try {
+                workOrder = await tx.serviceWorkOrder.create({
+                    data: {
+                        tenant_id: tenantId,
+                        store_id: concern.id,
+                        work_order_number: workOrderNumber,
+                        complaint_id: complaint.id,
+                        customer_object_id: customerObject.id,
+                        symptom_id: dto.symptomId ?? null,
+                        status: 'OPEN',
+                        appointment_at: dto.appointmentAt ? new Date(dto.appointmentAt) : null,
+                        created_by: ctx.userId,
+                    },
+                });
+            } catch (err: any) {
+                if (isOpenJobUniqueViolation(err)) {
+                    const openJob = await tx.serviceWorkOrder.findFirst({
+                        where: {
+                            tenant_id: tenantId,
+                            customer_object_id: customerObject.id,
+                            status: { in: [...IN_FLIGHT_WO_STATUSES] },
+                        },
+                        select: { id: true },
+                    });
+                    serviceConflict(
+                        'OBJECT_HAS_OPEN_JOB',
+                        'This serial already has an open job.',
+                        { workOrderId: openJob?.id },
+                    );
+                }
+                throw err;
+            }
 
             return { complaint, workOrder, customerObject };
         });
@@ -252,4 +272,11 @@ export class ComplaintsService {
         if (!row) serviceNotFound('COMPLAINT_NOT_FOUND', 'Complaint was not found.');
         return row;
     }
+}
+
+function isOpenJobUniqueViolation(err: { code?: string; meta?: { target?: unknown } } | null | undefined): boolean {
+    if (err?.code !== 'P2002') return false;
+    const target = err.meta?.target;
+    const hay = Array.isArray(target) ? target.join(',') : String(target ?? '');
+    return hay.includes('customer_object_id') || hay.includes('one_open_per_object');
 }

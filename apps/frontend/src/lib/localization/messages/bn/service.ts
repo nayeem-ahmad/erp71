@@ -94,6 +94,8 @@ export const serviceMessages = {
     confirmBill: 'বিল কনফার্ম',
     collectBill: 'কালেক্ট',
     voidBill: 'বিল বাতিল',
+    adjustBill: 'বিল সমন্বয়',
+    adjustAmount: 'সমন্বয়ের পরিমাণ',
     estimated: 'বিল এস্টিমেট হয়েছে',
     confirmed: 'বিল কনফার্ম হয়েছে',
     collected: 'পেমেন্ট রেকর্ড হয়েছে',

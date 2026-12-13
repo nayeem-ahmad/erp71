@@ -12,7 +12,7 @@ import { RequireAnyStorePermission } from '../auth/store-permission.decorator';
 import { BranchScopeService } from '../database/branch-scope.service';
 import { SERVICE_ANY, SERVICE_READ } from '../auth/permission-sets';
 import { BillsService } from './bills.service';
-import { CollectBillDto, ListBillsQueryDto } from './bills.dto';
+import { AdjustBillDto, CollectBillDto, ListBillsQueryDto } from './bills.dto';
 
 const MANAGE_BILL = 'MANAGE_SERVICE_BILL' as StorePermission;
 
@@ -52,6 +52,16 @@ export class BillsController {
     @Post('work-orders/:id/bill/confirm')
     confirm(@Tenant() tenant: TenantContext, @Param('id') id: string) {
         return this.bills.confirm(tenant, id);
+    }
+
+    @RequireAnyStorePermission(MANAGE_BILL)
+    @Post('work-orders/:id/bill/adjust')
+    adjust(
+        @Tenant() tenant: TenantContext,
+        @Param('id') id: string,
+        @Body() dto: AdjustBillDto,
+    ) {
+        return this.bills.adjust(tenant, id, dto);
     }
 
     @RequireAnyStorePermission(MANAGE_BILL)

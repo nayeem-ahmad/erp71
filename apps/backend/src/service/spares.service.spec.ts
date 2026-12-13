@@ -178,4 +178,29 @@ describe('SparesService', () => {
         expect(codeOf(err)).toBe('DIAGNOSIS_REQUIRED');
         expect(applyInventoryMovement).not.toHaveBeenCalled();
     });
+
+    it('refuses a spare issue after the bill is CONFIRMED', async () => {
+        stubDiagnosedWo();
+        tx.serviceBill.findFirst.mockResolvedValue({ id: 'bill-1', status: 'CONFIRMED' });
+        const err = await service.issue(ctx, 'wo-1', {
+            warehouseId: 'wh-bag',
+            lines: [{ productId: 'prod-pcb', quantity: 1 }],
+        }).catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(BadRequestException);
+        expect(codeOf(err)).toBe('BILL_ALREADY_CONFIRMED');
+        expect(applyInventoryMovement).not.toHaveBeenCalled();
+    });
+
+    it('maps short stock to STOCK_INSUFFICIENT', async () => {
+        stubDiagnosedWo();
+        applyInventoryMovement.mockRejectedValueOnce(
+            new BadRequestException('Insufficient stock for product "PCB"'),
+        );
+        const err = await service.issue(ctx, 'wo-1', {
+            warehouseId: 'wh-bag',
+            lines: [{ productId: 'prod-pcb', quantity: 1 }],
+        }).catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(BadRequestException);
+        expect(codeOf(err)).toBe('STOCK_INSUFFICIENT');
+    });
 });

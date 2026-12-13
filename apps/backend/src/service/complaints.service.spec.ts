@@ -204,6 +204,25 @@ describe('ComplaintsService', () => {
         expect(tx.serviceComplaint.create).not.toHaveBeenCalled();
     });
 
+    it('maps a unique-violation on work-order create to OBJECT_HAS_OPEN_JOB', async () => {
+        stubHappyLookups({
+            existingObject: {
+                id: 'obj-existing',
+                tenant_id: TENANT,
+                serial_number: 'SN-100',
+            },
+        });
+        tx.serviceWorkOrder.create.mockRejectedValue(
+            Object.assign(new Error('unique'), {
+                code: 'P2002',
+                meta: { target: ['tenant_id', 'customer_object_id'] },
+            }),
+        );
+        const err = await service.create(ctx, createBody).catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(ConflictException);
+        expect(codeOf(err)).toBe('OBJECT_HAS_OPEN_JOB');
+    });
+
     it('returns CONCERN_SC_REQUIRED when a sales-only till omits concernStoreId', async () => {
         tx.store.findFirst.mockResolvedValue({
             id: 'store-sales',

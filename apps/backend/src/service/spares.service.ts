@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { StorePermission } from '@erp71/shared-types';
 import { DatabaseService } from '../database/database.service';
 import { TenantContext } from '../database/tenant.decorator';
@@ -6,7 +6,7 @@ import { applyInventoryMovement, assertWarehouseBelongsToTenant } from '../datab
 import { resolveProductCosts } from '../database/product-cost.utils';
 import { serviceBadRequest, serviceForbidden, serviceNotFound } from './service-errors';
 import { assertTransition } from './service-transitions';
-import { hasPermissionAtStore } from './service-access';
+import { assertOwnJobIfTechOnly, hasPermissionAtStore } from './service-access';
 import { IssueSparesDto, ReturnSparesDto } from './spares.dto';
 
 const ALLOWED_KINDS = new Set(['SERVICE_CENTER', 'TECHNICIAN_BAG', 'GENERAL']);
@@ -21,10 +21,12 @@ export class SparesService {
                 where: { id: workOrderId, tenant_id: ctx.tenantId },
             });
             if (!wo) serviceNotFound('WORK_ORDER_NOT_FOUND', 'Work order was not found.');
+            await assertOwnJobIfTechOnly(tx, ctx, wo);
             assertTransition(wo.status as 'IN_PROGRESS', 'issueSpare');
             if (!wo.diagnosed_at) {
                 serviceBadRequest('DIAGNOSIS_REQUIRED', 'Diagnose the job before issuing a spare.');
             }
+            await assertSparesUnlocked(tx, ctx.tenantId, wo.id);
 
             const warehouse = await assertWarehouseBelongsToTenant(tx, ctx.tenantId, dto.warehouseId);
             const kind = warehouse.location_kind ?? 'GENERAL';
@@ -79,15 +81,30 @@ export class SparesService {
             });
 
             for (const line of dto.lines) {
-                await applyInventoryMovement(tx, {
-                    tenantId: ctx.tenantId,
-                    productId: line.productId,
-                    warehouseId: warehouse.id,
-                    quantityDelta: -line.quantity,
-                    movementType: 'SERVICE_ISSUE',
-                    referenceType: 'SERVICE_WO',
-                    referenceId: wo.id,
-                });
+                try {
+                    await applyInventoryMovement(tx, {
+                        tenantId: ctx.tenantId,
+                        productId: line.productId,
+                        warehouseId: warehouse.id,
+                        quantityDelta: -line.quantity,
+                        movementType: 'SERVICE_ISSUE',
+                        referenceType: 'SERVICE_WO',
+                        referenceId: wo.id,
+                    });
+                } catch (err) {
+                    if (err instanceof BadRequestException) {
+                        const res = err.getResponse();
+                        const message = typeof res === 'string'
+                            ? res
+                            : typeof res === 'object' && res && 'message' in res
+                                ? String((res as { message: unknown }).message)
+                                : '';
+                        if (message.includes('Insufficient stock')) {
+                            serviceBadRequest('STOCK_INSUFFICIENT', message);
+                        }
+                    }
+                    throw err;
+                }
             }
 
             await tx.serviceWorkOrder.update({
@@ -104,7 +121,9 @@ export class SparesService {
                 where: { id: workOrderId, tenant_id: ctx.tenantId },
             });
             if (!wo) serviceNotFound('WORK_ORDER_NOT_FOUND', 'Work order was not found.');
+            await assertOwnJobIfTechOnly(tx, ctx, wo);
             assertTransition(wo.status as 'IN_PROGRESS', 'issueSpare');
+            await assertSparesUnlocked(tx, ctx.tenantId, wo.id);
 
             const issue = await tx.serviceSpareIssue.findFirst({
                 where: { id: issueId, tenant_id: ctx.tenantId, work_order_id: wo.id },
@@ -155,5 +174,19 @@ export class SparesService {
                 include: { lines: true },
             });
         });
+    }
+}
+
+async function assertSparesUnlocked(tx: any, tenantId: string, workOrderId: string) {
+    const bill = await tx.serviceBill.findFirst({
+        where: {
+            tenant_id: tenantId,
+            work_order_id: workOrderId,
+            status: { in: ['CONFIRMED', 'COLLECTED'] },
+        },
+        select: { id: true },
+    });
+    if (bill) {
+        serviceBadRequest('BILL_ALREADY_CONFIRMED', 'Void the bill before changing spares.');
     }
 }

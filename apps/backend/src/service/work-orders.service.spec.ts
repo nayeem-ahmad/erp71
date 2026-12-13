@@ -40,13 +40,19 @@ describe('WorkOrdersService diagnose and ack', () => {
             serviceSpareIssue: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
             servicePhoto: { findMany: jest.fn().mockResolvedValue([]) },
             serviceBill: { findFirst: jest.fn().mockResolvedValue(null) },
-            userStorePermission: { findFirst: jest.fn().mockResolvedValue({ id: 'g' }) },
+            userStorePermission: {
+                findFirst: jest.fn().mockResolvedValue({ id: 'g' }),
+                findMany: jest.fn().mockResolvedValue([]),
+            },
             userTenant: { findFirst: jest.fn() },
-            employee: { findFirst: jest.fn() },
+            tenantUser: { findMany: jest.fn().mockResolvedValue([]) },
+            employee: { findFirst: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
+            warehouse: { findMany: jest.fn().mockResolvedValue([]) },
             $transaction: jest.fn(),
         };
         db.$transaction.mockImplementation(async (arg: unknown) => {
             if (typeof arg === 'function') return (arg as (tx: typeof db) => unknown)(db);
+            if (Array.isArray(arg)) return Promise.all(arg);
             return arg;
         });
 
@@ -165,6 +171,44 @@ describe('WorkOrdersService diagnose and ack', () => {
         expect(result.status).toBe('CLOSED');
         expect(db.customerObject.update).toHaveBeenCalledWith(expect.objectContaining({
             data: expect.objectContaining({ status: 'WITH_CUSTOMER' }),
+        }));
+        expect(db.$transaction).toHaveBeenCalled();
+    });
+
+    it('refuses a technician reading another technician’s job', async () => {
+        const techCtx = { ...ctx, userRole: 'CASHIER' as const, employeeId: 'emp-tech', userId: 'user-tech' };
+        db.userStorePermission.findFirst.mockImplementation(async ({ where }: { where: { permission: string } }) => {
+            if (where.permission === 'SERVICE_TECH') return { id: 'g-tech' };
+            return null;
+        });
+        db.serviceWorkOrder.findFirst.mockResolvedValue({
+            id: 'wo-other',
+            tenant_id: TENANT,
+            store_id: 'store-sc',
+            technician_employee_id: 'emp-other',
+            status: 'IN_PROGRESS',
+            photos: [],
+            spareIssues: [],
+        });
+        const err = await service.findOne(techCtx, 'wo-other').catch((e: unknown) => e);
+        expect(codeOf(err)).toBe('WO_NOT_ASSIGNED');
+    });
+
+    it('lists active technicians who hold SERVICE_TECH at the store', async () => {
+        db.userStorePermission.findMany.mockResolvedValue([{ user_id: 'user-tech' }]);
+        db.employee.findMany.mockResolvedValue([
+            { id: 'emp-tech', name: 'Karim', phone: '0171', employee_code: 'E1' },
+        ]);
+        const rows = await service.listTechnicians(ctx, 'store-sc');
+        expect(rows).toEqual([
+            expect.objectContaining({ id: 'emp-tech', name: 'Karim' }),
+        ]);
+        expect(db.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({
+            where: expect.objectContaining({
+                tenant_id: TENANT,
+                status: 'ACTIVE',
+                user_id: { in: ['user-tech'] },
+            }),
         }));
     });
 });

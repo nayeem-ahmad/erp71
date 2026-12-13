@@ -4,7 +4,7 @@ import { AssetsService } from '../assets/assets.service';
 import { DatabaseService } from '../database/database.service';
 import { TenantContext } from '../database/tenant.decorator';
 import { serviceBadRequest, serviceForbidden, serviceNotFound } from './service-errors';
-import { hasPermissionAtStore } from './service-access';
+import { assertOwnJobIfTechOnly, hasPermissionAtStore } from './service-access';
 import { CreateServicePhotoDto, SERVICE_PHOTO_STEPS } from './photos.dto';
 
 export function servicePhotoFolder(tenantId: string): string {
@@ -37,6 +37,7 @@ export class PhotosService {
             where: { id: workOrderId, tenant_id: ctx.tenantId },
         });
         if (!wo) serviceNotFound('WORK_ORDER_NOT_FOUND', 'Work order was not found.');
+        await assertOwnJobIfTechOnly(this.db, ctx, wo);
 
         const canAssign = await hasPermissionAtStore(
             this.db,

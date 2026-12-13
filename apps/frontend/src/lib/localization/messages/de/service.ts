@@ -94,6 +94,8 @@ export const serviceMessages = {
     confirmBill: 'Confirm bill',
     collectBill: 'Collect',
     voidBill: 'Void bill',
+    adjustBill: 'Adjust bill',
+    adjustAmount: 'Adjust amount',
     estimated: 'Bill estimated',
     confirmed: 'Bill confirmed',
     collected: 'Payment recorded',

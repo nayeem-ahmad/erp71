@@ -79,6 +79,7 @@ export default function ServiceJobDetailPage() {
     const [paymentMethods, setPaymentMethods] = useState<Array<{ id: string; name: string }>>([]);
     const [paymentMethodId, setPaymentMethodId] = useState('');
     const [collectAmount, setCollectAmount] = useState('');
+    const [adjustAmount, setAdjustAmount] = useState('');
 
     const load = async () => {
         try {
@@ -98,7 +99,7 @@ export default function ServiceJobDetailPage() {
 
     useEffect(() => {
         void load();
-        void api.getEmployees({ status: 'ACTIVE' }).then((rows: any) => {
+        void api.getServiceTechnicians().then((rows: any) => {
             setTechnicians(Array.isArray(rows) ? rows : rows?.items ?? []);
         }).catch(() => setTechnicians([]));
         void api.getServiceSymptoms().then((rows: any) => {
@@ -331,6 +332,24 @@ export default function ServiceJobDetailPage() {
         }
     }
 
+    async function adjustBill() {
+        const amount = Number(adjustAmount);
+        if (!Number.isFinite(amount)) {
+            toast.error(s.billFailed);
+            return;
+        }
+        setSaving(true);
+        try {
+            await api.adjustServiceBill(id, { amount });
+            toast.success(s.adjustBill);
+            await load();
+        } catch (error: unknown) {
+            toast.error(error instanceof Error ? error.message : s.billFailed);
+        } finally {
+            setSaving(false);
+        }
+    }
+
     async function returnSpare(issueId: string, productIdToReturn: string, qty: number) {
         setSaving(true);
         try {
@@ -471,11 +490,11 @@ export default function ServiceJobDetailPage() {
                                 <div className="mb-3 overflow-x-auto">
                                     <table className="min-w-full text-sm">
                                         <thead>
-                                            <tr className="text-left text-xs text-gray-500">
-                                                <th className="py-1 pr-3 font-medium">{s.product}</th>
-                                                <th className="py-1 pr-3 font-medium">{s.quantity}</th>
-                                                <th className="hidden py-1 pr-3 font-medium md:table-cell">{s.warehouse}</th>
-                                                <th className="hidden py-1 pr-3 font-medium md:table-cell">{s.unitCost}</th>
+                                            <tr className="text-start text-xs text-gray-500">
+                                                <th className="py-1 pe-3 font-medium">{s.product}</th>
+                                                <th className="py-1 pe-3 font-medium">{s.quantity}</th>
+                                                <th className="hidden py-1 pe-3 font-medium md:table-cell">{s.warehouse}</th>
+                                                <th className="hidden py-1 pe-3 font-medium md:table-cell">{s.unitCost}</th>
                                                 <th className="py-1 font-medium" />
                                             </tr>
                                         </thead>
@@ -495,10 +514,10 @@ export default function ServiceJobDetailPage() {
                                                         const remaining = consumed.get(line.product_id) ?? 0;
                                                         return (
                                                             <tr key={line.id} className="border-t border-gray-100">
-                                                                <td className="py-1.5 pr-3">{line.product?.name ?? line.product_id}</td>
-                                                                <td className="py-1.5 pr-3">{remaining}</td>
-                                                                <td className="hidden py-1.5 pr-3 md:table-cell">{issue.warehouse?.name ?? ''}</td>
-                                                                <td className="hidden py-1.5 pr-3 md:table-cell">
+                                                                <td className="py-1.5 pe-3">{line.product?.name ?? line.product_id}</td>
+                                                                <td className="py-1.5 pe-3">{remaining}</td>
+                                                                <td className="hidden py-1.5 pe-3 md:table-cell">{issue.warehouse?.name ?? ''}</td>
+                                                                <td className="hidden py-1.5 pe-3 md:table-cell">
                                                                     {line.unit_cost != null ? formatBDT(Number(line.unit_cost)) : '—'}
                                                                 </td>
                                                                 <td className="py-1.5">
@@ -567,7 +586,20 @@ export default function ServiceJobDetailPage() {
                                 {activeBill?.status === 'ESTIMATED' && (
                                     <Button onClick={() => void confirmBill()} disabled={saving}>{s.confirmBill}</Button>
                                 )}
-                                {activeBill?.status === 'CONFIRMED' && Number(activeBill.total) > 0.005 && (
+                                {activeBill?.status === 'ESTIMATED' && (
+                                    <>
+                                        <Field label={s.adjustAmount}>
+                                            <Input
+                                                type="number"
+                                                step="0.01"
+                                                value={adjustAmount}
+                                                onChange={(e) => setAdjustAmount(e.target.value)}
+                                            />
+                                        </Field>
+                                        <Button variant="secondary" onClick={() => void adjustBill()} disabled={saving}>{s.adjustBill}</Button>
+                                    </>
+                                )}
+                                {activeBill?.status === 'CONFIRMED' && Number(activeBill.total) > 0.005 && Number(activeBill.paid) <= 0.005 && (
                                     <Button variant="secondary" onClick={() => void voidBill()} disabled={saving}>{s.voidBill}</Button>
                                 )}
                             </div>
@@ -633,7 +665,7 @@ export default function ServiceJobDetailPage() {
                         <div>
                             <h2 className="mb-2 text-sm font-semibold text-gray-900">{s.closeGuardsTitle}</h2>
                             {closeGuards.length > 0 && (
-                                <ul className="mb-2 list-disc pl-5 text-sm text-red-600">
+                                <ul className="mb-2 list-disc ps-5 text-sm text-red-600">
                                     {closeGuards.map((guard) => (
                                         <li key={guard}>{guard}</li>
                                     ))}

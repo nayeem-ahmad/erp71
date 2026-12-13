@@ -13,3 +13,7 @@ WHERE location_kind = 'TECHNICIAN_BAG' AND employee_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS service_bills_one_active_per_wo
 ON service_bills (tenant_id, work_order_id)
 WHERE status <> 'VOID';
+
+CREATE UNIQUE INDEX IF NOT EXISTS service_work_orders_one_open_per_object
+ON service_work_orders (tenant_id, customer_object_id)
+WHERE status IN ('OPEN','ASSIGNED','IN_PROGRESS');

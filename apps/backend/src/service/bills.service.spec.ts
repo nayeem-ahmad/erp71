@@ -68,7 +68,14 @@ describe('BillsService', () => {
                 })),
                 update: jest.fn(async ({ data }: any) => ({ id: 'bill-1', ...data })),
             },
-            serviceBillLine: { deleteMany: jest.fn(), createMany: jest.fn() },
+            serviceBillLine: {
+                deleteMany: jest.fn(),
+                createMany: jest.fn(),
+                findFirst: jest.fn().mockResolvedValue(null),
+                findMany: jest.fn().mockResolvedValue([]),
+                create: jest.fn(async ({ data }: any) => ({ id: 'ln-adj', ...data })),
+                update: jest.fn(async ({ data }: any) => ({ id: 'ln-adj', ...data })),
+            },
             serviceChargeRate: {
                 findMany: jest.fn().mockResolvedValue([
                     { kind: 'VISIT', amount: 100, is_active: true },
@@ -320,6 +327,76 @@ describe('BillsService', () => {
         const err = await service.confirm(ctx, 'wo-1').catch((e: unknown) => e);
         expect(err).toBeInstanceOf(BadRequestException);
         expect(codeOf(err)).toBe('BILL_STALE');
+        expect(autoPostFromRules).not.toHaveBeenCalled();
+    });
+
+    it('refuses VOID of a partly collected CONFIRMED bill', async () => {
+        stubWo();
+        tx.serviceBill.findFirst.mockResolvedValue({
+            id: 'bill-1',
+            status: 'CONFIRMED',
+            total: 700,
+            paid: 200,
+            work_order_id: 'wo-1',
+            store_id: 'store-sc',
+        });
+        const err = await service.voidBill(ctx, 'wo-1').catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(BadRequestException);
+        expect(codeOf(err)).toBe('BILL_ALREADY_COLLECTED');
+        expect(voidAutoPostedVoucher).not.toHaveBeenCalled();
+    });
+
+    it('adds one ADJUSTMENT line on an ESTIMATED bill and rebuilds the total', async () => {
+        stubWo();
+        tx.serviceBill.findFirst.mockResolvedValue({
+            id: 'bill-1',
+            status: 'ESTIMATED',
+            total: 700,
+            paid: 0,
+            work_order_id: 'wo-1',
+            store_id: 'store-sc',
+        });
+        tx.serviceBillLine.findMany.mockResolvedValue([
+            { kind: 'SPARE', line_total: 400 },
+            { kind: 'VISIT', line_total: 100 },
+            { kind: 'LABOUR', line_total: 200 },
+            { kind: 'ADJUSTMENT', line_total: -100 },
+        ]);
+        const bill = await service.adjust(ctx, 'wo-1', { amount: -100, description: 'Walk-in waiver' });
+        expect(tx.serviceBillLine.create).toHaveBeenCalledWith(expect.objectContaining({
+            data: expect.objectContaining({
+                bill_id: 'bill-1',
+                kind: 'ADJUSTMENT',
+                unit_price: -100,
+                line_total: -100,
+            }),
+        }));
+        expect(bill.total).toBe(600);
+        expect(bill.status).toBe('ESTIMATED');
+    });
+
+    it('maps an over-limit confirm to CREDIT_LIMIT', async () => {
+        stubWo();
+        tx.customer.findFirst.mockResolvedValue({
+            id: 'cust-1',
+            due_balance: 0,
+            credit_limit: 100,
+            store_id: 'store-sc',
+            name: 'Rahim',
+        });
+        tx.serviceBill.findFirst.mockResolvedValue({
+            id: 'bill-1',
+            tenant_id: TENANT,
+            work_order_id: 'wo-1',
+            store_id: 'store-sc',
+            status: 'ESTIMATED',
+            total: 700,
+            paid: 0,
+            spares_seq_at_estimate: 0,
+        });
+        const err = await service.confirm(ctx, 'wo-1').catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(BadRequestException);
+        expect(codeOf(err)).toBe('CREDIT_LIMIT');
         expect(autoPostFromRules).not.toHaveBeenCalled();
     });
 });

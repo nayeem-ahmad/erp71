@@ -18,6 +18,7 @@
     "sync:accounting": "tsx prisma/sync-accounting.ts",
     "sync:branch-books": "tsx prisma/sync-branch-books.ts",
     "sync:branch-constraints": "tsx prisma/sync-branch-constraints.ts",
+    "sync:service-constraints": "tsx prisma/sync-service-constraints.ts",
     "sync:lead-taxonomy": "tsx prisma/sync-lead-taxonomy.ts",
     "sync:lead-status-events": "tsx prisma/sync-lead-status-events.ts",
     "sync:crm-activities": "tsx prisma/sync-crm-activities.ts",

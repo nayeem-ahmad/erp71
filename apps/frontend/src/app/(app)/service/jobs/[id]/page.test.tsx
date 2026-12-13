@@ -9,7 +9,7 @@ jest.mock('next/navigation', () => ({
 jest.mock('@/lib/api', () => ({
     api: {
         getServiceWorkOrder: jest.fn(),
-        getEmployees: jest.fn(),
+        getServiceTechnicians: jest.fn(),
         assignServiceWorkOrder: jest.fn(),
         getServiceSymptoms: jest.fn(),
         diagnoseServiceWorkOrder: jest.fn(),
@@ -31,7 +31,7 @@ jest.mock('@/lib/api', () => ({
 const { api } = jest.requireMock('@/lib/api') as {
     api: {
         getServiceWorkOrder: jest.Mock;
-        getEmployees: jest.Mock;
+        getServiceTechnicians: jest.Mock;
         assignServiceWorkOrder: jest.Mock;
         getServiceSymptoms: jest.Mock;
         diagnoseServiceWorkOrder: jest.Mock;
@@ -53,7 +53,7 @@ const { api } = jest.requireMock('@/lib/api') as {
 describe('ServiceJobDetailPage', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        api.getEmployees.mockResolvedValue([]);
+        api.getServiceTechnicians.mockResolvedValue([]);
         api.getServiceSymptoms.mockResolvedValue([]);
         api.getPaymentMethods.mockResolvedValue([]);
         api.getServiceWorkOrder.mockResolvedValue({
@@ -132,5 +132,51 @@ describe('ServiceJobDetailPage', () => {
         render(<ServiceJobDetailPage />);
         await waitFor(() => expect(screen.getByRole('button', { name: 'Close job' })).toBeInTheDocument());
         expect(screen.getByText(/Diagnosis photo/)).toBeInTheDocument();
+    });
+
+    it('loads technicians from the service endpoint', async () => {
+        render(<ServiceJobDetailPage />);
+        await waitFor(() => expect(screen.getByRole('heading', { name: 'WO-00001' })).toBeInTheDocument());
+        expect(api.getServiceTechnicians).toHaveBeenCalled();
+    });
+
+    it('shows Void bill on an unpaid confirmed bill', async () => {
+        api.getServiceWorkOrder.mockResolvedValue({
+            id: 'wo-1',
+            work_order_number: 'WO-00001',
+            status: 'IN_PROGRESS',
+            photos: [],
+            bills: [{ id: 'bill-1', status: 'CONFIRMED', total: 700, paid: 0, bill_number: 'SB-00001' }],
+            customerObject: { serial_number: 'SN-100', customer: { name: 'Rahim' } },
+        });
+        render(<ServiceJobDetailPage />);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Void bill' })).toBeInTheDocument());
+    });
+
+    it('hides Void bill when the confirmed bill already has a collection', async () => {
+        api.getServiceWorkOrder.mockResolvedValue({
+            id: 'wo-1',
+            work_order_number: 'WO-00001',
+            status: 'IN_PROGRESS',
+            photos: [],
+            bills: [{ id: 'bill-1', status: 'CONFIRMED', total: 700, paid: 200, bill_number: 'SB-00001' }],
+            customerObject: { serial_number: 'SN-100', customer: { name: 'Rahim' } },
+        });
+        render(<ServiceJobDetailPage />);
+        await waitFor(() => expect(screen.getByRole('heading', { name: 'WO-00001' })).toBeInTheDocument());
+        expect(screen.queryByRole('button', { name: 'Void bill' })).not.toBeInTheDocument();
+    });
+
+    it('shows Adjust bill on an estimated bill', async () => {
+        api.getServiceWorkOrder.mockResolvedValue({
+            id: 'wo-1',
+            work_order_number: 'WO-00001',
+            status: 'IN_PROGRESS',
+            photos: [],
+            bills: [{ id: 'bill-1', status: 'ESTIMATED', total: 700, paid: 0, bill_number: 'SB-00001' }],
+            customerObject: { serial_number: 'SN-100', customer: { name: 'Rahim' } },
+        });
+        render(<ServiceJobDetailPage />);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Adjust bill' })).toBeInTheDocument());
     });
 });
