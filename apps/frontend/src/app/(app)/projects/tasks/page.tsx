@@ -44,7 +44,6 @@ import {
     assigneeLabelOf,
     assigneeNoteFor,
 } from '@/components/projects/task-assignee';
-import { Sparkline } from '@/components/dashboard/Sparkline';
 import { useServerList } from '@/hooks/useServerList';
 import { api, type BulkTaskChanges } from '@/lib/api';
 import { fetchMe } from '@/hooks/use-me';
@@ -71,6 +70,7 @@ import { getWorkspaceItem } from '@/lib/session-store';
 interface TaskRow {
     id: string;
     title: string;
+    description?: string | null;
     priority: string;
     created_at: string;
     start_date?: string | null;
@@ -78,8 +78,6 @@ interface TaskRow {
     estimate_hours?: string | null;
     remaining_hours?: string | null;
     logged_hours?: number | string | null;
-    /** Recent remaining readings, oldest first. Absent below two readings. */
-    remaining_trend?: number[];
     status?: { id: string; name: string; category: string };
     project?: { id: string; code: string; name: string };
     /** With the project's code, the task's key (`ERP-14`) — what its short link is built from. */
@@ -138,6 +136,18 @@ const IMPORT_FIELDS: ImportField[] = [
  * detail panel's picker uses.
  */
 const num = (value: unknown): number => (value == null ? 0 : Number(value));
+
+/** A list-cell glimpse of a markdown description — no pictures, no markup. */
+function descriptionPreview(markdown: string | null | undefined): string {
+    if (!markdown) return '';
+    return markdown
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/[`*_~#>]+/g, '')
+        .replace(/^\s*(?:[-+]|\d+\.)\s+/gm, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
 
 const assigneeLabel = (task: TaskRow): string => assigneeLabelOf(task);
 
@@ -536,6 +546,17 @@ function TasksPage() {
                 ),
             },
             {
+                id: 'description',
+                header: m.fields.description,
+                accessorKey: 'description',
+                meta: { hideOnMobile: true },
+                cell: ({ row }: { row: { original: TaskRow } }) => {
+                    const text = descriptionPreview(row.original.description);
+                    if (!text) return '—';
+                    return <span title={text}>{text}</span>;
+                },
+            },
+            {
                 id: 'story',
                 header: m.stories.field,
                 accessorFn: (row: TaskRow) => row.userStory?.title ?? '',
@@ -662,34 +683,11 @@ function TasksPage() {
                 id: 'remaining',
                 header: m.overview.remaining,
                 accessorKey: 'remaining_hours',
-                // The figure plus the 56px trend. The 150px default clips a
-                // long hour value once the sparkline is beside it.
-                size: 180,
-                minSize: 180,
                 meta: { hideOnMobile: true, align: 'end' },
                 footer: () => hoursFooter(pageHours.remaining),
-                // The figure, and where it has been. A column of bare numbers
-                // cannot tell a task converging from one stuck at 12h for a
-                // fortnight, which is the whole question somebody scanning this
-                // list is asking.
-                cell: ({ row }: { row: { original: TaskRow } }) => {
-                    const trend = row.original.remaining_trend;
-                    return (
-                        <span className="flex items-center justify-end gap-2 whitespace-nowrap">
-                            <span className="shrink-0 whitespace-nowrap tabular-nums">{num(row.original.remaining_hours)}h</span>
-                            {trend && trend.length > 1 && (
-                                <span className="w-14 shrink-0" data-testid="remaining-trend">
-                                    <Sparkline
-                                        points={trend}
-                                        // Down is the good direction here, which
-                                        // is the opposite of a sales tile.
-                                        positive={trend[trend.length - 1] <= trend[0]}
-                                    />
-                                </span>
-                            )}
-                        </span>
-                    );
-                },
+                cell: ({ row }: { row: { original: TaskRow } }) => (
+                    <span className="tabular-nums">{num(row.original.remaining_hours)}h</span>
+                ),
             },
             {
                 id: 'logged',
