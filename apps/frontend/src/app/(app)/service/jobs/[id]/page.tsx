@@ -48,6 +48,13 @@ type JobDetail = {
     photos?: Array<{ id: string; step: string; storage_key: string }>;
     spareIssues?: SpareIssue[];
     spareWarehouses?: Array<{ id: string; name: string; location_kind?: string }>;
+    bills?: Array<{
+        id: string;
+        bill_number?: string;
+        status: 'DRAFT' | 'ESTIMATED' | 'CONFIRMED' | 'COLLECTED' | 'VOID';
+        total: number | string;
+        paid: number | string;
+    }>;
 };
 
 export default function ServiceJobDetailPage() {
@@ -67,6 +74,9 @@ export default function ServiceJobDetailPage() {
     const [warehouseId, setWarehouseId] = useState('');
     const [productId, setProductId] = useState('');
     const [quantity, setQuantity] = useState('1');
+    const [paymentMethods, setPaymentMethods] = useState<Array<{ id: string; name: string }>>([]);
+    const [paymentMethodId, setPaymentMethodId] = useState('');
+    const [collectAmount, setCollectAmount] = useState('');
 
     const load = async () => {
         try {
@@ -92,6 +102,11 @@ export default function ServiceJobDetailPage() {
         void api.getServiceSymptoms().then((rows: any) => {
             setSymptoms(Array.isArray(rows) ? rows : rows?.items ?? []);
         }).catch(() => setSymptoms([]));
+        void api.getPaymentMethods().then((rows: any) => {
+            const list = Array.isArray(rows) ? rows : rows?.items ?? [];
+            setPaymentMethods(list);
+            if (list[0]?.id) setPaymentMethodId(list[0].id);
+        }).catch(() => setPaymentMethods([]));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
 
@@ -202,6 +217,70 @@ export default function ServiceJobDetailPage() {
         }
     }
 
+    async function estimateBill() {
+        setSaving(true);
+        try {
+            await api.estimateServiceBill(id);
+            toast.success(s.estimated);
+            await load();
+        } catch (error: unknown) {
+            toast.error(error instanceof Error ? error.message : s.billFailed);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function confirmBill() {
+        setSaving(true);
+        try {
+            await api.confirmServiceBill(id);
+            toast.success(s.confirmed);
+            await load();
+        } catch (error: unknown) {
+            toast.error(error instanceof Error ? error.message : s.billFailed);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function collectBill() {
+        if (!paymentMethodId) {
+            toast.error(s.pickPaymentMethod);
+            return;
+        }
+        const amount = Number(collectAmount);
+        if (!(amount > 0)) {
+            toast.error(s.collectAmount);
+            return;
+        }
+        setSaving(true);
+        try {
+            await api.collectServiceBill(id, {
+                tenders: [{ paymentMethodId, amount }],
+            });
+            toast.success(s.collected);
+            setCollectAmount('');
+            await load();
+        } catch (error: unknown) {
+            toast.error(error instanceof Error ? error.message : s.billFailed);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function voidBill() {
+        setSaving(true);
+        try {
+            await api.voidServiceBill(id);
+            toast.success(s.voided);
+            await load();
+        } catch (error: unknown) {
+            toast.error(error instanceof Error ? error.message : s.billFailed);
+        } finally {
+            setSaving(false);
+        }
+    }
+
     async function returnSpare(issueId: string, productIdToReturn: string, qty: number) {
         setSaving(true);
         try {
@@ -239,6 +318,7 @@ export default function ServiceJobDetailPage() {
     }
 
     const photosByStep = new Map((job.photos ?? []).map((photo) => [photo.step, photo]));
+    const activeBill = (job.bills ?? []).find((bill) => bill.status !== 'VOID') ?? null;
 
     return (
         <PageShell>
@@ -400,6 +480,52 @@ export default function ServiceJobDetailPage() {
                             <div className="mt-2">
                                 <Button onClick={() => void issueSpare()} disabled={saving}>{s.issueSpare}</Button>
                             </div>
+                        </div>
+                        <div>
+                            <h2 className="mb-2 text-sm font-semibold text-gray-900">{s.billsTitle}</h2>
+                            {activeBill && (
+                                <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
+                                    <StatusBadge tone="info">{s.billStatuses[activeBill.status]}</StatusBadge>
+                                    {activeBill.bill_number && <span>{activeBill.bill_number}</span>}
+                                    <span>{s.billTotal}: {formatBDT(Number(activeBill.total))}</span>
+                                    <span>{s.billPaid}: {formatBDT(Number(activeBill.paid))}</span>
+                                </div>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                                {(!activeBill || activeBill.status === 'DRAFT' || activeBill.status === 'ESTIMATED') && (
+                                    <Button onClick={() => void estimateBill()} disabled={saving}>{s.estimateBill}</Button>
+                                )}
+                                {activeBill?.status === 'ESTIMATED' && (
+                                    <Button onClick={() => void confirmBill()} disabled={saving}>{s.confirmBill}</Button>
+                                )}
+                                {activeBill?.status === 'CONFIRMED' && Number(activeBill.total) > 0.005 && (
+                                    <Button variant="secondary" onClick={() => void voidBill()} disabled={saving}>{s.voidBill}</Button>
+                                )}
+                            </div>
+                            {activeBill?.status === 'CONFIRMED' && Number(activeBill.total) > 0.005 && (
+                                <div className="mt-3 grid gap-3 md:grid-cols-3">
+                                    <Field label={s.paymentMethod}>
+                                        <Select value={paymentMethodId} onChange={(e) => setPaymentMethodId(e.target.value)}>
+                                            <option value="">{s.pickPaymentMethod}</option>
+                                            {paymentMethods.map((method) => (
+                                                <option key={method.id} value={method.id}>{method.name}</option>
+                                            ))}
+                                        </Select>
+                                    </Field>
+                                    <Field label={s.collectAmount}>
+                                        <Input
+                                            type="number"
+                                            min={0}
+                                            step="0.01"
+                                            value={collectAmount}
+                                            onChange={(e) => setCollectAmount(e.target.value)}
+                                        />
+                                    </Field>
+                                    <div className="flex items-end">
+                                        <Button onClick={() => void collectBill()} disabled={saving}>{s.collectBill}</Button>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                         <div>
                             <h2 className="mb-2 text-sm font-semibold text-gray-900">{s.photosTitle}</h2>

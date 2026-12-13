@@ -8472,6 +8472,29 @@ export const api = {
             body: JSON.stringify(data),
             headers: { 'Content-Type': 'application/json' },
         }),
+    getServiceBills: (params?: { storeId?: string; status?: string; search?: string; page?: number; limit?: number }) => {
+        const query = new URLSearchParams();
+        if (params?.storeId) query.set('storeId', params.storeId);
+        if (params?.status) query.set('status', params.status);
+        if (params?.search) query.set('search', params.search);
+        if (params?.page) query.set('page', String(params.page));
+        if (params?.limit) query.set('limit', String(params.limit));
+        const suffix = query.toString();
+        return fetchPaginated(`/service/bills${suffix ? `?${suffix}` : ''}`);
+    },
+    getServiceBill: (id: string) => fetchWithAuth(`/service/bills/${id}`),
+    estimateServiceBill: (workOrderId: string) =>
+        fetchWithAuth(`/service/work-orders/${workOrderId}/bill/estimate`, { method: 'POST' }),
+    confirmServiceBill: (workOrderId: string) =>
+        fetchWithAuth(`/service/work-orders/${workOrderId}/bill/confirm`, { method: 'POST' }),
+    collectServiceBill: (workOrderId: string, data: { tenders: Array<{ paymentMethodId: string; amount: number }> }) =>
+        fetchWithAuth(`/service/work-orders/${workOrderId}/bill/collect`, {
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    voidServiceBill: (workOrderId: string) =>
+        fetchWithAuth(`/service/work-orders/${workOrderId}/bill/void`, { method: 'POST' }),
 };
 
 /**

@@ -250,6 +250,12 @@ describe('route authorization by role', () => {
             'POST /service/work-orders/:id/photos',
             'POST /service/work-orders/:id/spares',
             'POST /service/work-orders/:id/spares/:issueId/return',
+            'POST /service/work-orders/:id/bill/estimate',
+            'POST /service/work-orders/:id/bill/confirm',
+            'POST /service/work-orders/:id/bill/collect',
+            'POST /service/work-orders/:id/bill/void',
+            'GET /service/bills',
+            'GET /service/bills/:id',
             'GET /service/symptoms',
             'GET /service/objects',
             'GET /service/objects/lookup',
@@ -272,6 +278,10 @@ describe('route authorization by role', () => {
             'POST /service/complaints',
             'POST /service/work-orders/:id/assign',
             'POST /service/work-orders/:id/cancel',
+            'POST /service/work-orders/:id/bill/estimate',
+            'POST /service/work-orders/:id/bill/confirm',
+            'POST /service/work-orders/:id/bill/collect',
+            'POST /service/work-orders/:id/bill/void',
             'POST /service/objects',
         ]);
     });

@@ -18,6 +18,11 @@ jest.mock('@/lib/api', () => ({
         startServiceWorkOrder: jest.fn(),
         issueServiceSpares: jest.fn(),
         returnServiceSpares: jest.fn(),
+        estimateServiceBill: jest.fn(),
+        confirmServiceBill: jest.fn(),
+        collectServiceBill: jest.fn(),
+        voidServiceBill: jest.fn(),
+        getPaymentMethods: jest.fn(),
     },
 }));
 
@@ -33,6 +38,11 @@ const { api } = jest.requireMock('@/lib/api') as {
         startServiceWorkOrder: jest.Mock;
         issueServiceSpares: jest.Mock;
         returnServiceSpares: jest.Mock;
+        estimateServiceBill: jest.Mock;
+        confirmServiceBill: jest.Mock;
+        collectServiceBill: jest.Mock;
+        voidServiceBill: jest.Mock;
+        getPaymentMethods: jest.Mock;
     };
 };
 
@@ -41,6 +51,7 @@ describe('ServiceJobDetailPage', () => {
         jest.clearAllMocks();
         api.getEmployees.mockResolvedValue([]);
         api.getServiceSymptoms.mockResolvedValue([]);
+        api.getPaymentMethods.mockResolvedValue([]);
         api.getServiceWorkOrder.mockResolvedValue({
             id: 'wo-1',
             work_order_number: 'WO-00001',
@@ -85,5 +96,20 @@ describe('ServiceJobDetailPage', () => {
         render(<ServiceJobDetailPage />);
         await waitFor(() => expect(screen.getByRole('button', { name: 'Issue spare' })).toBeInTheDocument());
         expect(screen.getByText('Spares')).toBeInTheDocument();
+    });
+
+    it('shows Estimate bill on an in-progress job', async () => {
+        api.getServiceWorkOrder.mockResolvedValue({
+            id: 'wo-1',
+            work_order_number: 'WO-00001',
+            status: 'IN_PROGRESS',
+            diagnosed_at: '2026-12-14T10:00:00.000Z',
+            photos: [],
+            bills: [],
+            spareIssues: [],
+            customerObject: { serial_number: 'SN-100', customer: { name: 'Rahim' } },
+        });
+        render(<ServiceJobDetailPage />);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Estimate bill' })).toBeInTheDocument());
     });
 });
