@@ -245,6 +245,10 @@ describe('route authorization by role', () => {
             'POST /service/work-orders/:id/assign',
             'POST /service/work-orders/:id/start',
             'POST /service/work-orders/:id/cancel',
+            'POST /service/work-orders/:id/diagnose',
+            'POST /service/work-orders/:id/ack',
+            'POST /service/work-orders/:id/photos',
+            'GET /service/symptoms',
             'GET /service/objects',
             'GET /service/objects/lookup',
             'GET /service/objects/:id',
@@ -255,6 +259,9 @@ describe('route authorization by role', () => {
             'GET /service/work-orders',
             'GET /service/work-orders/:id',
             'POST /service/work-orders/:id/start',
+            'POST /service/work-orders/:id/diagnose',
+            'POST /service/work-orders/:id/ack',
+            'POST /service/work-orders/:id/photos',
             'GET /service/objects',
         ]);
         cannotReach('a Service Technician', template('service_technician'), [

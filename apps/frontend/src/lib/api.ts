@@ -8445,6 +8445,21 @@ export const api = {
     lookupServiceObject: (serial: string) =>
         fetchWithAuth(`/service/objects/lookup?serial=${encodeURIComponent(serial)}`),
     getServiceObject: (id: string) => fetchWithAuth(`/service/objects/${id}`),
+    getServiceSymptoms: () => fetchWithAuth('/service/symptoms'),
+    diagnoseServiceWorkOrder: (id: string, data: { symptomId: string; physicalDamage: boolean; soldAt?: string }) =>
+        fetchWithAuth(`/service/work-orders/${id}/diagnose`, {
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    uploadServicePhoto: (id: string, data: FormData) =>
+        fetchWithAuth(`/service/work-orders/${id}/photos`, { method: 'POST', body: data }),
+    ackServiceWorkOrder: (id: string, data: { otp?: string } | FormData = {}) =>
+        fetchWithAuth(`/service/work-orders/${id}/ack`, {
+            method: 'POST',
+            body: data instanceof FormData ? data : JSON.stringify(data),
+            headers: data instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
+        }),
 };
 
 /**

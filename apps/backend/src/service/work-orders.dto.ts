@@ -2,6 +2,10 @@ import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsDateString, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { IsStoreIdOrAll } from '../common/store-id-or-all.validator';
 
+function toBoolean(value: unknown): boolean {
+    return value === true || value === 'true' || value === '1';
+}
+
 export class AssignWorkOrderDto {
     @IsUUID()
     technicianEmployeeId: string;
@@ -16,6 +20,31 @@ export class CancelWorkOrderDto {
     @IsString()
     @MaxLength(2000)
     note?: string;
+}
+
+export class DiagnoseWorkOrderDto {
+    @IsUUID()
+    symptomId: string;
+
+    @Transform(({ value }) => toBoolean(value))
+    @IsBoolean()
+    physicalDamage: boolean;
+
+    @IsOptional()
+    @IsDateString()
+    soldAt?: string;
+
+    /** Ignored. Server computes warranty_mode. */
+    @IsOptional()
+    @IsString()
+    warrantyMode?: string;
+}
+
+export class AckWorkOrderDto {
+    @IsOptional()
+    @IsString()
+    @MaxLength(12)
+    otp?: string;
 }
 
 export class ListWorkOrdersQueryDto {

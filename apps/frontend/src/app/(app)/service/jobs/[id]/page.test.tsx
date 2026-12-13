@@ -11,21 +11,37 @@ jest.mock('@/lib/api', () => ({
         getServiceWorkOrder: jest.fn(),
         getEmployees: jest.fn(),
         assignServiceWorkOrder: jest.fn(),
+        getServiceSymptoms: jest.fn(),
+        diagnoseServiceWorkOrder: jest.fn(),
+        uploadServicePhoto: jest.fn(),
+        ackServiceWorkOrder: jest.fn(),
+        startServiceWorkOrder: jest.fn(),
     },
 }));
 
 const { api } = jest.requireMock('@/lib/api') as {
-    api: { getServiceWorkOrder: jest.Mock; getEmployees: jest.Mock; assignServiceWorkOrder: jest.Mock };
+    api: {
+        getServiceWorkOrder: jest.Mock;
+        getEmployees: jest.Mock;
+        assignServiceWorkOrder: jest.Mock;
+        getServiceSymptoms: jest.Mock;
+        diagnoseServiceWorkOrder: jest.Mock;
+        uploadServicePhoto: jest.Mock;
+        ackServiceWorkOrder: jest.Mock;
+        startServiceWorkOrder: jest.Mock;
+    };
 };
 
 describe('ServiceJobDetailPage', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         api.getEmployees.mockResolvedValue([]);
+        api.getServiceSymptoms.mockResolvedValue([]);
         api.getServiceWorkOrder.mockResolvedValue({
             id: 'wo-1',
             work_order_number: 'WO-00001',
             status: 'OPEN',
+            photos: [],
             customerObject: { serial_number: 'SN-100', customer: { name: 'Rahim' } },
         });
     });
@@ -35,5 +51,19 @@ describe('ServiceJobDetailPage', () => {
         await waitFor(() => expect(screen.getByRole('heading', { name: 'WO-00001' })).toBeInTheDocument());
         expect(screen.getByRole('button', { name: 'Assign' })).toBeInTheDocument();
         expect(screen.getByText(/SN-100/)).toBeInTheDocument();
+    });
+
+    it('shows Diagnose and a missing diagnosis photo slot on an in-progress job', async () => {
+        api.getServiceWorkOrder.mockResolvedValue({
+            id: 'wo-1',
+            work_order_number: 'WO-00001',
+            status: 'IN_PROGRESS',
+            photos: [],
+            customerObject: { serial_number: 'SN-100', customer: { name: 'Rahim' } },
+        });
+        render(<ServiceJobDetailPage />);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Diagnose' })).toBeInTheDocument());
+        expect(screen.getByText('Diagnosis')).toBeInTheDocument();
+        expect(screen.getAllByText('Missing').length).toBeGreaterThan(0);
     });
 });

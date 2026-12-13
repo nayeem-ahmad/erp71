@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { createHash, randomInt } from 'crypto';
 import { StorePermission } from '@erp71/shared-types';
 import { DatabaseService } from '../database/database.service';
 import { TenantContext } from '../database/tenant.decorator';
@@ -8,7 +9,15 @@ import { SmsService } from '../sms/sms.service';
 import { serviceBadRequest, serviceForbidden, serviceNotFound } from './service-errors';
 import { assertTransition } from './service-transitions';
 import { hasPermissionAtStore, isServiceTechOnly } from './service-access';
-import { AssignWorkOrderDto, CancelWorkOrderDto, ListWorkOrdersQueryDto } from './work-orders.dto';
+import { computeWarrantyMode } from './service-warranty';
+import { PhotosService } from './photos.service';
+import {
+    AckWorkOrderDto,
+    AssignWorkOrderDto,
+    CancelWorkOrderDto,
+    DiagnoseWorkOrderDto,
+    ListWorkOrdersQueryDto,
+} from './work-orders.dto';
 
 export interface ServiceHubSummary {
     open: number;
@@ -42,6 +51,7 @@ export class WorkOrdersService {
     constructor(
         private readonly db: DatabaseService,
         @Optional() private readonly sms?: SmsService,
+        @Optional() private readonly photos?: PhotosService,
     ) {}
 
     async findAll(ctx: TenantContext, query: ListWorkOrdersQueryDto, storeId?: string) {
@@ -251,6 +261,132 @@ export class WorkOrdersService {
             }).catch(() => undefined);
         }
         return updated;
+    }
+
+    async diagnose(ctx: TenantContext, id: string, dto: DiagnoseWorkOrderDto) {
+        const wo = await this.db.serviceWorkOrder.findFirst({
+            where: { id, tenant_id: ctx.tenantId },
+            include: {
+                customerObject: { include: { product: true } },
+            },
+        });
+        if (!wo) serviceNotFound('WORK_ORDER_NOT_FOUND', 'Work order was not found.');
+        assertTransition(wo.status as 'IN_PROGRESS', 'diagnose');
+
+        const spareCount = await this.db.serviceSpareIssue.count({
+            where: { tenant_id: ctx.tenantId, work_order_id: wo.id },
+        });
+        if (spareCount > 0) {
+            serviceBadRequest('SPARE_ALREADY_ISSUED', 'Warranty cannot be re-diagnosed after a spare has been issued.');
+        }
+
+        let soldAt = wo.customerObject?.sold_at ?? null;
+        if (dto.soldAt) {
+            soldAt = new Date(dto.soldAt);
+            await this.db.customerObject.update({
+                where: { id: wo.customer_object_id },
+                data: { sold_at: soldAt, warranty_source: wo.customerObject?.sold_at ? undefined : 'REGISTRATION' },
+            });
+        }
+
+        const warrantyMode = computeWarrantyMode({
+            soldAt,
+            warrantyEnabled: wo.customerObject?.product?.warranty_enabled,
+            warrantyDurationDays: wo.customerObject?.product?.warranty_duration_days,
+            physicalDamage: dto.physicalDamage,
+        });
+
+        return this.db.serviceWorkOrder.update({
+            where: { id: wo.id },
+            data: {
+                symptom_id: dto.symptomId,
+                physical_damage: dto.physicalDamage,
+                warranty_mode: warrantyMode,
+                diagnosed_at: new Date(),
+            },
+            include: WO_INCLUDE,
+        });
+    }
+
+    async ack(
+        ctx: TenantContext,
+        id: string,
+        dto: AckWorkOrderDto,
+        file?: { buffer: Buffer; originalname?: string; mimetype?: string },
+    ) {
+        const wo = await this.db.serviceWorkOrder.findFirst({
+            where: { id, tenant_id: ctx.tenantId },
+            include: {
+                complaint: { include: { customer: { select: { phone: true } } } },
+                customerObject: { include: { customer: { select: { phone: true } } } },
+            },
+        });
+        if (!wo) serviceNotFound('WORK_ORDER_NOT_FOUND', 'Work order was not found.');
+        assertTransition(wo.status as 'IN_PROGRESS', 'ackDelivery');
+
+        if (file?.buffer?.byteLength && this.photos) {
+            await this.photos.create(ctx, wo.id, { step: 'DELIVERY_SIGN', captureSource: 'CAMERA' }, file);
+            return this.db.serviceWorkOrder.update({
+                where: { id: wo.id },
+                data: { acked_at: new Date() },
+                include: WO_INCLUDE,
+            });
+        }
+
+        if (dto.otp) {
+            if (!wo.delivery_otp_hash || !wo.delivery_otp_expires_at) {
+                serviceBadRequest('OTP_INVALID', 'No delivery code is pending.');
+            }
+            if (wo.delivery_otp_expires_at.getTime() < Date.now()) {
+                serviceBadRequest('OTP_EXPIRED', 'That delivery code has expired. Send a new one.');
+            }
+            if (wo.delivery_otp_attempts >= 5) {
+                serviceBadRequest('OTP_EXPIRED', 'Too many attempts. Send a new delivery code.');
+            }
+            const incoming = createHash('sha256').update(`${ctx.tenantId}:${wo.id}:${dto.otp.trim()}`).digest('hex');
+            if (incoming !== wo.delivery_otp_hash) {
+                await this.db.serviceWorkOrder.update({
+                    where: { id: wo.id },
+                    data: { delivery_otp_attempts: wo.delivery_otp_attempts + 1 },
+                });
+                serviceBadRequest('OTP_INVALID', 'That delivery code is not correct.');
+            }
+            return this.db.serviceWorkOrder.update({
+                where: { id: wo.id },
+                data: {
+                    acked_at: new Date(),
+                    delivery_otp_hash: null,
+                    delivery_otp_expires_at: null,
+                },
+                include: WO_INCLUDE,
+            });
+        }
+
+        const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+        const hash = createHash('sha256').update(`${ctx.tenantId}:${wo.id}:${code}`).digest('hex');
+        const expires = new Date(Date.now() + 10 * 60_000);
+        const updated = await this.db.serviceWorkOrder.update({
+            where: { id: wo.id },
+            data: {
+                delivery_otp_hash: hash,
+                delivery_otp_expires_at: expires,
+                delivery_otp_attempts: 0,
+            },
+            include: WO_INCLUDE,
+        });
+        const phone = wo.complaint?.customer?.phone || wo.customerObject?.customer?.phone;
+        if (phone && this.sms) {
+            try {
+                await this.sms.sendSms(
+                    phone,
+                    `ERP71: delivery code for ${wo.work_order_number} is ${code}. Valid 10 minutes.`,
+                    { tenantId: ctx.tenantId, purpose: 'Service delivery OTP' },
+                );
+            } catch {
+                // best-effort: code is already stored
+            }
+        }
+        return { ...updated, otpSent: Boolean(phone) };
     }
 
     private async requireWo(ctx: TenantContext, id: string) {

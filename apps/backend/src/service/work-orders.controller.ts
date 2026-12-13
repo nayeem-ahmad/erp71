@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { StorePermission } from '@erp71/shared-types';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantInterceptor } from '../database/tenant.interceptor';
@@ -12,7 +13,13 @@ import { RequireAnyStorePermission } from '../auth/store-permission.decorator';
 import { BranchScopeService } from '../database/branch-scope.service';
 import { SERVICE_ANY, SERVICE_READ, SERVICE_TECH } from '../auth/permission-sets';
 import { WorkOrdersService } from './work-orders.service';
-import { AssignWorkOrderDto, CancelWorkOrderDto, ListWorkOrdersQueryDto } from './work-orders.dto';
+import {
+    AckWorkOrderDto,
+    AssignWorkOrderDto,
+    CancelWorkOrderDto,
+    DiagnoseWorkOrderDto,
+    ListWorkOrdersQueryDto,
+} from './work-orders.dto';
 
 @Controller('service/work-orders')
 @UseGuards(JwtAuthGuard, StorePermissionGuard, SubscriptionAccessGuard, PlatformFeatureGuard)
@@ -73,5 +80,27 @@ export class WorkOrdersController {
         @Body() dto: CancelWorkOrderDto,
     ) {
         return this.workOrders.cancel(tenant, id, dto);
+    }
+
+    @RequireAnyStorePermission(...SERVICE_TECH, StorePermission.ASSIGN_SERVICE_JOB)
+    @Post(':id/diagnose')
+    diagnose(
+        @Tenant() tenant: TenantContext,
+        @Param('id') id: string,
+        @Body() dto: DiagnoseWorkOrderDto,
+    ) {
+        return this.workOrders.diagnose(tenant, id, dto);
+    }
+
+    @RequireAnyStorePermission(...SERVICE_TECH, StorePermission.ASSIGN_SERVICE_JOB)
+    @Post(':id/ack')
+    @UseInterceptors(FileInterceptor('file'))
+    ack(
+        @Tenant() tenant: TenantContext,
+        @Param('id') id: string,
+        @Body() dto: AckWorkOrderDto,
+        @UploadedFile() file?: { buffer: Buffer; originalname?: string; mimetype?: string },
+    ) {
+        return this.workOrders.ack(tenant, id, dto, file);
     }
 }
