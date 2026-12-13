@@ -118,6 +118,8 @@ Track all work here. Check off items as they're completed. Add new items as they
 ---
 
 ## HIGH PRIORITY — Ship within first 2 weeks of launch
+- [ ] **Board Add-tasks Labels → “No label” is a silent no-op.** Landed in #1131. The chip sends `labelIds=none`; `buildTaskListWhere` keeps only UUIDs, so the list stays unfiltered. Drop the option (Tasks list does) or teach the API `none` like sprint/story. Also: Status=Done with Hide done still on ANDs to empty; `getMe` reloads the list with a loading flash even when Me is unused. Review on #1131. Added 2026-12-13.
+
 ### Shop's own email server (SMTP) — LANDED 2026-11-19, follow-ups below
 - [ ] **Decide whether mail sent through a shop's own server should still cost email credits.** Shipped as free (no `credits.consume` call when the shop's server carries the message), on the reasoning that the shop pays its own provider. If email credits are a revenue line rather than a cost pass-through, this is a hole: any shop that sends campaigns can switch to Gmail and stop buying credits. One line in `EmailService.send` either way.
 - [ ] **Platform admin cannot see whether a tenant uses its own mail server.** Admin › Tenants › Messaging identity still shows only the admin-set identity; the tenant's `TenantSmtpServer` row (on/off, host, last error) is invisible there, so a support call about missing receipts starts blind. The admin test-email response now says `sender: 'tenant-server'` when it applies, but the card itself does not render it.
@@ -1861,6 +1863,7 @@ A CRM-first tenant landed on `RetailDashboard` — sales, stock, top products �
 ---
 
 ## ROADMAP — Post-launch features
+- [ ] **Service Operations v1 (White Goods home service).** Spec landed on `dev` in #1136 (`docs/superpowers/specs/2026-12-14-service-operations-v1-design.md`). Awaiting human approval. Do not write plans or product code until then. Review on #1136: lock VOID/AR unwind, credit-only `service_invoice` rules, `SERVICE_ISSUE_RETURN` as REVALUE, Jobs `MobileAccess` + platform feature guards, warranty bill auto-estimate, and CCT `SERVICE_INVOICE` before a foundation PR. Added 2026-12-13.
 - [ ] **ERP71 Shop (customer app)** — spec `docs/superpowers/specs/2026-12-09-storefront-shopper-app-design.md`. Remaining after v1: wallets via Custom Tab, push, Bangla, password, store listing. Catalog is a 2-column photo grid (2026-12-10); a list-view toggle is still later.
 - [ ] **Sign71 neighbor (DocuSeal at `sign.erp71.com`).** Spec: `docs/superpowers/specs/2026-12-06-sign71-neighbor-design.md`. Plan: `docs/superpowers/plans/2026-12-06-sign71-neighbor.md`. Own repo `/opt/sign71`, Caddy neighbors, Tools → Sign opens the URL. Invite-only one-org desk; no SSO/API/embed in v1. Added 2026-12-06. Container and DB are up; public DNS `sign.erp71.com` A → `66.116.236.127` is still required before first admin and the envelope smoke.
 - [ ] **Sprint detail: saved named views, task type, and blocked/dependencies.** Added 2026-11-14 with the sprint filter row. The filters live in the URL, which is enough to share a view; a named view needs somewhere to store the name (localStorage is per browser, a shared view needs a table — no schema change was made). Task type was skipped because `ProjectTask` has no type; `ProjectType` belongs to the project. Blocked / dependencies was skipped because there is no dependency relation.
@@ -2299,7 +2302,9 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
-- [x] **Board Add tasks picker: seven filters and extra columns** — `AddBoardTasksModal` keeps search and Hide done (on by default) on one row, then wrapping FilterBar chips for Project, Assignee, Status, Sprint, Priority, Labels, and User story (only after one project is picked). Queries go through `taskListParams` (`hideDone`, assignees, status, sprint, priority, labels, story). Each row shows status, assignee, priority, sprint, due date, labels, and project. Modal `xl`. Tests 19/19. — done 2026-12-10
+- [x] **Service Operations v1 design spec** — tenant `service` module (complaint → WO → spare issue → photos → credit-then-collect bill). Spec `docs/superpowers/specs/2026-12-14-service-operations-v1-design.md`. PR #1136 merged to `dev` as `9dd3c81b1`. Not released to `main`. Awaiting human approval before plans. — done 2026-12-13
+
+- [x] **Board Add tasks picker: seven filters and extra columns** — `AddBoardTasksModal` keeps search and Hide done (on by default) on one row, then wrapping FilterBar chips for Project, Assignee, Status, Sprint, Priority, Labels, and User story (only after one project is picked). Queries go through `taskListParams` (`hideDone`, assignees, status, sprint, priority, labels, story). Each row shows status, assignee, priority, sprint, due date, labels, and project. Modal `xl`. Tests 19/19. Merged to `dev` as PR #1131 (`a344a7fcd`). Labels “No label” follow-up still open. — done 2026-12-13 / 2026-12-10
 
 - [x] **Tasks bulk edit: add selected tasks to boards** — Edit on a multi-select of Tasks (and the board's Edit) offers "Add to boards"; `bulk-update` takes `addBoardIds` in the same request. Already-on-board is a no-op. — done 2026-12-10
 
