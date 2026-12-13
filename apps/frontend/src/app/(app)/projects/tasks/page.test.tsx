@@ -502,8 +502,30 @@ describe('Tasks page', () => {
             expect(screen.getByText('PRJ-0001-14')).toBeInTheDocument();
             expect(screen.getByRole('columnheader', { name: /user story/i })).toBeInTheDocument();
             expect(screen.getByText('Take a bKash payment')).toBeInTheDocument();
+            expect(screen.getByRole('columnheader', { name: /^description$/i })).toBeInTheDocument();
             expect(screen.getByRole('columnheader', { name: /estimated/i })).toBeInTheDocument();
             expect(screen.getByRole('columnheader', { name: /^logged$/i })).toBeInTheDocument();
+        });
+
+        it('lists the description as plain text, not markdown', async () => {
+            getProjectTasks.mockResolvedValue({
+                items: [
+                    task({
+                        description:
+                            'Needs an **idempotency** key.\n\n![shot](https://cdn/x.png)',
+                    }),
+                ],
+                total: 1,
+                page: 1,
+                limit: 25,
+                pages: 1,
+            });
+            render(<TasksPage />);
+            await screen.findByText('Wire the meter');
+
+            expect(screen.getByText('Needs an idempotency key.')).toBeInTheDocument();
+            expect(screen.queryByText(/\*\*idempotency\*\*/)).not.toBeInTheDocument();
+            expect(screen.queryByText(/cdn\/x\.png/)).not.toBeInTheDocument();
         });
 
         it('offers every named board column in the status filter, not only the three categories', async () => {
@@ -1076,8 +1098,8 @@ describe('Tasks page new-task assignee', () => {
     });
 });
 
-describe('Tasks page remaining trend', () => {
-    it('draws the shape beside the figure when the server sends one', async () => {
+describe('Tasks page remaining hours', () => {
+    it('shows the figure with no trend chart', async () => {
         getProjectTasks.mockResolvedValue({
             items: [task({ remaining_hours: '5', remaining_trend: [16, 12, 9, 5] })],
             total: 1,
@@ -1086,22 +1108,14 @@ describe('Tasks page remaining trend', () => {
             pages: 1,
         });
         render(<TasksPage />);
-
-        const trend = await screen.findByTestId('remaining-trend');
-        const figure = trend.previousElementSibling as HTMLElement;
-        expect(figure).toHaveTextContent('5h');
-        expect(figure).toHaveClass('shrink-0', 'whitespace-nowrap');
-        expect(screen.getByRole('columnheader', { name: /remaining/i })).toHaveStyle({
-            width: '180px',
-            minWidth: '180px',
-        });
-    });
-
-    // One reading has no shape; the column shows the figure alone.
-    it('draws nothing for a task with no trend', async () => {
-        render(<TasksPage />);
         await screen.findByText('Wire the meter');
 
+        const cell = document.querySelector('tbody [data-column-id="remaining"]');
+        expect(cell).toHaveTextContent('5h');
         expect(screen.queryByTestId('remaining-trend')).not.toBeInTheDocument();
+        expect(cell?.querySelector('svg')).toBeNull();
+        expect(screen.getByRole('columnheader', { name: /remaining/i })).not.toHaveStyle({
+            width: '180px',
+        });
     });
 });

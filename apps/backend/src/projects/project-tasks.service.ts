@@ -84,6 +84,7 @@ const TASK_FILTERABLE: FilterableMap<Prisma.ProjectTaskWhereInput> = {
 const TASK_SORTABLE: SortableMap = {
     key: (dir) => [{ project: { code: dir } }, { reference: dir }],
     title: (dir) => ({ title: dir }),
+    description: (dir) => ({ description: dir }),
     story: (dir) => ({ userStory: { title: dir } }),
     project: (dir) => ({ project: { code: dir } }),
     status: (dir) => ({ status: { name: dir } }),
