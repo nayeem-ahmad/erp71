@@ -2,11 +2,29 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ModalShell, { ModalHeader, ModalFooter } from '@/components/ModalShell';
-import { Button, Checkbox, Field, Input, Select } from '@/components/ui';
+import FilterBar, { type ResolvedListFilter } from '@/components/data-table/FilterBar';
+import { Button, Checkbox, Field, Input, StatusBadge, type StatusBadgeTone } from '@/components/ui';
 import { api } from '@/lib/api';
+import { formatCalendarDate } from '@/lib/format';
 import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
-import { projectLabelOf, type BoardProject } from './board-tasks';
+import {
+    PRIORITIES,
+    STATUS_CATEGORIES,
+    labelClass,
+    labelsOf,
+    projectLabelOf,
+    type BoardProject,
+    type BoardSprint,
+    type BoardTask,
+    type ProjectLabel,
+} from './board-tasks';
+import { assigneeLabelOf } from './task-assignee';
+import {
+    EMPTY_TASK_FILTERS,
+    taskListParams,
+    type TaskFilterState,
+} from './work-list-filters';
 
 interface PickerProject {
     id: string;
@@ -14,11 +32,22 @@ interface PickerProject {
     name: string;
 }
 
-interface PickerTask {
-    id: string;
-    title: string;
-    project?: BoardProject | null;
+interface PickerAssignee {
+    key: string;
+    name?: string;
+    label?: string;
 }
+
+interface PickerStory {
+    id: string;
+    code: string;
+    title: string;
+}
+
+type PickerTask = Pick<
+    BoardTask,
+    'id' | 'title' | 'priority' | 'due_date' | 'project' | 'status' | 'assignee' | 'assigneeEmployee' | 'sprint' | 'labels'
+>;
 
 interface AddBoardTasksModalProps {
     boardId: string;
@@ -46,6 +75,30 @@ interface AddBoardTasksModalProps {
  */
 const PAGE_SIZE = 200;
 
+function rowsOf<T>(res: unknown): T[] {
+    if (Array.isArray(res)) return res as T[];
+    if (res && typeof res === 'object' && Array.isArray((res as { items?: unknown }).items)) {
+        return (res as { items: T[] }).items;
+    }
+    return [];
+}
+
+/** The Tasks list's query builder, without the counts this picker never draws. */
+function pickerParams(
+    filters: TaskFilterState,
+    search: string,
+    userId: string | null,
+): Record<string, string | undefined> {
+    const { counts: _counts, ...params } = taskListParams({ ...filters, search }, userId);
+    return params;
+}
+
+function statusTone(category: string | undefined): StatusBadgeTone {
+    if (category === 'DONE') return 'success';
+    if (category === 'IN_PROGRESS') return 'info';
+    return 'neutral';
+}
+
 /** Cross-project task picker used to add existing tasks to a board. */
 export default function AddBoardTasksModal({
     boardId,
@@ -54,13 +107,26 @@ export default function AddBoardTasksModal({
     onClose,
     onAdded,
 }: AddBoardTasksModalProps) {
-    const { t, fmt } = useI18n();
+    const { t, fmt, locale } = useI18n();
     const m = t.projects.boards;
+    const f = t.projects.board.filters;
 
-    const [projects, setProjects] = useState<PickerProject[]>([]);
-    const [projectId, setProjectId] = useState(defaultProjectId);
+    const [filters, setFilters] = useState<TaskFilterState>(() => ({
+        ...EMPTY_TASK_FILTERS,
+        // Anyone, not the Tasks page's "me" — this picker is for filling a board,
+        // and defaulting to the viewer's own tasks would hide most of the offer.
+        assignees: [],
+        hideDone: true,
+        projectIds: defaultProjectId ? [defaultProjectId] : [],
+    }));
     const [search, setSearch] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [userId, setUserId] = useState<string | null>(null);
+    const [projects, setProjects] = useState<PickerProject[]>([]);
+    const [assignees, setAssignees] = useState<PickerAssignee[]>([]);
+    const [sprints, setSprints] = useState<BoardSprint[]>([]);
+    const [labels, setLabels] = useState<ProjectLabel[]>([]);
+    const [stories, setStories] = useState<PickerStory[]>([]);
     const [tasks, setTasks] = useState<PickerTask[]>([]);
     const [total, setTotal] = useState(0);
     const [page, setPage] = useState(1);
@@ -70,12 +136,54 @@ export default function AddBoardTasksModal({
     const [submitting, setSubmitting] = useState(false);
 
     const onBoard = useMemo(() => new Set(onBoardTaskIds ?? []), [onBoardTaskIds]);
+    const storyProjectId = filters.projectIds.length === 1 ? filters.projectIds[0] : '';
+
+    const patchFilters = useCallback((partial: Partial<TaskFilterState>) => {
+        setFilters((prev) => {
+            const next = { ...prev, ...partial };
+            // Stories belong to one project. Leaving a pick behind after the
+            // project chip changes would filter against a story that is not there.
+            if ('projectIds' in partial) {
+                const ids = partial.projectIds ?? [];
+                if (ids.length !== 1 || ids[0] !== prev.projectIds[0]) next.storyIds = [];
+            }
+            return next;
+        });
+    }, []);
 
     useEffect(() => {
         api.getProjects({ limit: 100 })
-            .then((res) => setProjects((res?.items ?? []) as PickerProject[]))
+            .then((res) => setProjects(rowsOf<PickerProject>(res)))
             .catch(() => setProjects([]));
+        api.getProjectTaskAssignees()
+            .then((res) => setAssignees(rowsOf<PickerAssignee>(res)))
+            .catch(() => setAssignees([]));
+        api.getSprints()
+            .then((res) => setSprints(rowsOf<BoardSprint>(res)))
+            .catch(() => setSprints([]));
+        api.getProjectLabels()
+            .then((res) => setLabels(rowsOf<ProjectLabel>(res)))
+            .catch(() => setLabels([]));
+        api.getMe()
+            .then((me: { id?: string } | null) => setUserId(typeof me?.id === 'string' ? me.id : null))
+            .catch(() => setUserId(null));
     }, []);
+
+    useEffect(() => {
+        setStories([]);
+        if (!storyProjectId) return;
+        let live = true;
+        api.getProjectStories({ projectId: storyProjectId })
+            .then((res) => {
+                if (live) setStories(rowsOf<PickerStory>(res));
+            })
+            .catch(() => {
+                if (live) setStories([]);
+            });
+        return () => {
+            live = false;
+        };
+    }, [storyProjectId]);
 
     // Debounced like the workspace-wide tasks list (projects/tasks/page.tsx) — a
     // fetch per keystroke would hammer the endpoint for no benefit.
@@ -88,18 +196,22 @@ export default function AddBoardTasksModal({
     // lands after a narrower one would otherwise overwrite it with stale rows.
     const requestId = useRef(0);
 
+    const listQuery = useCallback(
+        (nextPage: number) => ({
+            ...pickerParams(filters, debouncedSearch, userId),
+            page: nextPage,
+            limit: PAGE_SIZE,
+        }),
+        [filters, debouncedSearch, userId],
+    );
+
     const load = useCallback(
         async (nextPage: number, append: boolean) => {
             const seq = ++requestId.current;
             if (append) setLoadingMore(true);
             else setLoading(true);
             try {
-                const res = await api.getProjectTasks({
-                    search: debouncedSearch || undefined,
-                    projectId: projectId || undefined,
-                    page: nextPage,
-                    limit: PAGE_SIZE,
-                });
+                const res = await api.getProjectTasks(listQuery(nextPage));
                 if (seq !== requestId.current) return;
                 const items = (res?.items ?? []) as PickerTask[];
                 setTasks((prev) => (append ? [...prev, ...items] : items));
@@ -120,7 +232,7 @@ export default function AddBoardTasksModal({
                 }
             }
         },
-        [debouncedSearch, projectId],
+        [listQuery],
     );
 
     // Back to page one whenever the filter changes; `load`'s identity changes
@@ -202,12 +314,7 @@ export default function AddBoardTasksModal({
 
             while (loaded < expected) {
                 nextPage += 1;
-                const res = await api.getProjectTasks({
-                    search: debouncedSearch || undefined,
-                    projectId: projectId || undefined,
-                    page: nextPage,
-                    limit: PAGE_SIZE,
-                });
+                const res = await api.getProjectTasks(listQuery(nextPage));
                 if (seq !== requestId.current) return;
 
                 const items = (res?.items ?? []) as PickerTask[];
@@ -227,7 +334,7 @@ export default function AddBoardTasksModal({
         } finally {
             if (seq === requestId.current) setLoadingMore(false);
         }
-    }, [debouncedSearch, projectId, page, tasks.length, total]);
+    }, [listQuery, page, tasks.length, total]);
 
     const submit = async () => {
         if (selected.size === 0) return;
@@ -244,33 +351,149 @@ export default function AddBoardTasksModal({
         }
     };
 
+    const listFilters = useMemo<ResolvedListFilter[]>(() => {
+        const chips: ResolvedListFilter[] = [
+            {
+                id: 'project',
+                type: 'multi-select',
+                label: f.project,
+                options: projects.map((project) => ({
+                    value: project.id,
+                    label: `${project.code} · ${project.name}`,
+                })),
+                value: filters.projectIds,
+                onChange: (projectIds) => patchFilters({ projectIds }),
+            },
+            {
+                id: 'assignee',
+                type: 'multi-select',
+                label: f.assignee,
+                options: [
+                    { value: 'me', label: f.me },
+                    ...assignees.map((person) => ({
+                        value: person.key,
+                        label: person.name || person.label || person.key,
+                    })),
+                    { value: 'unassigned', label: f.unassigned },
+                ],
+                value: filters.assignees,
+                onChange: (next) => patchFilters({ assignees: next }),
+            },
+            {
+                id: 'status',
+                type: 'multi-select',
+                label: f.status,
+                options: STATUS_CATEGORIES.map((category) => ({
+                    value: category,
+                    label: t.projects.statusCategory[category],
+                })),
+                value: filters.statusCategories,
+                onChange: (statusCategories) => patchFilters({ statusCategories }),
+            },
+            {
+                id: 'sprint',
+                type: 'multi-select',
+                label: f.sprint,
+                options: [
+                    { value: 'none', label: f.noSprint },
+                    ...sprints.map((sprint) => ({
+                        value: sprint.id,
+                        label:
+                            sprint.status === 'ACTIVE'
+                                ? f.sprintActive.replace('{name}', sprint.name)
+                                : sprint.name,
+                    })),
+                ],
+                value: filters.sprintIds,
+                onChange: (sprintIds) => patchFilters({ sprintIds }),
+            },
+            {
+                id: 'priority',
+                type: 'multi-select',
+                label: f.priority,
+                options: PRIORITIES.map((value) => ({
+                    value,
+                    label: t.projects.priority[value],
+                })),
+                value: filters.priorities,
+                onChange: (priorities) => patchFilters({ priorities }),
+            },
+            {
+                id: 'labels',
+                type: 'multi-select',
+                label: f.label,
+                options: [
+                    { value: 'none', label: f.noLabel },
+                    ...labels.map((label) => ({ value: label.id, label: label.name })),
+                ],
+                value: filters.labelIds,
+                onChange: (labelIds) => patchFilters({ labelIds }),
+            },
+        ];
+        if (storyProjectId) {
+            chips.push({
+                id: 'story',
+                type: 'multi-select',
+                label: f.story,
+                options: [
+                    { value: 'none', label: f.noStory },
+                    ...stories.map((story) => ({
+                        value: story.id,
+                        label: `${story.code} · ${story.title}`,
+                    })),
+                ],
+                value: filters.storyIds,
+                onChange: (storyIds) => patchFilters({ storyIds }),
+            });
+        }
+        return chips;
+    }, [
+        assignees,
+        f,
+        filters.assignees,
+        filters.labelIds,
+        filters.priorities,
+        filters.projectIds,
+        filters.sprintIds,
+        filters.statusCategories,
+        filters.storyIds,
+        labels,
+        patchFilters,
+        projects,
+        sprints,
+        stories,
+        storyProjectId,
+        t.projects.priority,
+        t.projects.statusCategory,
+    ]);
+
     return (
-        <ModalShell size="lg" onBackdropClick={onClose}>
+        <ModalShell size="xl" onBackdropClick={onClose}>
             <ModalHeader title={m.addTasksTitle} onClose={onClose} />
-            <div className="space-y-4 p-3 md:p-4">
-                <div className="flex flex-col gap-2 md:flex-row md:items-end">
-                    <Field label={m.searchTasks} htmlFor="board-task-search" className="flex-1">
+            <div className="space-y-3 p-3 md:p-4">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <Field label={m.searchTasks} htmlFor="board-task-search" className="min-w-0 flex-1">
                         <Input
                             id="board-task-search"
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                         />
                     </Field>
-                    <Field label={t.projects.fields.project} htmlFor="board-task-project" className="md:w-52">
-                        <Select
-                            id="board-task-project"
-                            value={projectId}
-                            onChange={(event) => setProjectId(event.target.value)}
-                        >
-                            <option value="">{m.allProjects}</option>
-                            {projects.map((project) => (
-                                <option key={project.id} value={project.id}>
-                                    {project.code} · {project.name}
-                                </option>
-                            ))}
-                        </Select>
-                    </Field>
+                    {/*
+                      Hide done sits outside FilterBar on purpose. It is on by
+                      default, and a FilterBar toggle that starts pressed would
+                      keep "Clear all" lit and steal the selection's Clear all.
+                    */}
+                    <label className="flex min-h-touch shrink-0 items-center gap-2 sm:pb-0.5">
+                        <Checkbox
+                            checked={filters.hideDone}
+                            onChange={(event) => patchFilters({ hideDone: event.target.checked })}
+                        />
+                        <span className="whitespace-nowrap text-sm text-gray-700">{f.hideDone}</span>
+                    </label>
                 </div>
+
+                <FilterBar filters={listFilters} compact={false} layout="wrap" />
 
                 {loading ? (
                     <p className="text-sm text-gray-500">{t.common.loading}</p>
@@ -319,22 +542,13 @@ export default function AddBoardTasksModal({
                         </div>
 
                         {selectable.map((task) => (
-                            <label
+                            <PickerTaskRow
                                 key={task.id}
-                                className="flex min-h-touch items-center gap-3 rounded-lg border border-gray-200 p-3"
-                            >
-                                <Checkbox
-                                    aria-label={task.title}
-                                    checked={selected.has(task.id)}
-                                    onChange={() => toggle(task.id)}
-                                />
-                                <span className="flex-1 text-sm text-gray-900">{task.title}</span>
-                                {task.project ? (
-                                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
-                                        {projectLabelOf(task.project)}
-                                    </span>
-                                ) : null}
-                            </label>
+                                task={task}
+                                checked={selected.has(task.id)}
+                                locale={locale}
+                                onToggle={() => toggle(task.id)}
+                            />
                         ))}
 
                         {hasMore && (
@@ -369,5 +583,64 @@ export default function AddBoardTasksModal({
                 </Button>
             </ModalFooter>
         </ModalShell>
+    );
+}
+
+function PickerTaskRow({
+    task,
+    checked,
+    locale,
+    onToggle,
+}: {
+    task: PickerTask;
+    checked: boolean;
+    locale: string;
+    onToggle: () => void;
+}) {
+    const { t } = useI18n();
+    const assignee = assigneeLabelOf(task, '');
+    const priority =
+        task.priority && (PRIORITIES as readonly string[]).includes(task.priority)
+            ? t.projects.priority[task.priority as (typeof PRIORITIES)[number]]
+            : task.priority;
+    const chips = labelsOf(task);
+    const due = task.due_date ? formatCalendarDate(task.due_date, locale) : '';
+
+    return (
+        <label className="flex min-h-touch items-start gap-3 rounded-lg border border-gray-200 p-3">
+            <Checkbox
+                aria-label={task.title}
+                checked={checked}
+                onChange={onToggle}
+                className="mt-0.5"
+            />
+            <span className="min-w-0 flex-1 space-y-1">
+                <span className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-0 flex-1 text-sm text-gray-900">{task.title}</span>
+                    {task.status?.name ? (
+                        <StatusBadge tone={statusTone(task.status.category)}>{task.status.name}</StatusBadge>
+                    ) : null}
+                    {task.project ? (
+                        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+                            {projectLabelOf(task.project as BoardProject)}
+                        </span>
+                    ) : null}
+                </span>
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+                    {assignee ? <span>{assignee}</span> : null}
+                    {priority ? <span>{priority}</span> : null}
+                    {task.sprint?.name ? <span>{task.sprint.name}</span> : null}
+                    {due ? <span className="tabular-nums">{due}</span> : null}
+                    {chips.map((label) => (
+                        <span
+                            key={label.id}
+                            className={`rounded-full px-1.5 py-0.5 ${labelClass(label.color)}`}
+                        >
+                            {label.name}
+                        </span>
+                    ))}
+                </span>
+            </span>
+        </label>
     );
 }

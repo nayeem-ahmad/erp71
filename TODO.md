@@ -2299,6 +2299,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **Board Add tasks picker: seven filters and extra columns** — `AddBoardTasksModal` keeps search and Hide done (on by default) on one row, then wrapping FilterBar chips for Project, Assignee, Status, Sprint, Priority, Labels, and User story (only after one project is picked). Queries go through `taskListParams` (`hideDone`, assignees, status, sprint, priority, labels, story). Each row shows status, assignee, priority, sprint, due date, labels, and project. Modal `xl`. Tests 19/19. — done 2026-12-10
+
 - [x] **Tasks bulk edit: add selected tasks to boards** — Edit on a multi-select of Tasks (and the board's Edit) offers "Add to boards"; `bulk-update` takes `addBoardIds` in the same request. Already-on-board is a no-op. — done 2026-12-10
 
 - [x] **ERP71 Shop tester 0.1.0 (3435)** — photo-grid catalog APK to Firebase `pilot` (release `6ttd1usea5pdo`). Notes: two products per row, category chips, tap + then change qty on the tile. — done 2026-12-10
