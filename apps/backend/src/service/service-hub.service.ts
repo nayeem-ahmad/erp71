@@ -1,16 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import { TenantContext } from '../database/tenant.decorator';
+import { WorkOrdersService, ServiceHubSummary } from './work-orders.service';
 
-export interface ServiceHubSummary {
-    open: number;
-    assigned: number;
-    inProgress: number;
-    awaitingBill: number;
-    closedToday: number;
-}
+export type { ServiceHubSummary };
 
 @Injectable()
 export class ServiceHubService {
-    summary(_tenantId: string, _storeId?: string): ServiceHubSummary {
-        return { open: 0, assigned: 0, inProgress: 0, awaitingBill: 0, closedToday: 0 };
+    constructor(private readonly workOrders: WorkOrdersService) {}
+
+    summary(tenant: TenantContext, storeId?: string): Promise<ServiceHubSummary> {
+        return this.workOrders.summary(tenant, storeId);
     }
 }

@@ -15,6 +15,7 @@ import { helpMessages } from './help';
 import { projectsMessages } from './projects';
 import { chatMessages } from './chat';
 import { meetingsMessages } from './meetings';
+import { serviceMessages } from './service';
 import { kpisMessages } from './kpis';
 import { notesMessages } from './notes';
 import { toolsMessages } from './tools';
@@ -48,6 +49,7 @@ export const msMessages = {
     projects: projectsMessages,
     chat: chatMessages,
     meetings: meetingsMessages,
+    service: serviceMessages,
     kpis: kpisMessages,
     notes: notesMessages,
     tools: toolsMessages,

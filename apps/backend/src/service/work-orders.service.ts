@@ -1,0 +1,264 @@
+import { Injectable, Optional } from '@nestjs/common';
+import { StorePermission } from '@erp71/shared-types';
+import { DatabaseService } from '../database/database.service';
+import { TenantContext } from '../database/tenant.decorator';
+import { paginatedFindMany } from '../common/list-pagination.util';
+import { zonedTodayWindow } from '../common/tenant-time.util';
+import { SmsService } from '../sms/sms.service';
+import { serviceBadRequest, serviceForbidden, serviceNotFound } from './service-errors';
+import { assertTransition } from './service-transitions';
+import { hasPermissionAtStore, isServiceTechOnly } from './service-access';
+import { AssignWorkOrderDto, CancelWorkOrderDto, ListWorkOrdersQueryDto } from './work-orders.dto';
+
+export interface ServiceHubSummary {
+    open: number;
+    assigned: number;
+    inProgress: number;
+    awaitingBill: number;
+    closedToday: number;
+}
+
+const WO_INCLUDE = {
+    complaint: {
+        include: {
+            customer: { select: { id: true, name: true, phone: true } },
+            store: { select: { id: true, name: true } },
+        },
+    },
+    customerObject: {
+        include: {
+            customer: { select: { id: true, name: true, phone: true } },
+            product: { select: { id: true, name: true, sku: true } },
+        },
+    },
+    technician: { select: { id: true, name: true, phone: true, employee_code: true } },
+    store: { select: { id: true, name: true } },
+    symptom: true,
+    bills: true,
+};
+
+@Injectable()
+export class WorkOrdersService {
+    constructor(
+        private readonly db: DatabaseService,
+        @Optional() private readonly sms?: SmsService,
+    ) {}
+
+    async findAll(ctx: TenantContext, query: ListWorkOrdersQueryDto, storeId?: string) {
+        const forceMine = query.mine === true || await isServiceTechOnly(this.db, ctx);
+        const where: Record<string, unknown> = { tenant_id: ctx.tenantId };
+        if (forceMine) {
+            where.technician_employee_id = ctx.employeeId ?? '__none__';
+        } else if (storeId) {
+            where.store_id = storeId;
+        }
+        if (query.status) where.status = query.status;
+        if (query.from || query.to) {
+            where.created_at = {
+                ...(query.from ? { gte: new Date(query.from) } : {}),
+                ...(query.to ? { lte: new Date(query.to) } : {}),
+            };
+        }
+        if (query.search?.trim()) {
+            const q = query.search.trim();
+            where.OR = [
+                { work_order_number: { contains: q, mode: 'insensitive' } },
+                { complaint: { complaint_number: { contains: q, mode: 'insensitive' } } },
+                { customerObject: { serial_number: { contains: q, mode: 'insensitive' } } },
+            ];
+        }
+        return paginatedFindMany({
+            findMany: (args) => this.db.serviceWorkOrder.findMany({ ...args, include: WO_INCLUDE }),
+            count: (args) => this.db.serviceWorkOrder.count(args),
+            where,
+            orderBy: { created_at: 'desc' },
+            page: query.page,
+            limit: query.limit,
+        });
+    }
+
+    async findOne(ctx: TenantContext, id: string) {
+        const row = await this.db.serviceWorkOrder.findFirst({
+            where: { id, tenant_id: ctx.tenantId },
+            include: {
+                ...WO_INCLUDE,
+                photos: { orderBy: { captured_at: 'asc' } },
+                spareIssues: { include: { lines: true, warehouse: { select: { id: true, name: true } } } },
+            },
+        });
+        if (!row) serviceNotFound('WORK_ORDER_NOT_FOUND', 'Work order was not found.');
+        return row;
+    }
+
+    async summary(ctx: TenantContext, storeId?: string): Promise<ServiceHubSummary> {
+        const base: Record<string, unknown> = { tenant_id: ctx.tenantId };
+        if (storeId) base.store_id = storeId;
+        const today = zonedTodayWindow(ctx.timezone);
+        const [open, assigned, inProgress, awaitingBill, closedToday] = await Promise.all([
+            this.db.serviceWorkOrder.count({ where: { ...base, status: 'OPEN' } }),
+            this.db.serviceWorkOrder.count({ where: { ...base, status: 'ASSIGNED' } }),
+            this.db.serviceWorkOrder.count({ where: { ...base, status: 'IN_PROGRESS' } }),
+            this.db.serviceWorkOrder.count({
+                where: {
+                    ...base,
+                    status: 'IN_PROGRESS',
+                    bills: { none: { status: { in: ['CONFIRMED', 'COLLECTED'] } } },
+                },
+            }),
+            this.db.serviceWorkOrder.count({
+                where: {
+                    ...base,
+                    status: 'CLOSED',
+                    closed_at: { gte: today.gte, lt: today.lt },
+                },
+            }),
+        ]);
+        return { open, assigned, inProgress, awaitingBill, closedToday };
+    }
+
+    async assign(ctx: TenantContext, id: string, dto: AssignWorkOrderDto) {
+        const wo = await this.requireWo(ctx, id);
+        assertTransition(wo.status as 'OPEN', 'assign');
+
+        const canAssign = await hasPermissionAtStore(
+            this.db,
+            ctx,
+            wo.store_id,
+            StorePermission.ASSIGN_SERVICE_JOB,
+        );
+        if (!canAssign) {
+            serviceForbidden('ASSIGN_FORBIDDEN', 'Assign requires ASSIGN_SERVICE_JOB on the concern service centre.');
+        }
+
+        const employee = await this.db.employee.findFirst({
+            where: { id: dto.technicianEmployeeId, tenant_id: ctx.tenantId },
+        });
+        if (!employee) serviceNotFound('EMPLOYEE_NOT_FOUND', 'Technician was not found.');
+        if (!employee.user_id) {
+            serviceBadRequest('TECH_HAS_NO_LOGIN', 'This technician has no login and cannot be assigned.');
+        }
+        if (employee.status !== 'ACTIVE') {
+            serviceBadRequest('TECH_INACTIVE', 'Only an active technician can be assigned.');
+        }
+
+        const member = await this.db.tenantUser.findFirst({
+            where: { tenant_id: ctx.tenantId, user_id: employee.user_id },
+            select: { role: true },
+        });
+        const isOwner = member?.role === 'OWNER';
+        if (!isOwner) {
+            const techGrant = await this.db.userStorePermission.findFirst({
+                where: {
+                    user_id: employee.user_id,
+                    store_id: wo.store_id,
+                    tenant_id: ctx.tenantId,
+                    permission: StorePermission.SERVICE_TECH as any,
+                },
+                select: { id: true },
+            });
+            if (!techGrant) {
+                serviceBadRequest('TECH_NOT_AT_STORE', 'Technician must hold SERVICE_TECH at the concern service centre.');
+            }
+        }
+
+        const appointmentAt = dto.appointmentAt ? new Date(dto.appointmentAt) : wo.appointment_at;
+        const updated = await this.db.serviceWorkOrder.update({
+            where: { id: wo.id },
+            data: {
+                status: 'ASSIGNED',
+                technician_employee_id: employee.id,
+                appointment_at: appointmentAt,
+            },
+            include: WO_INCLUDE,
+        });
+
+        if (appointmentAt && employee.phone && this.sms) {
+            try {
+                await this.sms.sendSms(
+                    employee.phone,
+                    `ERP71: job ${wo.work_order_number} assigned. Appointment ${appointmentAt.toISOString()}.`,
+                    { tenantId: ctx.tenantId, purpose: 'Service job assignment' },
+                );
+            } catch {
+                // best-effort: assignment already saved
+            }
+        }
+
+        return updated;
+    }
+
+    async start(ctx: TenantContext, id: string) {
+        const wo = await this.requireWo(ctx, id);
+        assertTransition(wo.status as 'ASSIGNED', 'start');
+
+        const isAssignedTech = Boolean(ctx.employeeId) && ctx.employeeId === wo.technician_employee_id;
+        const canAssign = await hasPermissionAtStore(
+            this.db,
+            ctx,
+            wo.store_id,
+            StorePermission.ASSIGN_SERVICE_JOB,
+        );
+        if (!isAssignedTech && !canAssign) {
+            serviceForbidden('START_FORBIDDEN', 'Only the assigned technician or SC staff can start this job.');
+        }
+
+        const [updated] = await this.db.$transaction([
+            this.db.serviceWorkOrder.update({
+                where: { id: wo.id },
+                data: { status: 'IN_PROGRESS', started_at: new Date() },
+                include: WO_INCLUDE,
+            }),
+            this.db.customerObject.update({
+                where: { id: wo.customer_object_id },
+                data: { status: 'WITH_TECHNICIAN' },
+            }),
+        ]);
+        return updated;
+    }
+
+    async cancel(ctx: TenantContext, id: string, dto: CancelWorkOrderDto) {
+        const wo = await this.requireWo(ctx, id);
+        assertTransition(wo.status as 'OPEN', 'cancel');
+
+        const spareCount = await this.db.serviceSpareIssue.count({
+            where: { tenant_id: ctx.tenantId, work_order_id: wo.id },
+        });
+        if (spareCount > 0) {
+            serviceBadRequest('CANCEL_NOT_ALLOWED', 'A job with issued spares cannot be cancelled.');
+        }
+
+        const [updated] = await this.db.$transaction([
+            this.db.serviceWorkOrder.update({
+                where: { id: wo.id },
+                data: {
+                    status: 'CLOSED',
+                    close_reason: 'CANCELLED',
+                    closed_at: new Date(),
+                },
+                include: WO_INCLUDE,
+            }),
+            this.db.customerObject.update({
+                where: { id: wo.customer_object_id },
+                data: { status: 'WITH_CUSTOMER' },
+            }),
+        ]);
+        if (dto.note) {
+            await this.db.serviceComplaint.update({
+                where: { id: wo.complaint_id },
+                data: { description: wo.complaint?.description
+                    ? `${wo.complaint.description}\n${dto.note}`
+                    : dto.note },
+            }).catch(() => undefined);
+        }
+        return updated;
+    }
+
+    private async requireWo(ctx: TenantContext, id: string) {
+        const wo = await this.db.serviceWorkOrder.findFirst({
+            where: { id, tenant_id: ctx.tenantId },
+            include: { complaint: true },
+        });
+        if (!wo) serviceNotFound('WORK_ORDER_NOT_FOUND', 'Work order was not found.');
+        return wo;
+    }
+}

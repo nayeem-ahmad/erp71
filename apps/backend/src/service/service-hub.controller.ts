@@ -25,6 +25,6 @@ export class ServiceHubController {
         @Tenant() tenant: TenantContext,
         @Query('storeId') storeId?: string,
     ) {
-        return this.hub.summary(tenant.tenantId, storeId);
+        return this.hub.summary(tenant, storeId);
     }
 }

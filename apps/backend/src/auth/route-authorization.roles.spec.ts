@@ -166,6 +166,8 @@ describe('route authorization by role', () => {
             'GET /customers/:id/credit',
             'GET /delivery',
             'GET /sales-reports/summary',
+            'GET /service',
+            'POST /service/complaints',
         ]);
         cannotReach('a Sales User', template('sales_user'), [
             'DELETE /sales/:id',
@@ -232,6 +234,34 @@ describe('route authorization by role', () => {
             'POST /counters',
             'PATCH /tenants/branding',
             'POST /payment-methods',
+        ]);
+        canReach('a Service Manager', template('service_manager'), [
+            'GET /service',
+            'GET /service/complaints',
+            'POST /service/complaints',
+            'GET /service/work-orders',
+            'GET /service/work-orders/summary',
+            'GET /service/work-orders/:id',
+            'POST /service/work-orders/:id/assign',
+            'POST /service/work-orders/:id/start',
+            'POST /service/work-orders/:id/cancel',
+            'GET /service/objects',
+            'GET /service/objects/lookup',
+            'GET /service/objects/:id',
+            'POST /service/objects',
+        ]);
+        canReach('a Service Technician', template('service_technician'), [
+            'GET /service',
+            'GET /service/work-orders',
+            'GET /service/work-orders/:id',
+            'POST /service/work-orders/:id/start',
+            'GET /service/objects',
+        ]);
+        cannotReach('a Service Technician', template('service_technician'), [
+            'POST /service/complaints',
+            'POST /service/work-orders/:id/assign',
+            'POST /service/work-orders/:id/cancel',
+            'POST /service/objects',
         ]);
     });
 

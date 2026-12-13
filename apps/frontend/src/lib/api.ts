@@ -8380,6 +8380,71 @@ export const api = {
 
     getServiceBook: (employeeId: string) =>
         fetchWithAuth(`/payroll/statutory/service-book/${employeeId}`),
+
+    getServiceHubSummary: (storeId?: string) => {
+        const query = new URLSearchParams();
+        if (storeId) query.set('storeId', storeId);
+        const suffix = query.toString();
+        return fetchWithAuth(`/service${suffix ? `?${suffix}` : ''}`);
+    },
+    getServiceComplaints: (params?: { storeId?: string; status?: string; search?: string; page?: number; limit?: number }) => {
+        const query = new URLSearchParams();
+        if (params?.storeId) query.set('storeId', params.storeId);
+        if (params?.status) query.set('status', params.status);
+        if (params?.search) query.set('search', params.search);
+        if (params?.page) query.set('page', String(params.page));
+        if (params?.limit) query.set('limit', String(params.limit));
+        const suffix = query.toString();
+        return fetchPaginated(`/service/complaints${suffix ? `?${suffix}` : ''}`);
+    },
+    createServiceComplaint: (data: unknown) => fetchWithAuth('/service/complaints', {
+        method: 'POST',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+    }),
+    getServiceWorkOrders: (params?: { storeId?: string; status?: string; search?: string; mine?: boolean; page?: number; limit?: number }) => {
+        const query = new URLSearchParams();
+        if (params?.storeId) query.set('storeId', params.storeId);
+        if (params?.status) query.set('status', params.status);
+        if (params?.search) query.set('search', params.search);
+        if (params?.mine) query.set('mine', '1');
+        if (params?.page) query.set('page', String(params.page));
+        if (params?.limit) query.set('limit', String(params.limit));
+        const suffix = query.toString();
+        return fetchPaginated(`/service/work-orders${suffix ? `?${suffix}` : ''}`);
+    },
+    getServiceWorkOrderSummary: (storeId?: string) => {
+        const query = new URLSearchParams();
+        if (storeId) query.set('storeId', storeId);
+        const suffix = query.toString();
+        return fetchWithAuth(`/service/work-orders/summary${suffix ? `?${suffix}` : ''}`);
+    },
+    getServiceWorkOrder: (id: string) => fetchWithAuth(`/service/work-orders/${id}`),
+    assignServiceWorkOrder: (id: string, data: { technicianEmployeeId: string; appointmentAt?: string }) =>
+        fetchWithAuth(`/service/work-orders/${id}/assign`, {
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    startServiceWorkOrder: (id: string) => fetchWithAuth(`/service/work-orders/${id}/start`, { method: 'POST' }),
+    cancelServiceWorkOrder: (id: string, data: { note?: string } = {}) =>
+        fetchWithAuth(`/service/work-orders/${id}/cancel`, {
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    getServiceObjects: (params?: { search?: string; customerId?: string; page?: number; limit?: number }) => {
+        const query = new URLSearchParams();
+        if (params?.search) query.set('search', params.search);
+        if (params?.customerId) query.set('customerId', params.customerId);
+        if (params?.page) query.set('page', String(params.page));
+        if (params?.limit) query.set('limit', String(params.limit));
+        const suffix = query.toString();
+        return fetchPaginated(`/service/objects${suffix ? `?${suffix}` : ''}`);
+    },
+    lookupServiceObject: (serial: string) =>
+        fetchWithAuth(`/service/objects/lookup?serial=${encodeURIComponent(serial)}`),
+    getServiceObject: (id: string) => fetchWithAuth(`/service/objects/${id}`),
 };
 
 /**
