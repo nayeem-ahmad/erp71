@@ -55,6 +55,7 @@ type JobDetail = {
         total: number | string;
         paid: number | string;
     }>;
+    acked_at?: string | null;
 };
 
 export default function ServiceJobDetailPage() {
@@ -268,6 +269,19 @@ export default function ServiceJobDetailPage() {
         }
     }
 
+    async function closeJob() {
+        setSaving(true);
+        try {
+            const updated = await api.closeServiceWorkOrder(id);
+            setJob(updated);
+            toast.success(s.closed);
+        } catch (error: unknown) {
+            toast.error(error instanceof Error ? error.message : s.closeFailed);
+        } finally {
+            setSaving(false);
+        }
+    }
+
     async function voidBill() {
         setSaving(true);
         try {
@@ -319,6 +333,21 @@ export default function ServiceJobDetailPage() {
 
     const photosByStep = new Map((job.photos ?? []).map((photo) => [photo.step, photo]));
     const activeBill = (job.bills ?? []).find((bill) => bill.status !== 'VOID') ?? null;
+    const netSpareQty = (job.spareIssues ?? []).reduce((sum, issue) => {
+        return sum + issue.lines.reduce((lineSum, line) => (
+            lineSum + (line.role === 'RETURNED' ? -line.quantity : line.quantity)
+        ), 0);
+    }, 0);
+    const closeGuards: string[] = [];
+    if (!photosByStep.has('DIAGNOSIS')) closeGuards.push(s.guardDiagnosisPhoto);
+    if (netSpareQty > 0 && !photosByStep.has('OLD_SPARE')) closeGuards.push(s.guardOldSpare);
+    if (netSpareQty > 0 && !photosByStep.has('NEW_SPARE')) closeGuards.push(s.guardNewSpare);
+    if (!photosByStep.has('DELIVERY')) closeGuards.push(s.guardDeliveryPhoto);
+    if (!job.acked_at && !photosByStep.has('DELIVERY_SIGN')) closeGuards.push(s.guardAck);
+    const billReady = job.warranty_mode === 'WARRANTY'
+        ? Boolean(activeBill && activeBill.status === 'CONFIRMED' && Number(activeBill.total) <= 0.005)
+        : Boolean(activeBill && (activeBill.status === 'COLLECTED' || (activeBill.status === 'CONFIRMED' && Number(activeBill.total) <= 0.005)));
+    if (!billReady) closeGuards.push(s.guardBill);
 
     return (
         <PageShell>
@@ -560,6 +589,17 @@ export default function ServiceJobDetailPage() {
                             </Field>
                             <Button variant="secondary" onClick={() => void sendOtp()} disabled={saving}>{s.sendOtp}</Button>
                             <Button onClick={() => void verifyOtp()} disabled={saving}>{s.verifyOtp}</Button>
+                        </div>
+                        <div>
+                            <h2 className="mb-2 text-sm font-semibold text-gray-900">{s.closeGuardsTitle}</h2>
+                            {closeGuards.length > 0 && (
+                                <ul className="mb-2 list-disc pl-5 text-sm text-red-600">
+                                    {closeGuards.map((guard) => (
+                                        <li key={guard}>{guard}</li>
+                                    ))}
+                                </ul>
+                            )}
+                            <Button onClick={() => void closeJob()} disabled={saving}>{s.closeJob}</Button>
                         </div>
                     </div>
                 )}

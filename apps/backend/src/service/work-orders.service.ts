@@ -11,6 +11,7 @@ import { assertTransition } from './service-transitions';
 import { hasPermissionAtStore, isServiceTechOnly } from './service-access';
 import { computeWarrantyMode } from './service-warranty';
 import { PhotosService } from './photos.service';
+import { BillsService } from './bills.service';
 import {
     AckWorkOrderDto,
     AssignWorkOrderDto,
@@ -52,6 +53,7 @@ export class WorkOrdersService {
         private readonly db: DatabaseService,
         @Optional() private readonly sms?: SmsService,
         @Optional() private readonly photos?: PhotosService,
+        @Optional() private readonly bills?: BillsService,
     ) {}
 
     async findAll(ctx: TenantContext, query: ListWorkOrdersQueryDto, storeId?: string) {
@@ -406,6 +408,80 @@ export class WorkOrdersService {
             }
         }
         return { ...updated, otpSent: Boolean(phone) };
+    }
+
+    async close(ctx: TenantContext, id: string) {
+        const wo = await this.db.serviceWorkOrder.findFirst({
+            where: { id, tenant_id: ctx.tenantId },
+            include: {
+                photos: true,
+                spareIssues: { include: { lines: true } },
+                bills: true,
+            },
+        });
+        if (!wo) serviceNotFound('WORK_ORDER_NOT_FOUND', 'Work order was not found.');
+        assertTransition(wo.status as 'IN_PROGRESS', 'close');
+
+        const canClose = await hasPermissionAtStore(
+            this.db,
+            ctx,
+            wo.store_id,
+            'CLOSE_SERVICE_JOB' as StorePermission,
+        );
+        if (!canClose) {
+            serviceForbidden('CLOSE_FORBIDDEN', 'Closing a job requires CLOSE_SERVICE_JOB.');
+        }
+
+        const steps = new Set((wo.photos ?? []).map((photo: { step: string }) => photo.step));
+        if (!steps.has('DIAGNOSIS')) {
+            serviceBadRequest('PHOTO_STEP_MISSING', 'Capture a diagnosis photo before closing.', { step: 'DIAGNOSIS' });
+        }
+        const netSpares = (wo.spareIssues ?? []).reduce((sum: number, issue: { lines: Array<{ quantity: number; role: string }> }) => {
+            return sum + issue.lines.reduce((lineSum, line) => (
+                lineSum + (line.role === 'RETURNED' ? -line.quantity : line.quantity)
+            ), 0);
+        }, 0);
+        if (netSpares > 0) {
+            if (!steps.has('OLD_SPARE')) {
+                serviceBadRequest('PHOTO_STEP_MISSING', 'Capture the old spare photo before closing.', { step: 'OLD_SPARE' });
+            }
+            if (!steps.has('NEW_SPARE')) {
+                serviceBadRequest('PHOTO_STEP_MISSING', 'Capture the new spare photo before closing.', { step: 'NEW_SPARE' });
+            }
+        }
+        if (!steps.has('DELIVERY')) {
+            serviceBadRequest('PHOTO_STEP_MISSING', 'Capture a delivery photo before closing.', { step: 'DELIVERY' });
+        }
+        if (!wo.acked_at && !steps.has('DELIVERY_SIGN')) {
+            serviceBadRequest('ACK_REQUIRED', 'Record a delivery signature or OTP before closing.');
+        }
+
+        const activeBill = (wo.bills ?? []).find((bill: { status: string }) => bill.status !== 'VOID');
+        if (wo.warranty_mode === 'WARRANTY') {
+            if (!activeBill && this.bills) {
+                await this.bills.estimate(ctx, wo.id);
+            } else if (!activeBill || activeBill.status !== 'CONFIRMED' || Number(activeBill.total) > 0.005) {
+                serviceBadRequest('BILL_NOT_COLLECTED', 'Warranty jobs need a confirmed zero bill before close.');
+            }
+        } else {
+            const total = Number(activeBill?.total ?? 0);
+            const collected = activeBill?.status === 'COLLECTED'
+                || (activeBill?.status === 'CONFIRMED' && total <= 0.005);
+            if (!collected) {
+                serviceBadRequest('BILL_NOT_COLLECTED', 'Collect the bill before closing this job.');
+            }
+        }
+
+        const updated = await this.db.serviceWorkOrder.update({
+            where: { id: wo.id },
+            data: { status: 'CLOSED', closed_at: new Date() },
+            include: WO_INCLUDE,
+        });
+        await this.db.customerObject.update({
+            where: { id: wo.customer_object_id },
+            data: { status: 'WITH_CUSTOMER' },
+        });
+        return updated;
     }
 
     private async requireWo(ctx: TenantContext, id: string) {

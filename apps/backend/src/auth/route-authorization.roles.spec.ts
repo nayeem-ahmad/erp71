@@ -254,6 +254,7 @@ describe('route authorization by role', () => {
             'POST /service/work-orders/:id/bill/confirm',
             'POST /service/work-orders/:id/bill/collect',
             'POST /service/work-orders/:id/bill/void',
+            'POST /service/work-orders/:id/close',
             'GET /service/bills',
             'GET /service/bills/:id',
             'GET /service/symptoms',
@@ -282,6 +283,7 @@ describe('route authorization by role', () => {
             'POST /service/work-orders/:id/bill/confirm',
             'POST /service/work-orders/:id/bill/collect',
             'POST /service/work-orders/:id/bill/void',
+            'POST /service/work-orders/:id/close',
             'POST /service/objects',
         ]);
     });

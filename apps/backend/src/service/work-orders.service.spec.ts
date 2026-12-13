@@ -37,7 +37,9 @@ describe('WorkOrdersService diagnose and ack', () => {
                 update: jest.fn(),
             },
             customerObject: { update: jest.fn() },
-            serviceSpareIssue: { count: jest.fn().mockResolvedValue(0) },
+            serviceSpareIssue: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
+            servicePhoto: { findMany: jest.fn().mockResolvedValue([]) },
+            serviceBill: { findFirst: jest.fn().mockResolvedValue(null) },
             userStorePermission: { findFirst: jest.fn().mockResolvedValue({ id: 'g' }) },
             userTenant: { findFirst: jest.fn() },
             employee: { findFirst: jest.fn() },
@@ -110,6 +112,59 @@ describe('WorkOrdersService diagnose and ack', () => {
         expect(codeOf(err)).toBe('OTP_INVALID');
         expect(db.serviceWorkOrder.update).toHaveBeenCalledWith(expect.objectContaining({
             data: expect.objectContaining({ delivery_otp_attempts: 2 }),
+        }));
+    });
+
+    it('refuses close when the diagnosis photo is missing', async () => {
+        stubInProgressWo({
+            warranty_mode: 'WARRANTY',
+            acked_at: new Date(),
+            photos: [{ step: 'DELIVERY' }],
+            bills: [{ status: 'CONFIRMED', total: 0 }],
+        });
+        const err = await service.close(ctx, 'wo-1').catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(BadRequestException);
+        expect(codeOf(err)).toBe('PHOTO_STEP_MISSING');
+    });
+
+    it('refuses close when delivery is not acknowledged', async () => {
+        stubInProgressWo({
+            warranty_mode: 'WARRANTY',
+            acked_at: null,
+            photos: [{ step: 'DIAGNOSIS' }, { step: 'DELIVERY' }],
+            bills: [{ status: 'CONFIRMED', total: 0 }],
+        });
+        const err = await service.close(ctx, 'wo-1').catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(BadRequestException);
+        expect(codeOf(err)).toBe('ACK_REQUIRED');
+    });
+
+    it('refuses close of a non-warranty job whose bill is not collected', async () => {
+        stubInProgressWo({
+            warranty_mode: 'NON_WARRANTY',
+            acked_at: new Date(),
+            photos: [{ step: 'DIAGNOSIS' }, { step: 'DELIVERY' }],
+            bills: [{ status: 'CONFIRMED', total: 700 }],
+        });
+        const err = await service.close(ctx, 'wo-1').catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(BadRequestException);
+        expect(codeOf(err)).toBe('BILL_NOT_COLLECTED');
+    });
+
+    it('auto-estimates a zero warranty bill and closes the job', async () => {
+        stubInProgressWo({
+            warranty_mode: 'WARRANTY',
+            acked_at: new Date(),
+            photos: [{ step: 'DIAGNOSIS' }, { step: 'DELIVERY' }],
+            bills: [],
+        });
+        const bills = { estimate: jest.fn().mockResolvedValue({ status: 'CONFIRMED', total: 0 }) };
+        (service as any).bills = bills;
+        const result = await service.close(ctx, 'wo-1');
+        expect(bills.estimate).toHaveBeenCalled();
+        expect(result.status).toBe('CLOSED');
+        expect(db.customerObject.update).toHaveBeenCalledWith(expect.objectContaining({
+            data: expect.objectContaining({ status: 'WITH_CUSTOMER' }),
         }));
     });
 });

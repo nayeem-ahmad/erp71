@@ -8495,6 +8495,8 @@ export const api = {
         }),
     voidServiceBill: (workOrderId: string) =>
         fetchWithAuth(`/service/work-orders/${workOrderId}/bill/void`, { method: 'POST' }),
+    closeServiceWorkOrder: (id: string) =>
+        fetchWithAuth(`/service/work-orders/${id}/close`, { method: 'POST' }),
 };
 
 /**

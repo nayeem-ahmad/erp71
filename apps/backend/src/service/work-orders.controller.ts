@@ -92,6 +92,12 @@ export class WorkOrdersController {
         return this.workOrders.diagnose(tenant, id, dto);
     }
 
+    @RequireAnyStorePermission('CLOSE_SERVICE_JOB' as StorePermission)
+    @Post(':id/close')
+    close(@Tenant() tenant: TenantContext, @Param('id') id: string) {
+        return this.workOrders.close(tenant, id);
+    }
+
     @RequireAnyStorePermission(...SERVICE_TECH, StorePermission.ASSIGN_SERVICE_JOB)
     @Post(':id/ack')
     @UseInterceptors(FileInterceptor('file'))

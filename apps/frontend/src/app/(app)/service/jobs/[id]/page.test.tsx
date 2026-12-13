@@ -22,6 +22,7 @@ jest.mock('@/lib/api', () => ({
         confirmServiceBill: jest.fn(),
         collectServiceBill: jest.fn(),
         voidServiceBill: jest.fn(),
+        closeServiceWorkOrder: jest.fn(),
         getPaymentMethods: jest.fn(),
     },
 }));
@@ -42,6 +43,7 @@ const { api } = jest.requireMock('@/lib/api') as {
         confirmServiceBill: jest.Mock;
         collectServiceBill: jest.Mock;
         voidServiceBill: jest.Mock;
+        closeServiceWorkOrder: jest.Mock;
         getPaymentMethods: jest.Mock;
     };
 };
@@ -111,5 +113,21 @@ describe('ServiceJobDetailPage', () => {
         });
         render(<ServiceJobDetailPage />);
         await waitFor(() => expect(screen.getByRole('button', { name: 'Estimate bill' })).toBeInTheDocument());
+    });
+
+    it('lists unmet close guards and a Close job action', async () => {
+        api.getServiceWorkOrder.mockResolvedValue({
+            id: 'wo-1',
+            work_order_number: 'WO-00001',
+            status: 'IN_PROGRESS',
+            warranty_mode: 'NON_WARRANTY',
+            photos: [],
+            bills: [],
+            spareIssues: [],
+            customerObject: { serial_number: 'SN-100', customer: { name: 'Rahim' } },
+        });
+        render(<ServiceJobDetailPage />);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Close job' })).toBeInTheDocument());
+        expect(screen.getByText(/Diagnosis photo/)).toBeInTheDocument();
     });
 });
