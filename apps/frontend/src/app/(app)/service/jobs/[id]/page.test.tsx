@@ -16,6 +16,8 @@ jest.mock('@/lib/api', () => ({
         uploadServicePhoto: jest.fn(),
         ackServiceWorkOrder: jest.fn(),
         startServiceWorkOrder: jest.fn(),
+        issueServiceSpares: jest.fn(),
+        returnServiceSpares: jest.fn(),
     },
 }));
 
@@ -29,6 +31,8 @@ const { api } = jest.requireMock('@/lib/api') as {
         uploadServicePhoto: jest.Mock;
         ackServiceWorkOrder: jest.Mock;
         startServiceWorkOrder: jest.Mock;
+        issueServiceSpares: jest.Mock;
+        returnServiceSpares: jest.Mock;
     };
 };
 
@@ -65,5 +69,21 @@ describe('ServiceJobDetailPage', () => {
         await waitFor(() => expect(screen.getByRole('button', { name: 'Diagnose' })).toBeInTheDocument());
         expect(screen.getByText('Diagnosis')).toBeInTheDocument();
         expect(screen.getAllByText('Missing').length).toBeGreaterThan(0);
+    });
+
+    it('shows Issue spare on an in-progress diagnosed job', async () => {
+        api.getServiceWorkOrder.mockResolvedValue({
+            id: 'wo-1',
+            work_order_number: 'WO-00001',
+            status: 'IN_PROGRESS',
+            diagnosed_at: '2026-12-14T10:00:00.000Z',
+            photos: [],
+            spareIssues: [],
+            spareWarehouses: [{ id: 'wh-bag', name: 'Tech bag' }],
+            customerObject: { serial_number: 'SN-100', customer: { name: 'Rahim' } },
+        });
+        render(<ServiceJobDetailPage />);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Issue spare' })).toBeInTheDocument());
+        expect(screen.getByText('Spares')).toBeInTheDocument();
     });
 });

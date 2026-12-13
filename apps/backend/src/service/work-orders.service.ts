@@ -93,11 +93,30 @@ export class WorkOrdersService {
             include: {
                 ...WO_INCLUDE,
                 photos: { orderBy: { captured_at: 'asc' } },
-                spareIssues: { include: { lines: true, warehouse: { select: { id: true, name: true } } } },
+                spareIssues: {
+                    include: {
+                        lines: { include: { product: { select: { id: true, name: true, sku: true } } } },
+                        warehouse: { select: { id: true, name: true, location_kind: true } },
+                    },
+                    orderBy: { created_at: 'asc' },
+                },
             },
         });
         if (!row) serviceNotFound('WORK_ORDER_NOT_FOUND', 'Work order was not found.');
-        return row;
+        const spareWarehouses = await this.db.warehouse.findMany({
+            where: {
+                tenant_id: ctx.tenantId,
+                is_active: true,
+                location_kind: { in: ['SERVICE_CENTER', 'TECHNICIAN_BAG', 'GENERAL'] },
+                OR: [
+                    { store_id: row.store_id },
+                    ...(row.technician_employee_id ? [{ employee_id: row.technician_employee_id }] : []),
+                ],
+            },
+            select: { id: true, name: true, location_kind: true, employee_id: true, store_id: true },
+            orderBy: { name: 'asc' },
+        });
+        return { ...row, spareWarehouses };
     }
 
     async summary(ctx: TenantContext, storeId?: string): Promise<ServiceHubSummary> {

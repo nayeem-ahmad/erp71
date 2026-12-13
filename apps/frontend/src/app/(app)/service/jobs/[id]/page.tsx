@@ -4,13 +4,31 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { ClipboardList } from 'lucide-react';
 import { PageShell, PageHeader, Button, Field, Input, Select, StatusBadge } from '@/components/ui';
+import StockProductPicker from '@/components/document-entry/StockProductPicker';
 import { api } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
 import { routes } from '@/lib/routes';
 import { nestedPageBreadcrumbs } from '@/lib/page-breadcrumbs';
+import { formatBDT } from '@/lib/format';
 
 const PHOTO_STEPS = ['DIAGNOSIS', 'OLD_SPARE', 'NEW_SPARE', 'DELIVERY', 'DELIVERY_SIGN'] as const;
+
+type SpareLine = {
+    id: string;
+    product_id: string;
+    quantity: number;
+    unit_cost?: number | string | null;
+    role: 'CONSUMED' | 'RETURNED';
+    product?: { id: string; name?: string; sku?: string };
+};
+
+type SpareIssue = {
+    id: string;
+    warehouse_id: string;
+    warehouse?: { id: string; name?: string };
+    lines: SpareLine[];
+};
 
 type JobDetail = {
     id: string;
@@ -28,6 +46,8 @@ type JobDetail = {
     };
     complaint?: { complaint_number?: string };
     photos?: Array<{ id: string; step: string; storage_key: string }>;
+    spareIssues?: SpareIssue[];
+    spareWarehouses?: Array<{ id: string; name: string; location_kind?: string }>;
 };
 
 export default function ServiceJobDetailPage() {
@@ -44,6 +64,9 @@ export default function ServiceJobDetailPage() {
     const [soldAt, setSoldAt] = useState('');
     const [otp, setOtp] = useState('');
     const [saving, setSaving] = useState(false);
+    const [warehouseId, setWarehouseId] = useState('');
+    const [productId, setProductId] = useState('');
+    const [quantity, setQuantity] = useState('1');
 
     const load = async () => {
         try {
@@ -51,6 +74,11 @@ export default function ServiceJobDetailPage() {
             setJob(row);
             if (row?.technician_employee_id) setTechnicianEmployeeId(row.technician_employee_id);
             if (row?.customerObject?.sold_at) setSoldAt(String(row.customerObject.sold_at).slice(0, 10));
+            if (!warehouseId) {
+                const bag = (row?.spareWarehouses ?? []).find((wh: { location_kind?: string }) => wh.location_kind === 'TECHNICIAN_BAG');
+                const first = bag ?? row?.spareWarehouses?.[0];
+                if (first?.id) setWarehouseId(first.id);
+            }
         } catch (error: unknown) {
             toast.error(error instanceof Error ? error.message : s.loadFailed);
         }
@@ -138,6 +166,52 @@ export default function ServiceJobDetailPage() {
             toast.success(s.otpSent);
         } catch (error: unknown) {
             toast.error(error instanceof Error ? error.message : s.ackFailed);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function issueSpare() {
+        if (!warehouseId) {
+            toast.error(s.pickWarehouse);
+            return;
+        }
+        if (!productId) {
+            toast.error(s.pickProduct);
+            return;
+        }
+        const qty = Number(quantity);
+        if (!Number.isInteger(qty) || qty < 1) {
+            toast.error(s.quantity);
+            return;
+        }
+        setSaving(true);
+        try {
+            await api.issueServiceSpares(id, {
+                warehouseId,
+                lines: [{ productId, quantity: qty }],
+            });
+            setProductId('');
+            setQuantity('1');
+            toast.success(s.issued);
+            await load();
+        } catch (error: unknown) {
+            toast.error(error instanceof Error ? error.message : s.issueFailed);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function returnSpare(issueId: string, productIdToReturn: string, qty: number) {
+        setSaving(true);
+        try {
+            await api.returnServiceSpares(id, issueId, {
+                lines: [{ productId: productIdToReturn, quantity: qty }],
+            });
+            toast.success(s.returned);
+            await load();
+        } catch (error: unknown) {
+            toast.error(error instanceof Error ? error.message : s.returnFailed);
         } finally {
             setSaving(false);
         }
@@ -240,6 +314,93 @@ export default function ServiceJobDetailPage() {
                             {s.physicalDamage}
                         </label>
                         <Button onClick={() => void diagnose()} disabled={saving}>{s.diagnose}</Button>
+                        <div>
+                            <h2 className="mb-2 text-sm font-semibold text-gray-900">{s.sparesTitle}</h2>
+                            {(job.spareIssues ?? []).length === 0 ? (
+                                <p className="mb-3 text-sm text-gray-500">{s.emptySpares}</p>
+                            ) : (
+                                <div className="mb-3 overflow-x-auto">
+                                    <table className="min-w-full text-sm">
+                                        <thead>
+                                            <tr className="text-left text-xs text-gray-500">
+                                                <th className="py-1 pr-3 font-medium">{s.product}</th>
+                                                <th className="py-1 pr-3 font-medium">{s.quantity}</th>
+                                                <th className="hidden py-1 pr-3 font-medium md:table-cell">{s.warehouse}</th>
+                                                <th className="hidden py-1 pr-3 font-medium md:table-cell">{s.unitCost}</th>
+                                                <th className="py-1 font-medium" />
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {(job.spareIssues ?? []).flatMap((issue) => {
+                                                const consumed = new Map<string, number>();
+                                                for (const line of issue.lines) {
+                                                    const current = consumed.get(line.product_id) ?? 0;
+                                                    consumed.set(
+                                                        line.product_id,
+                                                        current + (line.role === 'RETURNED' ? -line.quantity : line.quantity),
+                                                    );
+                                                }
+                                                return issue.lines
+                                                    .filter((line) => line.role === 'CONSUMED')
+                                                    .map((line) => {
+                                                        const remaining = consumed.get(line.product_id) ?? 0;
+                                                        return (
+                                                            <tr key={line.id} className="border-t border-gray-100">
+                                                                <td className="py-1.5 pr-3">{line.product?.name ?? line.product_id}</td>
+                                                                <td className="py-1.5 pr-3">{remaining}</td>
+                                                                <td className="hidden py-1.5 pr-3 md:table-cell">{issue.warehouse?.name ?? ''}</td>
+                                                                <td className="hidden py-1.5 pr-3 md:table-cell">
+                                                                    {line.unit_cost != null ? formatBDT(Number(line.unit_cost)) : '—'}
+                                                                </td>
+                                                                <td className="py-1.5">
+                                                                    {remaining > 0 && (
+                                                                        <Button
+                                                                            variant="secondary"
+                                                                            onClick={() => void returnSpare(issue.id, line.product_id, remaining)}
+                                                                            disabled={saving}
+                                                                        >
+                                                                            {s.returnSpare}
+                                                                        </Button>
+                                                                    )}
+                                                                </td>
+                                                            </tr>
+                                                        );
+                                                    });
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                            <div className="grid gap-3 md:grid-cols-3">
+                                <Field label={s.warehouse}>
+                                    <Select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+                                        <option value="">{s.pickWarehouse}</option>
+                                        {(job.spareWarehouses ?? []).map((wh) => (
+                                            <option key={wh.id} value={wh.id}>{wh.name}</option>
+                                        ))}
+                                    </Select>
+                                </Field>
+                                <Field label={s.product}>
+                                    <StockProductPicker
+                                        value={productId}
+                                        onChange={(product) => setProductId(product?.id ?? '')}
+                                        placeholder={s.pickProduct}
+                                        ariaLabel={s.pickProduct}
+                                    />
+                                </Field>
+                                <Field label={s.quantity}>
+                                    <Input
+                                        type="number"
+                                        min={1}
+                                        value={quantity}
+                                        onChange={(e) => setQuantity(e.target.value)}
+                                    />
+                                </Field>
+                            </div>
+                            <div className="mt-2">
+                                <Button onClick={() => void issueSpare()} disabled={saving}>{s.issueSpare}</Button>
+                            </div>
+                        </div>
                         <div>
                             <h2 className="mb-2 text-sm font-semibold text-gray-900">{s.photosTitle}</h2>
                             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">

@@ -8460,6 +8460,18 @@ export const api = {
             body: data instanceof FormData ? data : JSON.stringify(data),
             headers: data instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
         }),
+    issueServiceSpares: (id: string, data: { warehouseId: string; lines: Array<{ productId: string; quantity: number }> }) =>
+        fetchWithAuth(`/service/work-orders/${id}/spares`, {
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    returnServiceSpares: (id: string, issueId: string, data: { lines: Array<{ productId: string; quantity: number }> }) =>
+        fetchWithAuth(`/service/work-orders/${id}/spares/${issueId}/return`, {
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
 };
 
 /**
