@@ -26,5 +26,7 @@ describe('service constraints on boot', () => {
         expect(sql).toContain('service_bills_one_active_per_wo');
         expect(sql).toContain('warehouses_technician_bag_employee');
         expect(sql).toContain('service_work_orders_one_open_per_object');
+        expect(sql).toContain('ON "Warehouse"');
+        expect(sql).not.toContain('ON "warehouses"');
     });
 });
