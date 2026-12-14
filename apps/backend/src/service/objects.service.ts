@@ -28,7 +28,7 @@ export class ObjectsService {
         }
         return paginatedFindMany({
             findMany: (args) => this.db.customerObject.findMany({ ...args, include: OBJECT_INCLUDE }),
-            count: (args) => this.db.customerObject.count(args),
+            count: (args) => this.db.customerObject.count(args as any),
             where,
             orderBy: { created_at: 'desc' },
             page: query.page,

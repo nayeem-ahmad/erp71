@@ -11,6 +11,7 @@ import { useI18n } from '@/lib/i18n';
 import { routes } from '@/lib/routes';
 import { useMe } from '@/hooks/use-me';
 import { tenantFromMe } from '@/lib/permissions';
+import { getWorkspaceItem } from '@/lib/session-store';
 
 const CHANNELS = ['PHONE', 'WALK_IN', 'POS'] as const;
 
@@ -19,7 +20,7 @@ export default function NewServiceComplaintPage() {
     const s = t.service;
     const router = useRouter();
     const me = useMe();
-    const tenant = tenantFromMe(me.data);
+    const tenant = tenantFromMe(me.data, getWorkspaceItem('tenant_id'));
     const stores = (tenant?.stores ?? []) as Array<{ id: string; name: string; service_kind?: string }>;
     const concernStores = stores.filter((store) => store.service_kind === 'SERVICE_CENTER' || store.service_kind === 'BOTH');
 

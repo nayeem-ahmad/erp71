@@ -256,7 +256,7 @@ export class ComplaintsService {
                 ...args,
                 include: COMPLAINT_INCLUDE,
             }),
-            count: (args) => this.db.serviceComplaint.count(args),
+            count: (args) => this.db.serviceComplaint.count(args as any),
             where,
             orderBy: { created_at: 'desc' },
             page: query.page,

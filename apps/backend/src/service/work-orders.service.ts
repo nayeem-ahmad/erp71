@@ -81,7 +81,7 @@ export class WorkOrdersService {
         }
         return paginatedFindMany({
             findMany: (args) => this.db.serviceWorkOrder.findMany({ ...args, include: WO_INCLUDE }),
-            count: (args) => this.db.serviceWorkOrder.count(args),
+            count: (args) => this.db.serviceWorkOrder.count(args as any),
             where,
             orderBy: { created_at: 'desc' },
             page: query.page,

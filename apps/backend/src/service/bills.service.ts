@@ -58,7 +58,7 @@ export class BillsService {
         }
         return paginatedFindMany({
             findMany: (args) => this.db.serviceBill.findMany({ ...args, include: BILL_INCLUDE }),
-            count: (args) => this.db.serviceBill.count(args),
+            count: (args) => this.db.serviceBill.count(args as any),
             where,
             orderBy: { created_at: 'desc' },
             page: query.page,
