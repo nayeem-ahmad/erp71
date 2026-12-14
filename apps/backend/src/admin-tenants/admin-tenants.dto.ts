@@ -70,6 +70,7 @@ export class UpdateAdminTenantFeaturesDto {
     @IsOptional() @IsBoolean() help?: boolean | null;
     @IsOptional() @IsBoolean() voice?: boolean | null;
     @IsOptional() @IsBoolean() manufacturing?: boolean | null;
+    @IsOptional() @IsBoolean() service?: boolean | null;
     @IsOptional() @IsBoolean() aiChat?: boolean | null;
     @IsOptional() @IsBoolean() externalImport?: boolean | null;
     @IsOptional() @IsBoolean() projects?: boolean | null;

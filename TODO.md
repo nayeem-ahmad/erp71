@@ -2302,6 +2302,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **Service Operations v1 CI: tenant feature DTO + rail** — `UpdateAdminTenantFeaturesDto.service`; admin tenant inherit Off count includes Service; rail order `projects, service, manufacturing, hr`. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14
+
 - [x] **Service Operations v1 review fix pass** — post-push `sync:service-constraints` (one active bill, one bag, one in-flight WO); refuse VOID when `paid > 0`; ESTIMATED ADJUSTMENT; freeze spares after CONFIRMED; `GET /service/technicians`; own-job guards; close in one transaction; `CREDIT_LIMIT` / `STOCK_INSUFFICIENT`. On `feat/service-operations-v1`; ROADMAP stays open until the feature ships. — done 2026-12-14
 
 - [x] **Service Operations v1 Task 8 (technician Jobs tab)** — staff Flutter Jobs tab; jobs-only login lands on `/jobs` not `/no-crm`; camera-only photos; `GET /service/work-orders?mine=1`. On `feat/service-operations-v1`; ROADMAP stays open until the feature ships. — done 2026-12-14
