@@ -30,6 +30,11 @@ describe('costBehaviourFor', () => {
         expect(costBehaviourFor('SHRINKAGE')).toBe('QUANTITY_ONLY');
         expect(costBehaviourFor('TRANSFER_IN')).toBe('QUANTITY_ONLY');
         expect(costBehaviourFor('STOCK_TAKE_ADJUSTMENT')).toBe('QUANTITY_ONLY');
+        expect(costBehaviourFor('SERVICE_ISSUE')).toBe('QUANTITY_ONLY');
+    });
+
+    it('returns a spare to the pool at the cost it left at', () => {
+        expect(costBehaviourFor('SERVICE_ISSUE_RETURN')).toBe('REVALUE');
     });
 
     // Found stock arrives from nowhere: there is no document behind it saying

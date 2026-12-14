@@ -43,6 +43,10 @@ export const NUMBERING_DOC_TYPES = [
   'SHRINKAGE',
   'STOCK_FOUND',
   'MEETING',
+  'SERVICE_COMPLAINT',
+  'SERVICE_WORK_ORDER',
+  'CUSTOMER_OBJECT',
+  'SERVICE_BILL',
 ] as const;
 export type NumberingDocType = (typeof NUMBERING_DOC_TYPES)[number];
 
@@ -52,13 +56,14 @@ export type NumberingResetPolicy = (typeof NUMBERING_RESET_POLICIES)[number];
 export const NUMBERING_SCOPES = ['TENANT', 'STORE', 'COUNTER'] as const;
 export type NumberingScope = (typeof NUMBERING_SCOPES)[number];
 
-export const NUMBERING_DOC_GROUPS = ['SALES', 'PURCHASES', 'INVENTORY', 'GENERAL'] as const;
+export const NUMBERING_DOC_GROUPS = ['SALES', 'PURCHASES', 'INVENTORY', 'SERVICE', 'GENERAL'] as const;
 export type NumberingDocGroup = (typeof NUMBERING_DOC_GROUPS)[number];
 
 export const NUMBERING_DOC_GROUP_LABELS: Record<NumberingDocGroup, string> = {
   SALES: 'Sales',
   PURCHASES: 'Purchases',
   INVENTORY: 'Inventory',
+  SERVICE: 'Service',
   GENERAL: 'General',
 };
 
@@ -114,6 +119,10 @@ export const NUMBERING_DOC_TYPE_INFO: Record<NumberingDocType, NumberingDocTypeI
     sharesColumnWith: 'SHRINKAGE',
   },
   MEETING: { label: 'Meeting minutes', plural: 'meeting minutes', group: 'GENERAL', prefix: 'MIN', scopes: BRANCH_SCOPES },
+  SERVICE_COMPLAINT: { label: 'Service complaint', plural: 'service complaints', group: 'SERVICE', prefix: 'CMP', scopes: BRANCH_SCOPES },
+  SERVICE_WORK_ORDER: { label: 'Service work order', plural: 'service work orders', group: 'SERVICE', prefix: 'WO', scopes: BRANCH_SCOPES },
+  CUSTOMER_OBJECT: { label: 'Customer object', plural: 'customer objects', group: 'SERVICE', prefix: 'CO', scopes: ['TENANT'] },
+  SERVICE_BILL: { label: 'Service bill', plural: 'service bills', group: 'SERVICE', prefix: 'SB', scopes: BRANCH_SCOPES },
 };
 
 export function isNumberingDocType(value: unknown): value is NumberingDocType {
@@ -175,6 +184,10 @@ export const DEFAULT_DOCUMENT_NUMBERING: Record<NumberingDocType, DocumentNumber
   SHRINKAGE: runningSeries('SHR'),
   STOCK_FOUND: runningSeries('FND'),
   MEETING: calendarYearSeries('MIN'),
+  SERVICE_COMPLAINT: fiscalYearSeries('CMP'),
+  SERVICE_WORK_ORDER: fiscalYearSeries('WO'),
+  CUSTOMER_OBJECT: runningSeries('CO'),
+  SERVICE_BILL: fiscalYearSeries('SB'),
 };
 
 type NumberingPreset = { key: string; label: string; config: DocumentNumberingConfig };
@@ -211,7 +224,8 @@ export const DOCUMENT_NUMBERING_PRESETS: NumberingPreset[] = [
 export function documentNumberingPresets(docType: NumberingDocType): NumberingPreset[] {
   if (docType === 'SALE') return DOCUMENT_NUMBERING_PRESETS;
   const prefix = NUMBERING_DOC_TYPE_INFO[docType].prefix;
-  return [
+  const allowed = NUMBERING_DOC_TYPE_INFO[docType].scopes;
+  const presets: NumberingPreset[] = [
     { key: 'fiscal-year', label: 'Yearly series (resets every July)', config: fiscalYearSeries(prefix) },
     {
       key: 'per-branch',
@@ -225,6 +239,7 @@ export function documentNumberingPresets(docType: NumberingDocType): NumberingPr
     },
     { key: 'running', label: 'Running number, never resets', config: runningSeries(prefix) },
   ];
+  return presets.filter((preset) => allowed.includes(preset.config.scope));
 }
 
 export const NUMBERING_RESET_LABELS: Record<NumberingResetPolicy, string> = {

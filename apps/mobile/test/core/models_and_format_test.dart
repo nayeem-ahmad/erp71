@@ -6,6 +6,7 @@ import 'package:erp71_mobile/core/format/format.dart';
 import 'package:erp71_mobile/features/crm/access.dart';
 import 'package:erp71_mobile/features/crm/data/crm_repository.dart';
 import 'package:erp71_mobile/features/crm/data/models.dart';
+import 'package:erp71_mobile/features/home/home_shell.dart';
 import 'package:erp71_mobile/ui/launch.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -135,6 +136,63 @@ void main() {
       );
       expect(redirectFor(signedIn(counters), '/sign-in'), '/cashiers');
       expect(redirectFor(signedIn(counters), '/home'), '/cashiers');
+    });
+
+    test('a technician without the CRM starts on Jobs, not /no-crm', () {
+      final tech = Workspace.fromJson(technicianWorkspaceJson());
+      final access = MobileAccess.of(tech);
+      expect(access.jobs, isTrue);
+      expect(access.crm, isFalse);
+      expect(access.business, isFalse);
+      expect(access.any, isTrue);
+      expect(access.startLocation, '/jobs');
+      expect(redirectFor(signedIn(tech), '/no-crm'), '/jobs');
+      expect(redirectFor(signedIn(tech), '/sign-in'), '/jobs');
+      expect(redirectFor(signedIn(tech), '/jobs'), isNull);
+      expect(shellTabsFor(access).map((tab) => tab.label).toList(), [
+        'Jobs',
+        'Alerts',
+      ]);
+    });
+
+    test('Jobs needs the plan flag and an active subscription', () {
+      expect(
+        MobileAccess.of(
+          Workspace.fromJson(
+            workspaceJson(
+              permissions: const ['SERVICE_TECH'],
+              premiumCrm: false,
+              premiumService: false,
+            ),
+          ),
+        ).jobs,
+        isFalse,
+      );
+      expect(
+        MobileAccess.of(
+          Workspace.fromJson(
+            workspaceJson(
+              permissions: const ['VIEW_SERVICE'],
+              premiumCrm: false,
+              premiumService: true,
+              status: 'PAST_DUE',
+            ),
+          ),
+        ).jobs,
+        isFalse,
+      );
+      expect(
+        MobileAccess.of(
+          Workspace.fromJson(
+            workspaceJson(
+              permissions: const ['VIEW_SERVICE'],
+              premiumCrm: false,
+              premiumService: true,
+            ),
+          ),
+        ).jobs,
+        isTrue,
+      );
     });
 
     test('the pulse waits for an active subscription, like the API', () {

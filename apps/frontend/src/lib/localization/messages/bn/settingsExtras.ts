@@ -276,6 +276,8 @@ export const settingsExtrasMessages = {
             PROFORMA_INVOICE: "প্রোফর্মা ইনভয়েস",
             PAYSLIP: "বেতন স্লিপ",
             DAILY_REPORT: "দৈনিক রিপোর্ট",
+            SERVICE_WO: "সার্ভিস জব",
+            SERVICE_BILL: "সার্ভিস বিল",
         },
     },
     tax: {

@@ -379,6 +379,7 @@ export const componentsMessages = {
         appDescriptions: {
             accounting: "वाउचर, लेजर, बैंक मिलान और वे विवरण जो एक लेखाकार माँगता है: लाभ-हानि, बैलेंस शीट, नकदी प्रवाह और वैट।",
             manufacturing: "सामग्री सूची और उत्पादन कार्य, हर इकाई की वास्तविक लागत के साथ।",
+            service: 'Complaints, technician jobs, spare issue and service bills.',
             chat: "ERP71 के भीतर चैनल और सीधे संदेशों वाली टीम चैट।",
         },
         pulse: {
@@ -391,6 +392,7 @@ export const componentsMessages = {
             purchase: "खुले खरीद ऑर्डर: {count}",
             storefront: "नए ऑनलाइन ऑर्डर: {count}",
             manufacturing: "चालू उत्पादन: {count}",
+            service: '{count, plural, one {# open job} other {# open jobs}}',
             imports: "रास्ते में शिपमेंट: {count}",
         },
         settings: {

@@ -109,6 +109,7 @@ export const accountingMastersUiMessages = {
                 investor_profit_accrual: 'Investor Profit Accrual',
                 investor_profit_payout: 'Investor Profit Payout',
                 bad_debt_write_off: 'Bad Debt Write-off',
+                service_invoice: 'Service Invoice',
             },
             conditionKeys: {
                 payment_mode: 'Payment Mode',

@@ -379,6 +379,7 @@ export const componentsMessages = {
         appDescriptions: {
             accounting: "Pièces, grands livres, rapprochement bancaire et les états que demande un comptable : compte de résultat, bilan, flux de trésorerie et TVA.",
             manufacturing: "Nomenclatures et ordres de fabrication, avec le coût réel de chaque unité produite.",
+            service: 'Complaints, technician jobs, spare issue and service bills.',
             chat: "Messagerie d’équipe avec canaux et messages directs, intégrée à ERP71.",
         },
         pulse: {
@@ -391,6 +392,7 @@ export const componentsMessages = {
             purchase: "{count, plural, one {# commande d’achat ouverte} other {# commandes d’achat ouvertes}}",
             storefront: "{count, plural, one {# nouvelle commande en ligne} other {# nouvelles commandes en ligne}}",
             manufacturing: "{count, plural, one {# ordre en cours} other {# ordres en cours}}",
+            service: '{count, plural, one {# open job} other {# open jobs}}',
             imports: "{count, plural, one {# expédition en route} other {# expéditions en route}}",
         },
         settings: {

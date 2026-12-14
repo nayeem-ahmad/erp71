@@ -13,6 +13,7 @@ Map<String, Object?> workspaceJson({
   ],
   Object? premiumCrm = true,
   Object? premiumAi = false,
+  Object? premiumService = false,
   String status = 'ACTIVE',
   List<Map<String, Object?>> stores = const [
     {'id': 'store-1', 'name': 'Main Store', 'tenant_id': 'tenant-1'},
@@ -36,6 +37,7 @@ Map<String, Object?> workspaceJson({
       'features_json': {
         'premiumCrm': premiumCrm,
         'premiumAi': premiumAi,
+        'premiumService': premiumService,
         'aiCreditsMonthly': 100,
       },
     },
@@ -292,6 +294,47 @@ List<Map<String, Object?>> channelsJson() => [
       'updated_at': '2026-09-01T00:00:00.000Z',
     },
 ];
+
+/// A field technician: Service Jobs, no CRM and no sales pulse.
+Map<String, Object?> technicianWorkspaceJson() => workspaceJson(
+  role: 'CASHIER',
+  permissions: const ['SERVICE_TECH', 'VIEW_SERVICE', 'ISSUE_SERVICE_SPARE'],
+  premiumCrm: false,
+  premiumService: true,
+);
+
+Map<String, Object?> workOrderJson({
+  String id = 'wo-1',
+  String number = 'WO-00001',
+  String status = 'ASSIGNED',
+}) => {
+  'id': id,
+  'work_order_number': number,
+  'status': status,
+  'warranty_mode': 'NON_WARRANTY',
+  'diagnosed_at': null,
+  'acked_at': null,
+  'customerObject': {
+    'serial_number': 'SN-100',
+    'sold_at': null,
+    'product': {'id': 'p-1', 'name': 'Fridge', 'sku': 'FR-1'},
+    'customer': {'id': 'c-1', 'name': 'Rahim Uddin', 'phone': '01712-345678'},
+  },
+  'complaint': {'complaint_number': 'SC-00001'},
+  'photos': <Object?>[],
+  'spareIssues': <Object?>[],
+  'spareWarehouses': [
+    {
+      'id': 'bag-1',
+      'name': "Karim's bag",
+      'location_kind': 'TECHNICIAN_BAG',
+      'employee_id': 'e-1',
+    },
+  ],
+  'bills': <Object?>[],
+  'technician': {'id': 'e-1', 'name': 'Karim Rahman'},
+  'store': {'id': 'store-1', 'name': 'Main Store'},
+};
 
 /// An owner of two branches: every business area plus the CRM.
 Map<String, Object?> ownerWorkspaceJson() => workspaceJson(

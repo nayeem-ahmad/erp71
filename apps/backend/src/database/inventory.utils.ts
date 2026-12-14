@@ -304,6 +304,9 @@ const NEGATIVE_STOCK_MOVEMENT_TYPES = new Set([
     // goods that came back is the undo of a receipt, same as a return reversal.
     'EXCHANGE_OUT',
     'EXCHANGE_IN_REVERSAL',
+    // Home-service spare issue follows the same tenant flag as a sale: default
+    // refuse, allow only when InventorySettings.allow_negative_stock is on.
+    'SERVICE_ISSUE',
 ]);
 
 /**

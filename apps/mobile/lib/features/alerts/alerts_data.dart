@@ -131,8 +131,11 @@ final unreadAlertsProvider = FutureProvider.autoDispose<int>((ref) {
 
 /// Where tapping a notification goes: approvals open the inbox whatever
 /// page the web links them to; everything else follows [mobileRouteFor].
-String? mobileRouteForAlert(String? type, String? link) =>
-    type == 'APPROVAL_REQUEST' ? '/approvals' : mobileRouteFor(link);
+String? mobileRouteForAlert(String? type, String? link) => switch (type) {
+  'APPROVAL_REQUEST' => '/approvals',
+  'SERVICE_JOB_ASSIGNED' => mobileRouteFor(link) ?? '/jobs',
+  _ => mobileRouteFor(link),
+};
 
 /// Where a notification's web link opens on the phone, or null when the
 /// phone has no screen for it and the alert itself is the whole message.
@@ -161,6 +164,9 @@ String? mobileRouteFor(String? link) {
       };
     case 'sales':
       return id(1) == 'cashier-sessions' ? '/cashiers' : null;
+    case 'service':
+      final record = id(2);
+      return record == null ? '/jobs' : '/jobs/$record';
   }
   return null;
 }

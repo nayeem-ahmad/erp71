@@ -1863,7 +1863,7 @@ A CRM-first tenant landed on `RetailDashboard` — sales, stock, top products �
 ---
 
 ## ROADMAP — Post-launch features
-- [ ] **Service Operations v1 (White Goods home service).** Spec landed on `dev` in #1136 (`docs/superpowers/specs/2026-12-14-service-operations-v1-design.md`). Awaiting human approval. Do not write plans or product code until then. Review on #1136: lock VOID/AR unwind, credit-only `service_invoice` rules, `SERVICE_ISSUE_RETURN` as REVALUE, Jobs `MobileAccess` + platform feature guards, warranty bill auto-estimate, and CCT `SERVICE_INVOICE` before a foundation PR. Added 2026-12-13.
+- [ ] **Service Operations v1 (White Goods home service).** Spec landed on `dev` in #1136 (`docs/superpowers/specs/2026-12-14-service-operations-v1-design.md`). Plan `docs/superpowers/plans/2026-12-14-service-operations-v1.md`. Implementing on `feat/service-operations-v1`. Do not mark COMPLETED until the feature ships. Added 2026-12-13.
 - [ ] **ERP71 Shop (customer app)** — spec `docs/superpowers/specs/2026-12-09-storefront-shopper-app-design.md`. Remaining after v1: wallets via Custom Tab, push, Bangla, password, store listing. Catalog is a 2-column photo grid (2026-12-10); a list-view toggle is still later.
 - [ ] **Sign71 neighbor (DocuSeal at `sign.erp71.com`).** Spec: `docs/superpowers/specs/2026-12-06-sign71-neighbor-design.md`. Plan: `docs/superpowers/plans/2026-12-06-sign71-neighbor.md`. Own repo `/opt/sign71`, Caddy neighbors, Tools → Sign opens the URL. Invite-only one-org desk; no SSO/API/embed in v1. Added 2026-12-06. Container and DB are up; public DNS `sign.erp71.com` A → `66.116.236.127` is still required before first admin and the envelope smoke.
 - [ ] **Sprint detail: saved named views, task type, and blocked/dependencies.** Added 2026-11-14 with the sprint filter row. The filters live in the URL, which is enough to share a view; a named view needs somewhere to store the name (localStorage is per browser, a shared view needs a table — no schema change was made). Task type was skipped because `ProjectTask` has no type; `ProjectType` belongs to the project. Blocked / dependencies was skipped because there is no dependency relation.
@@ -2301,6 +2301,24 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 - [ ] **Note counter: link to the cashier session.** "Should be in the drawer" is typed by hand. Opening the counter from a cashier session (or the day report) with the expected cash filled in would make the over/short check one tap.
 
 ## COMPLETED
+
+- [x] **Service Operations v1 CI: PageHeader has no icon** — drop `icon` on Service hub, job, object, and setup headers; hub breadcrumbs take all four `modulePageBreadcrumbs` args. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14
+
+- [x] **Service Operations v1 CI: tenantFromMe stores type** — new-complaint concern-SC picker uses `tenantFromMe<ServiceTenant>` so next build sees `stores`. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14
+
+- [x] **Service Operations v1 CI: nest/next build types** — `count(args as any)` on service lists; cast `event_type` so `service_spare_issue` stays off the Prisma enum; `tenantFromMe(me, tenantId)` on new complaint. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14
+
+- [x] **Service Operations v1 CI: posting-rules Service Invoice** — `POSTING_RULE_EVENT_TYPES` includes `service_invoice`; posting-rules labels in all 9 locales; event count 23. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14
+
+- [x] **Service Operations v1 CI: Prisma enums for service** — `StorePermission` (VIEW_SERVICE…MANAGE_SERVICE_SETTINGS) and `PostingRuleEventType.service_invoice` so signup can grant jobs and bootstrap can post confirm. Shared-types event list and `VOUCHER_TYPE_BY_EVENT` stay in step. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14
+
+- [x] **Service Operations v1 CI: tenant feature DTO + rail** — `UpdateAdminTenantFeaturesDto.service`; admin tenant inherit Off count includes Service; rail order `projects, service, manufacturing, hr`. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14
+
+- [x] **Service Operations v1 review fix pass** — post-push `sync:service-constraints` (one active bill, one bag, one in-flight WO); refuse VOID when `paid > 0`; ESTIMATED ADJUSTMENT; freeze spares after CONFIRMED; `GET /service/technicians`; own-job guards; close in one transaction; `CREDIT_LIMIT` / `STOCK_INSUFFICIENT`. On `feat/service-operations-v1`; ROADMAP stays open until the feature ships. — done 2026-12-14
+
+- [x] **Service Operations v1 Task 8 (technician Jobs tab)** — staff Flutter Jobs tab; jobs-only login lands on `/jobs` not `/no-crm`; camera-only photos; `GET /service/work-orders?mine=1`. On `feat/service-operations-v1`; ROADMAP stays open until the feature ships. — done 2026-12-14
+
+- [x] **Service Operations v1 Task 7 (setup, import, print)** — `/service/setup` symptoms, unique VISIT/LABOUR_HOME rates, technician bags, object Excel import skip codes, `PrintDocType` SERVICE_WO/SERVICE_BILL. On `feat/service-operations-v1`; ROADMAP stays open until the feature ships. — done 2026-12-14
 
 - [x] **Service Operations v1 design spec** — tenant `service` module (complaint → WO → spare issue → photos → credit-then-collect bill). Spec `docs/superpowers/specs/2026-12-14-service-operations-v1-design.md`. PR #1136 merged to `dev` as `9dd3c81b1`. Not released to `main`. Awaiting human approval before plans. — done 2026-12-13
 

@@ -912,6 +912,10 @@ export const adminMessages = {
                     label: 'Pembuatan',
                     hint: 'Modul Pembuatan (resipi BOM dan pesanan kerja pengeluaran) untuk penyewa pelan Premium. Diaktifkan secara lalai — guna ini sebagai suis kecemasan.',
                 },
+                service: {
+                    label: 'Service',
+                    hint: 'After-sales jobs (complaints, technicians, spares and bills). Off by default — use this as a kill switch once a plan grants the module.',
+                },
                 aiChat: {
                     label: "Pembantu AI",
                     hint: "Chatbot data perniagaan di pengepala. Memerlukan pelan Premium dan menggunakan kredit AI. Dimatikan secara lalai.",

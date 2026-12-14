@@ -50,6 +50,8 @@ export enum PrintDocType {
     /// getting a print path of its own.
     PAYSLIP = 'PAYSLIP',
     DAILY_REPORT = 'DAILY_REPORT',
+    SERVICE_WO = 'SERVICE_WO',
+    SERVICE_BILL = 'SERVICE_BILL',
 }
 
 export enum PaperSize {

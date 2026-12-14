@@ -76,6 +76,9 @@ const COST_BEHAVIOUR: Record<string, CostBehaviour> = {
     // the cost they left at — the line's stored unit cost — so issuing and
     // un-issuing nets the pool to zero, as a purchase return and its deletion do.
     PROJECT_ISSUE_REVERSAL: 'REVALUE',
+    // Service spare return: goods rejoin at the snapshotted issue cost so
+    // SERVICE_ISSUE (QUANTITY_ONLY) then SERVICE_ISSUE_RETURN nets the pool.
+    SERVICE_ISSUE_RETURN: 'REVALUE',
 };
 
 export function costBehaviourFor(movementType: string): CostBehaviour {
