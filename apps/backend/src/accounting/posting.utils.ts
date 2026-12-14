@@ -200,6 +200,10 @@ const VOUCHER_TYPE_BY_EVENT: Record<PostingEventType, string> = {
     // moved cash; see PlatformAccountingService.resolveVoucherType.
     platform_billing: VoucherType.JOURNAL,
     platform_expense: VoucherType.JOURNAL,
+    // Credit-then-collect: confirm raises AR (no cash), collect posts
+    // customer_payment. Spare issue is a skip in v1 and never reads this table.
+    service_invoice: VoucherType.JOURNAL,
+    service_spare_issue: VoucherType.JOURNAL,
 };
 
 function resolveVoucherType(

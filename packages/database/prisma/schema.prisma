@@ -214,6 +214,16 @@ enum StorePermission {
 
   // Team chat
   USE_TEAM_CHAT
+
+  // Service operations (White Goods home service)
+  VIEW_SERVICE
+  CREATE_SERVICE_JOB
+  ASSIGN_SERVICE_JOB
+  SERVICE_TECH
+  ISSUE_SERVICE_SPARE
+  CLOSE_SERVICE_JOB
+  MANAGE_SERVICE_BILL
+  MANAGE_SERVICE_SETTINGS
 }
 
 enum EmployeeStatus {
@@ -375,6 +385,10 @@ enum PostingRuleEventType {
   /// `postMultiLeg`, never by a PostingRule, so a tenant's rules cannot turn
   /// an opening position into revenue or purchases.
   party_opening_balance
+  /// Confirm of a service bill: Dr Accounts Receivable / Cr Service Revenue.
+  /// Collect reuses `customer_payment`. Warranty (zero-total) confirm posts
+  /// nothing. Spare issue is stock-qty only in v1 and has no posting rule.
+  service_invoice
 }
 
 /// A subsidiary-ledger party. Marks a control account (Accounts Receivable,

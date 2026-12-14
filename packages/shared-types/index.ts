@@ -1519,6 +1519,7 @@ export const PostingRuleEventType = {
   PLATFORM_EXPENSE: 'platform_expense',
   BAD_DEBT_WRITE_OFF: 'bad_debt_write_off',
   PARTY_OPENING_BALANCE: 'party_opening_balance',
+  SERVICE_INVOICE: 'service_invoice',
 } as const;
 export type PostingRuleEventType = (typeof PostingRuleEventType)[keyof typeof PostingRuleEventType];
 
