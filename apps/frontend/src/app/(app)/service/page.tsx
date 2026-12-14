@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ClipboardList, FileText, Inbox, LayoutDashboard, Settings, Cpu } from 'lucide-react';
+import { ClipboardList, FileText, Inbox, Settings, Cpu } from 'lucide-react';
 import { PageShell, PageHeader } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { modulePageBreadcrumbs } from '@/lib/page-breadcrumbs';
@@ -22,8 +22,12 @@ export default function ServiceHubPage() {
         <PageShell>
             <PageHeader
                 title={title}
-                breadcrumbs={modulePageBreadcrumbs(t.sidebar.modules.service)}
-                icon={<LayoutDashboard className="h-5 w-5" aria-hidden />}
+                breadcrumbs={modulePageBreadcrumbs(
+                    t.dashboardHome.breadcrumbHome,
+                    t.sidebar.modules.service,
+                    t.sidebar.modules.service,
+                    'service',
+                )}
             />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {SHORTCUTS.map((item) => {

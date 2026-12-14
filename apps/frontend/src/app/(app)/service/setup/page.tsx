@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Settings } from 'lucide-react';
 import { Button, CompactSection, Field, Input, PageHeader, PageShell, Select } from '@/components/ui';
 import { ImportDialog, type ImportField } from '@/components/import-dialog';
 import { api } from '@/lib/api';
@@ -112,7 +111,6 @@ export default function ServiceSetupPage() {
                 title={s.setupTitle}
                 subtitle={s.setupSubtitle}
                 breadcrumbs={modulePageBreadcrumbs(t.dashboardHome.breadcrumbHome, t.sidebar.modules.service, s.setupTitle, 'service')}
-                icon={<Settings className="h-5 w-5" aria-hidden />}
                 actions={
                     <Button variant="secondary" onClick={() => setImportOpen(true)}>{s.importObjects}</Button>
                 }

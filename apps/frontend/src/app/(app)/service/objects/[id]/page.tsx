@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Cpu } from 'lucide-react';
 import { PageShell, PageHeader, StatusBadge } from '@/components/ui';
 import { api } from '@/lib/api';
 import { toast } from '@/lib/toast';
@@ -54,7 +53,6 @@ export default function ServiceObjectDetailPage() {
                     [{ label: s.objectsTitle, href: routes.service.objects }],
                     row.serial_number,
                 )}
-                icon={<Cpu className="h-5 w-5" aria-hidden />}
             />
             <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-3 md:p-4 text-sm">
                 <p>{s.objectsTitle}: {row.object_number}</p>

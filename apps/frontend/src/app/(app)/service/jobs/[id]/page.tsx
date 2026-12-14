@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { ClipboardList } from 'lucide-react';
 import { PageShell, PageHeader, Button, Field, Input, Select, StatusBadge } from '@/components/ui';
 import StockProductPicker from '@/components/document-entry/StockProductPicker';
 import { api } from '@/lib/api';
@@ -415,7 +414,6 @@ export default function ServiceJobDetailPage() {
                     [{ label: s.jobsTitle, href: routes.service.jobs }],
                     job.work_order_number,
                 )}
-                icon={<ClipboardList className="h-5 w-5" aria-hidden />}
                 actions={
                     <>
                         <Button variant="secondary" onClick={() => void printJobCard()}>{s.printJob}</Button>
