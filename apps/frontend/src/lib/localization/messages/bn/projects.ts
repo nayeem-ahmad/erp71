@@ -476,6 +476,8 @@ export const projectsMessages = {
         placeholder: 'যে কাজটি করবে তার যা জানা দরকার।',
         saveFailed: 'বিবরণ সংরক্ষণ করা যায়নি',
         addHint: "কী দরকার, আর কখন কাজটি শেষ বলে ধরা হবে। মার্কডাউন ও পেস্ট করা স্ক্রিনশট দুটোই চলে।",
+        showMore: 'আরও দেখুন',
+        showLess: 'কম দেখুন',
     },
 
     dates: {

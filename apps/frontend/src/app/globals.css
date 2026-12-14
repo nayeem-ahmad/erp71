@@ -278,3 +278,39 @@
         min-width: 0;
     }
 }
+
+/*
+ * Task list descriptions. Compact density sets nowrap on every cell and turns
+ * a stacked block back into one line — right for a date over a time, wrong
+ * for a paragraph. A long description or an unbroken URL then either spills
+ * out of the column or stretches the row. This cell wraps inside its width,
+ * and the show-more control stays on its own line (the compact rule above
+ * would otherwise flatten a `.block`).
+ */
+.task-description-preview {
+    display: inline-block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    vertical-align: top;
+}
+
+.task-description-toggle {
+    display: block;
+    max-width: 100%;
+    white-space: normal;
+}
+
+/* Compact density shrinks every button in the actions gutter to a square.
+   This toggle is a text control in the description cell, so it keeps its line. */
+.dt-single-line td .task-description-toggle {
+    display: block;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    white-space: normal;
+}

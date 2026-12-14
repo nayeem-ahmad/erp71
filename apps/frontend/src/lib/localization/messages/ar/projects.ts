@@ -476,6 +476,8 @@ export const projectsMessages = {
         placeholder: "كل ما يحتاج من ينفّذ هذا إلى معرفته.",
         saveFailed: "تعذّر حفظ الوصف",
         addHint: "ما المطلوب، وكيف ستعرف أن العمل اكتمل. يدعم Markdown ولصق لقطات الشاشة.",
+        showMore: "عرض المزيد",
+        showLess: "عرض أقل",
     },
 
     dates: {

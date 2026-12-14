@@ -37,6 +37,7 @@ import TaskRowSelect, {
     assigneeOptions,
     statusOptions,
 } from '@/components/projects/TaskRowSelect';
+import { TaskDescriptionPreview } from '@/components/projects/task-description-preview';
 import { useProjectMeta } from '@/components/projects/use-project-meta';
 import {
     assigneeColumns,
@@ -553,7 +554,13 @@ function TasksPage() {
                 cell: ({ row }: { row: { original: TaskRow } }) => {
                     const text = descriptionPreview(row.original.description);
                     if (!text) return '—';
-                    return <span title={text}>{text}</span>;
+                    return (
+                        <TaskDescriptionPreview
+                            text={text}
+                            showMoreLabel={m.description.showMore}
+                            showLessLabel={m.description.showLess}
+                        />
+                    );
                 },
             },
             {

@@ -476,6 +476,8 @@ export const projectsMessages = {
         placeholder: "Alles, was die ausführende Person wissen muss.",
         saveFailed: "Die Beschreibung konnte nicht gespeichert werden",
         addHint: "Was gebraucht wird und woran man erkennt, dass es fertig ist. Markdown und eingefügte Screenshots funktionieren.",
+        showMore: "Mehr anzeigen",
+        showLess: "Weniger anzeigen",
     },
 
     dates: {

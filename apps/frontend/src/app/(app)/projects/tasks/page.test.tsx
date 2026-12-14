@@ -526,6 +526,34 @@ describe('Tasks page', () => {
             expect(screen.getByText('Needs an idempotency key.')).toBeInTheDocument();
             expect(screen.queryByText(/\*\*idempotency\*\*/)).not.toBeInTheDocument();
             expect(screen.queryByText(/cdn\/x\.png/)).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /show more/i })).not.toBeInTheDocument();
+        });
+
+        it('clamps a long description, and the toggle does not open or select the row', async () => {
+            const description = `${'Replace the meter seal and photograph the board. '.repeat(8)}https://files.example.com/${'a'.repeat(80)}`;
+            getProjectTasks.mockResolvedValue({
+                items: [task({ description })],
+                total: 1,
+                page: 1,
+                limit: 25,
+                pages: 1,
+            });
+            render(<TasksPage />);
+            await screen.findByText('Wire the meter');
+
+            expect(screen.getByTestId('task-description-text')).toHaveClass('line-clamp-3');
+            expect(screen.getByTestId('task-description')).toHaveClass('task-description-preview');
+
+            fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+
+            expect(screen.queryByTestId('task-detail-panel')).not.toBeInTheDocument();
+            expect(screen.getByRole('checkbox', { name: 'Select row' })).not.toBeChecked();
+            expect(screen.getByTestId('task-description-text')).not.toHaveClass('line-clamp-3');
+
+            fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+
+            expect(screen.getByTestId('task-description-text')).toHaveClass('line-clamp-3');
+            expect(screen.queryByTestId('task-detail-panel')).not.toBeInTheDocument();
         });
 
         it('offers every named board column in the status filter, not only the three categories', async () => {

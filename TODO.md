@@ -2302,6 +2302,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **Task list: long descriptions clamp with Show more / Show less** — the tasks list printed the whole description in the cell, so a large value stretched the row and an unbroken URL spilled out of the column. The cell now holds a long description to three lines, wraps long tokens, and the toggle does not open or select the row. Support ticket #172. — done 2026-12-14
+
 - [x] **Service Operations v1 deploy: bag unique on Warehouse** — `sync:service-constraints` indexes `"Warehouse"`, not `"warehouses"`. Production db-prepare aborted with `42P01`. — done 2026-12-14
 
 - [x] **Service Operations v1 CI: PageHeader has no icon** — drop `icon` on Service hub, job, object, and setup headers; hub breadcrumbs take all four `modulePageBreadcrumbs` args. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14

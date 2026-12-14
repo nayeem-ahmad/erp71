@@ -476,6 +476,8 @@ export const projectsMessages = {
         placeholder: "Tout ce que la personne chargée de la tâche doit savoir.",
         saveFailed: "Impossible d'enregistrer la description",
         addHint: "Ce qu'il faut, et comment savoir que c'est terminé. Le Markdown et les captures d'écran collées fonctionnent.",
+        showMore: "Voir plus",
+        showLess: "Voir moins",
     },
 
     dates: {

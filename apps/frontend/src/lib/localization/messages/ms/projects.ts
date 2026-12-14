@@ -476,6 +476,8 @@ export const projectsMessages = {
         placeholder: 'Apa-apa yang perlu diketahui oleh orang yang membuatnya.',
         saveFailed: 'Penerangan tidak dapat disimpan',
         addHint: "Apa yang diperlukan, dan bagaimana anda tahu ia selesai. Markdown dan tangkapan skrin yang ditampal boleh digunakan.",
+        showMore: 'Tunjuk lagi',
+        showLess: 'Tunjuk kurang',
     },
 
     dates: {

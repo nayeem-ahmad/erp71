@@ -478,6 +478,8 @@ export const projectsMessages = {
         placeholder: 'Anything the person doing this needs to know.',
         saveFailed: 'Could not save the description',
         addHint: "What's needed, and how you'll know it's done. Markdown and pasted screenshots work.",
+        showMore: 'Show more',
+        showLess: 'Show less',
     },
 
     dates: {

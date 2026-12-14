@@ -476,6 +476,8 @@ export const projectsMessages = {
         placeholder: "Todo lo que necesita saber quien vaya a hacerlo.",
         saveFailed: "No se pudo guardar la descripción",
         addHint: "Qué se necesita y cómo sabrás que está terminado. Funcionan el Markdown y las capturas pegadas.",
+        showMore: "Ver más",
+        showLess: "Ver menos",
     },
 
     dates: {
