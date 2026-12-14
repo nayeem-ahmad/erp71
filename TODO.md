@@ -2302,6 +2302,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **Service Operations v1 deploy: bag unique on Warehouse** — `sync:service-constraints` indexes `"Warehouse"`, not `"warehouses"`. Production db-prepare aborted with `42P01`. — done 2026-12-14
+
 - [x] **Service Operations v1 CI: PageHeader has no icon** — drop `icon` on Service hub, job, object, and setup headers; hub breadcrumbs take all four `modulePageBreadcrumbs` args. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14
 
 - [x] **Service Operations v1 CI: tenantFromMe stores type** — new-complaint concern-SC picker uses `tenantFromMe<ServiceTenant>` so next build sees `stores`. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14

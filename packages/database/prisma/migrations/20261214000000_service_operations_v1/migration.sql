@@ -14,11 +14,11 @@ ALTER TYPE "PostingRuleEventType" ADD VALUE IF NOT EXISTS 'service_invoice';
 
 ALTER TABLE "stores" ADD COLUMN IF NOT EXISTS "service_kind" TEXT NOT NULL DEFAULT 'NONE';
 
-ALTER TABLE "warehouses" ADD COLUMN IF NOT EXISTS "location_kind" TEXT NOT NULL DEFAULT 'GENERAL';
-ALTER TABLE "warehouses" ADD COLUMN IF NOT EXISTS "employee_id" TEXT;
+ALTER TABLE "Warehouse" ADD COLUMN IF NOT EXISTS "location_kind" TEXT NOT NULL DEFAULT 'GENERAL';
+ALTER TABLE "Warehouse" ADD COLUMN IF NOT EXISTS "employee_id" TEXT;
 
 CREATE UNIQUE INDEX IF NOT EXISTS warehouses_technician_bag_employee
-ON warehouses (tenant_id, employee_id)
+ON "Warehouse" (tenant_id, employee_id)
 WHERE location_kind = 'TECHNICIAN_BAG' AND employee_id IS NOT NULL;
 
 CREATE UNIQUE INDEX IF NOT EXISTS service_bills_one_active_per_wo
