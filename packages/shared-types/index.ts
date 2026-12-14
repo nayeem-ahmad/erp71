@@ -198,6 +198,16 @@ export const StorePermission = {
   // permission that grants reading someone else's thread — not even for OWNER,
   // who bypasses every check in this list. See apps/backend/src/chat.
   USE_TEAM_CHAT: "USE_TEAM_CHAT",
+
+  // Service operations (White Goods home service)
+  VIEW_SERVICE: "VIEW_SERVICE",
+  CREATE_SERVICE_JOB: "CREATE_SERVICE_JOB",
+  ASSIGN_SERVICE_JOB: "ASSIGN_SERVICE_JOB",
+  SERVICE_TECH: "SERVICE_TECH",
+  ISSUE_SERVICE_SPARE: "ISSUE_SERVICE_SPARE",
+  CLOSE_SERVICE_JOB: "CLOSE_SERVICE_JOB",
+  MANAGE_SERVICE_BILL: "MANAGE_SERVICE_BILL",
+  MANAGE_SERVICE_SETTINGS: "MANAGE_SERVICE_SETTINGS",
 } as const;
 export type StorePermission = (typeof StorePermission)[keyof typeof StorePermission];
 
@@ -259,6 +269,14 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, StorePermission[]> = {
     StorePermission.PUBLISH_BLOG,
     StorePermission.MANAGE_STOREFRONT_PAGES,
     StorePermission.USE_TEAM_CHAT,
+    StorePermission.VIEW_SERVICE,
+    StorePermission.CREATE_SERVICE_JOB,
+    StorePermission.ASSIGN_SERVICE_JOB,
+    StorePermission.SERVICE_TECH,
+    StorePermission.ISSUE_SERVICE_SPARE,
+    StorePermission.CLOSE_SERVICE_JOB,
+    StorePermission.MANAGE_SERVICE_BILL,
+    StorePermission.MANAGE_SERVICE_SETTINGS,
   ],
   [UserRole.CASHIER]: [
     StorePermission.VIEW_PRODUCT_CATALOG,
@@ -271,6 +289,8 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, StorePermission[]> = {
     StorePermission.VIEW_LEDGER,
     StorePermission.USE_TEAM_CHAT,
     StorePermission.VIEW_MEETINGS,
+    StorePermission.VIEW_SERVICE,
+    StorePermission.CREATE_SERVICE_JOB,
   ],
   [UserRole.ACCOUNTANT]: [
     StorePermission.VIEW_PRODUCT_CATALOG,
@@ -286,6 +306,8 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, StorePermission[]> = {
     StorePermission.MANAGE_INVESTORS,
     StorePermission.USE_TEAM_CHAT,
     StorePermission.VIEW_MEETINGS,
+    StorePermission.VIEW_SERVICE,
+    StorePermission.MANAGE_SERVICE_BILL,
   ],
 };
 
@@ -548,6 +570,8 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.MANAGE_COUNTERS,
       StorePermission.SWITCH_STORES,
       StorePermission.VIEW_CONSOLIDATED_REPORTS,
+      StorePermission.VIEW_SERVICE,
+      StorePermission.CREATE_SERVICE_JOB,
       ...CHAT, ...MEETINGS_VIEW,
     ],
   },
@@ -566,6 +590,8 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.CREATE_SALES_ORDER,
       StorePermission.CREATE_QUOTATION,
       StorePermission.VIEW_CUSTOMER_CREDIT,
+      StorePermission.VIEW_SERVICE,
+      StorePermission.CREATE_SERVICE_JOB,
       ...CHAT, ...MEETINGS_VIEW,
     ],
   },
@@ -701,6 +727,8 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.WRITE_OFF_CUSTOMER_DEBT,
       StorePermission.SWITCH_STORES,
       StorePermission.VIEW_CONSOLIDATED_REPORTS,
+      StorePermission.VIEW_SERVICE,
+      StorePermission.MANAGE_SERVICE_BILL,
       ...CHAT, ...MEETINGS_VIEW,
     ],
   },
@@ -823,6 +851,43 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.MANAGE_PROJECT_TASKS,
       StorePermission.LOG_PROJECT_TIME,
       ...CHAT,
+    ],
+  },
+
+  /* -------------------------------- Service -------------------------------- */
+  {
+    key: "service_manager",
+    name: "Service Manager",
+    module: "Service",
+    level: TenantRoleLevel.MANAGER,
+    description:
+      "Runs the service centre: assign technicians, issue spares, bill and close jobs.",
+    coarseRoles: [UserRole.CASHIER],
+    permissions: [
+      StorePermission.VIEW_SERVICE,
+      StorePermission.CREATE_SERVICE_JOB,
+      StorePermission.ASSIGN_SERVICE_JOB,
+      StorePermission.SERVICE_TECH,
+      StorePermission.ISSUE_SERVICE_SPARE,
+      StorePermission.CLOSE_SERVICE_JOB,
+      StorePermission.MANAGE_SERVICE_BILL,
+      StorePermission.MANAGE_SERVICE_SETTINGS,
+      ...CHAT, ...MEETINGS_VIEW,
+    ],
+  },
+  {
+    key: "service_technician",
+    name: "Service Technician",
+    module: "Service",
+    level: TenantRoleLevel.USER,
+    description:
+      "Works assigned jobs: diagnosis, bag spares and photo proof. Cannot close or bill.",
+    coarseRoles: [UserRole.CASHIER],
+    permissions: [
+      StorePermission.VIEW_SERVICE,
+      StorePermission.SERVICE_TECH,
+      StorePermission.ISSUE_SERVICE_SPARE,
+      ...CHAT, ...MEETINGS_VIEW,
     ],
   },
 
@@ -1087,6 +1152,14 @@ export const STORE_PERMISSION_LABELS: Record<StorePermission, string> = {
   [StorePermission.MANAGE_STOREFRONT_PAGES]:
     "Create & edit storefront pages and menu links",
   [StorePermission.USE_TEAM_CHAT]: "Use team chat",
+  [StorePermission.VIEW_SERVICE]: "View service jobs",
+  [StorePermission.CREATE_SERVICE_JOB]: "Register service complaints",
+  [StorePermission.ASSIGN_SERVICE_JOB]: "Assign service technicians",
+  [StorePermission.SERVICE_TECH]: "Work assigned service jobs",
+  [StorePermission.ISSUE_SERVICE_SPARE]: "Issue service spares",
+  [StorePermission.CLOSE_SERVICE_JOB]: "Close service jobs",
+  [StorePermission.MANAGE_SERVICE_BILL]: "Manage service bills",
+  [StorePermission.MANAGE_SERVICE_SETTINGS]: "Manage service settings",
 };
 
 /** Store permissions grouped by feature area — drives the per-branch permission matrix UI. */
@@ -1175,6 +1248,19 @@ export const STORE_PERMISSION_GROUPS: { label: string; permissions: StorePermiss
     permissions: [
       StorePermission.VIEW_HR,
       StorePermission.VIEW_PAYROLL,
+    ],
+  },
+  {
+    label: "Service",
+    permissions: [
+      StorePermission.VIEW_SERVICE,
+      StorePermission.CREATE_SERVICE_JOB,
+      StorePermission.ASSIGN_SERVICE_JOB,
+      StorePermission.SERVICE_TECH,
+      StorePermission.ISSUE_SERVICE_SPARE,
+      StorePermission.CLOSE_SERVICE_JOB,
+      StorePermission.MANAGE_SERVICE_BILL,
+      StorePermission.MANAGE_SERVICE_SETTINGS,
     ],
   },
   {
@@ -1433,6 +1519,7 @@ export const PostingRuleEventType = {
   PLATFORM_EXPENSE: 'platform_expense',
   BAD_DEBT_WRITE_OFF: 'bad_debt_write_off',
   PARTY_OPENING_BALANCE: 'party_opening_balance',
+  SERVICE_INVOICE: 'service_invoice',
 } as const;
 export type PostingRuleEventType = (typeof PostingRuleEventType)[keyof typeof PostingRuleEventType];
 
@@ -1842,6 +1929,8 @@ export interface PlatformFeatures {
   help: boolean;
   voice: boolean;
   manufacturing: boolean;
+  /** White Goods home-service module (complaints, jobs, bills). */
+  service: boolean;
   aiChat: boolean;
   /** Lets a tenant admin run the external-ERP import from Data Management. */
   externalImport: boolean;
@@ -1874,6 +1963,7 @@ export const DEFAULT_PLATFORM_FEATURES: PlatformFeatures = {
   help: false,
   voice: false,
   manufacturing: false,
+  service: false,
   aiChat: false,
   externalImport: false,
   projects: false,
@@ -1890,6 +1980,7 @@ export const PLATFORM_FEATURE_KEYS: PlatformFeatureKey[] = [
   'help',
   'voice',
   'manufacturing',
+  'service',
   'aiChat',
   'externalImport',
   'projects',
@@ -1944,6 +2035,7 @@ const PLATFORM_FEATURE_SETTING_KEYS: Record<keyof PlatformFeatures, string> = {
   help: 'help_enabled',
   voice: 'voice_enabled',
   manufacturing: 'manufacturing_enabled',
+  service: 'service_enabled',
   aiChat: 'ai_chat_enabled',
   externalImport: 'external_import_enabled',
   projects: 'projects_enabled',
@@ -1962,6 +2054,7 @@ export function parsePlatformFeatures(
     help: settings[PLATFORM_FEATURE_SETTING_KEYS.help] === 'true',
     voice: settings[PLATFORM_FEATURE_SETTING_KEYS.voice] === 'true',
     manufacturing: settings[PLATFORM_FEATURE_SETTING_KEYS.manufacturing] === 'true',
+    service: settings[PLATFORM_FEATURE_SETTING_KEYS.service] === 'true',
     aiChat: settings[PLATFORM_FEATURE_SETTING_KEYS.aiChat] === 'true',
     externalImport: settings[PLATFORM_FEATURE_SETTING_KEYS.externalImport] === 'true',
     projects: settings[PLATFORM_FEATURE_SETTING_KEYS.projects] === 'true',

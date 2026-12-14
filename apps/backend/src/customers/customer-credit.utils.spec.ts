@@ -30,5 +30,7 @@ describe('customer-credit.utils', () => {
         // Only a payment carries a discount; nothing else may pick one up.
         expect(customerLedgerDueDelta('CREDIT_SALE', 100, 3)).toBe(100);
         expect(customerLedgerDueDelta('PAYOUT', 100, 3)).toBe(100);
+        expect(customerLedgerDueDelta('SERVICE_INVOICE', 100)).toBe(100);
+        expect(customerLedgerDueDelta('SERVICE_INVOICE', 100, 3)).toBe(100);
     });
 });

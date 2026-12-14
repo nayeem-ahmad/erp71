@@ -26,6 +26,18 @@ class MoreScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          if (access?.jobs ?? false)
+            _Section(
+              title: 'Service',
+              entries: [
+                _Entry(
+                  icon: Icons.handyman_outlined,
+                  label: 'Jobs',
+                  detail: 'Assigned service jobs',
+                  onTap: () => context.go('/jobs'),
+                ),
+              ],
+            ),
           if (access?.cashiers ?? false)
             _Section(
               title: 'Shop',

@@ -280,6 +280,13 @@ step "prisma db push" \
 step sync:branch-constraints \
     npm run sync:branch-constraints --workspace=@erp71/database
 
+# sync:service-constraints runs AFTER db push. The push drops indexes the
+# schema does not describe, and the one-active-bill unique, the one-bag
+# unique, and the one-in-flight-WO unique are raw SQL. This puts them back
+# on every boot.
+step sync:service-constraints \
+    npm run sync:service-constraints --workspace=@erp71/database
+
 # sync:expense-heads runs AFTER db push. The push adds ExpenseHead and a
 # nullable ExpenseEntry.head_id and copies nothing, so every expense recorded
 # before this release would have no head. This creates one head per category
@@ -339,6 +346,9 @@ step sync:nav-tools-2026-11b \
 # Sign71 neighbor: Tools → Sign opens sign.erp71.com. New leaf. Idempotent.
 step sync:nav-sign71 \
     npm run sync:nav-layout --workspace=@erp71/database -- --nodes=tools.sign71
+
+step sync:nav-service \
+    npm run sync:nav-layout --workspace=@erp71/database -- --nodes=service,service.overview,service.complaints,service.jobs,service.objects,service.bills,service.setup
 
 # The KPI scorecard: `account-settings.scorecard` under the tenant Admin module
 # (it started as a root `scorecard` module and moved there 2026-11-17) and

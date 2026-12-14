@@ -461,4 +461,15 @@ export const routes = {
         analytics: '/manufacturing/analytics',
         productPL: '/manufacturing/product-pl',
     },
+    service: {
+        root: '/service',
+        complaints: '/service/complaints',
+        complaintNew: '/service/complaints/new',
+        jobs: '/service/jobs',
+        jobDetail: (id: string) => `/service/jobs/${id}` as const,
+        objects: '/service/objects',
+        objectDetail: (id: string) => `/service/objects/${id}` as const,
+        bills: '/service/bills',
+        setup: '/service/setup',
+    },
 } as const;

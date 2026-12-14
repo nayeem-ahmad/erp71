@@ -65,6 +65,9 @@ export class PlanFeaturesDto {
     premiumManufacturing!: boolean;
 
     @IsBoolean()
+    premiumService!: boolean;
+
+    @IsBoolean()
     premiumStorefront!: boolean;
 
     @IsBoolean()

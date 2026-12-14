@@ -919,6 +919,10 @@ export const adminMessages = {
                 label: "Fertigung",
                 hint: "Fertigungsmodul (Stücklisten und Fertigungsaufträge) für Mandanten im Premium-Tarif. Standardmäßig an — nutzen Sie dies als Notschalter.",
             },
+            service: {
+                label: 'Service',
+                hint: 'After-sales jobs (complaints, technicians, spares and bills). Off by default — use this as a kill switch once a plan grants the module.',
+            },
             aiChat: {
                 label: "KI-Assistent",
                 hint: "Chatbot für Geschäftsdaten in der Kopfzeile. Erfordert einen Premium-Tarif und verbraucht KI-Credits. Standardmäßig aus.",

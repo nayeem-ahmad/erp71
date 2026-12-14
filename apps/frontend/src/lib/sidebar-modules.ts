@@ -126,6 +126,7 @@ export interface SidebarModulesInput {
     canAccessAccountingAdvanced?: boolean;
     canAccessPremiumCrm?: boolean;
     canAccessManufacturing?: boolean;
+    canAccessService?: boolean;
     canAccessProjects?: boolean;
     canAccessPlatformAccounting?: boolean;
     canAccessAdmin?: boolean;
@@ -167,6 +168,7 @@ function legacyModuleGate(module: ResolvedNavModule, input: SidebarModulesInput)
     if (module.key === 'help') return Boolean(input.helpEnabled);
     if (module.key === 'support') return Boolean(input.supportEnabled);
     if (module.key === 'manufacturing') return Boolean(input.canAccessManufacturing);
+    if (module.key === 'service') return Boolean(input.canAccessService);
     if (module.key === 'projects') return Boolean(input.canAccessProjects);
     // Module-level entitlement from NAV_REGISTRY. Declared for `chat`
     // since team chat shipped, but silently dropped in resolution until

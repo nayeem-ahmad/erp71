@@ -35,6 +35,15 @@ export async function purchaseQrDataUrl(purchaseId: string): Promise<string | un
     return qrDataUrl(`${window.location.origin}${routes.purchases.purchaseDetail(purchaseId)}`);
 }
 
+/** The address a printed service job card or bill QR opens. */
+export function serviceJobUrl(jobId: string, origin: string = window.location.origin): string {
+    return `${origin}${routes.service.jobDetail(jobId)}`;
+}
+
+export async function serviceJobQrDataUrl(jobId: string): Promise<string | undefined> {
+    return qrDataUrl(serviceJobUrl(jobId));
+}
+
 async function qrDataUrl(url: string): Promise<string | undefined> {
     try {
         return await QRCode.toDataURL(url, { margin: 1, width: 240 });

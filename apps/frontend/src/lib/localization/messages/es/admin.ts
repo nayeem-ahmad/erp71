@@ -919,6 +919,10 @@ export const adminMessages = {
                 label: "Fabricación",
                 hint: "Módulo de fabricación (listas de materiales y órdenes de producción) para espacios con plan Premium. Activado por defecto: úselo como interruptor de emergencia.",
             },
+            service: {
+                label: 'Service',
+                hint: 'After-sales jobs (complaints, technicians, spares and bills). Off by default — use this as a kill switch once a plan grants the module.',
+            },
             aiChat: {
                 label: "Asistente de IA",
                 hint: "Chatbot de datos de negocio en la cabecera. Requiere plan Premium y consume créditos de IA. Desactivado por defecto.",

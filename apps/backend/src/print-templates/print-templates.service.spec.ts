@@ -217,6 +217,19 @@ describe('PrintTemplatesService', () => {
             expect(result.template_id).toBe('default');
         });
 
+        it('resolves SERVICE_WO and SERVICE_BILL against the default template', async () => {
+            db.printTemplate.findMany.mockResolvedValue([
+                template({ id: 'default', is_default: true }),
+                template({ id: 'invoice', is_default: false, doc_types: ['SALES_INVOICE'] }),
+            ]);
+            expect(PrintDocType.SERVICE_WO).toBe('SERVICE_WO');
+            expect(PrintDocType.SERVICE_BILL).toBe('SERVICE_BILL');
+            const job = await service.resolve('ten1', PrintDocType.SERVICE_WO);
+            const bill = await service.resolve('ten1', PrintDocType.SERVICE_BILL);
+            expect(job.template_id).toBe('default');
+            expect(bill.template_id).toBe('default');
+        });
+
         it('falls back to the tenant default for other document types', async () => {
             db.printTemplate.findMany.mockResolvedValue([
                 template({ id: 'default', is_default: true }),

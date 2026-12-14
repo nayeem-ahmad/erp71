@@ -21,6 +21,7 @@ abstract final class ShellBranch {
   static const alerts = 6;
   static const more = 7;
   static const approvals = 8;
+  static const jobs = 9;
 }
 
 /// One entry of the bottom bar, and the branches it stands for.
@@ -50,33 +51,43 @@ const _alertsTab = ShellTab(
 /// The bar for [access]. Someone who runs the shop gets *Home · Approvals ·
 /// Alerts · More*, with Cashiers and the CRM behind More; a CRM-only member
 /// keeps the CRM's own four tabs, with Alerts beside them.
+const _jobsTab = ShellTab(
+  label: 'Jobs',
+  icon: Icons.handyman_outlined,
+  selectedIcon: Icons.handyman,
+  branches: [ShellBranch.jobs],
+);
+
 List<ShellTab> shellTabsFor(MobileAccess access) {
   if (!access.business) {
-    return const [
-      ShellTab(
-        label: 'Overview',
-        icon: Icons.space_dashboard_outlined,
-        selectedIcon: Icons.space_dashboard,
-        branches: [ShellBranch.crm],
-      ),
-      ShellTab(
-        label: 'Leads',
-        icon: Icons.people_alt_outlined,
-        selectedIcon: Icons.people_alt,
-        branches: [ShellBranch.leads],
-      ),
-      ShellTab(
-        label: 'Activities',
-        icon: Icons.event_note_outlined,
-        selectedIcon: Icons.event_note,
-        branches: [ShellBranch.activities],
-      ),
-      ShellTab(
-        label: 'Contacts',
-        icon: Icons.contacts_outlined,
-        selectedIcon: Icons.contacts,
-        branches: [ShellBranch.contacts],
-      ),
+    return [
+      if (access.jobs) _jobsTab,
+      if (access.crm) ...const [
+        ShellTab(
+          label: 'Overview',
+          icon: Icons.space_dashboard_outlined,
+          selectedIcon: Icons.space_dashboard,
+          branches: [ShellBranch.crm],
+        ),
+        ShellTab(
+          label: 'Leads',
+          icon: Icons.people_alt_outlined,
+          selectedIcon: Icons.people_alt,
+          branches: [ShellBranch.leads],
+        ),
+        ShellTab(
+          label: 'Activities',
+          icon: Icons.event_note_outlined,
+          selectedIcon: Icons.event_note,
+          branches: [ShellBranch.activities],
+        ),
+        ShellTab(
+          label: 'Contacts',
+          icon: Icons.contacts_outlined,
+          selectedIcon: Icons.contacts,
+          branches: [ShellBranch.contacts],
+        ),
+      ],
       _alertsTab,
     ];
   }
@@ -107,6 +118,7 @@ List<ShellTab> shellTabsFor(MobileAccess access) {
         ShellBranch.leads,
         ShellBranch.activities,
         ShellBranch.contacts,
+        ShellBranch.jobs,
       ],
     ),
   ];

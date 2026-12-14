@@ -275,6 +275,12 @@ void main() {
     expect(mobileRouteFor('/sales/cashier-sessions'), '/cashiers');
     expect(mobileRouteFor('/approvals?kind=EXPENSE_CLAIM'), '/approvals');
     expect(mobileRouteFor('/dashboard'), '/home');
+    expect(mobileRouteFor('/service/jobs/wo-1'), '/jobs/wo-1');
+    expect(mobileRouteFor('/service/jobs'), '/jobs');
+    expect(
+      mobileRouteForAlert('SERVICE_JOB_ASSIGNED', '/service/jobs/wo-1'),
+      '/jobs/wo-1',
+    );
     expect(mobileRouteFor('/billing'), isNull);
     expect(mobileRouteFor('/inventory'), isNull);
     expect(mobileRouteFor('https://evil.example/crm/leads'), isNull);

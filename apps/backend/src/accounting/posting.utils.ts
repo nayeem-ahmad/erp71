@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { Prisma, PartyType } from '@prisma/client';
+import { Prisma, PartyType, PostingRuleEventType } from '@prisma/client';
 import { VoucherAttribution, VoucherType } from './accounting.constants';
 import { initialApprovalStatus, toApprovalSettings } from './voucher-approval.util';
 
@@ -40,7 +40,9 @@ export type PostingEventType =
     // above, both post through postMultiLeg with accounts fixed by the platform
     // chart of accounts, so neither has a PostingRule and neither ever will.
     | 'platform_billing'
-    | 'platform_expense';
+    | 'platform_expense'
+    | 'service_invoice'
+    | 'service_spare_issue';
 
 export interface AutoPostInput {
     tx: Prisma.TransactionClient;
@@ -198,6 +200,10 @@ const VOUCHER_TYPE_BY_EVENT: Record<PostingEventType, string> = {
     // moved cash; see PlatformAccountingService.resolveVoucherType.
     platform_billing: VoucherType.JOURNAL,
     platform_expense: VoucherType.JOURNAL,
+    // Credit-then-collect: confirm raises AR (no cash), collect posts
+    // customer_payment. Spare issue is a skip in v1 and never reads this table.
+    service_invoice: VoucherType.JOURNAL,
+    service_spare_issue: VoucherType.JOURNAL,
 };
 
 function resolveVoucherType(
@@ -365,7 +371,7 @@ export async function autoPostFromRules(input: AutoPostInput): Promise<AutoPostR
         : await input.tx.postingEvent.create({
             data: {
                 tenant_id: input.tenantId,
-                event_type: input.eventType,
+                event_type: input.eventType as PostingRuleEventType,
                 source_module: input.sourceModule,
                 source_type: input.sourceType,
                 source_id: input.sourceId,
@@ -379,7 +385,7 @@ export async function autoPostFromRules(input: AutoPostInput): Promise<AutoPostR
     const postingRule = await input.tx.postingRule.findFirst({
         where: {
             tenant_id: input.tenantId,
-            event_type: input.eventType,
+            event_type: input.eventType as PostingRuleEventType,
             is_active: true,
             condition_key: conditionKey,
             condition_value: conditionValue,
@@ -388,7 +394,7 @@ export async function autoPostFromRules(input: AutoPostInput): Promise<AutoPostR
     }) ?? await input.tx.postingRule.findFirst({
         where: {
             tenant_id: input.tenantId,
-            event_type: input.eventType,
+            event_type: input.eventType as PostingRuleEventType,
             is_active: true,
             condition_key: 'none',
             condition_value: null,
@@ -561,7 +567,7 @@ async function tenderLegDetails(
         const modeRule = await input.tx.postingRule.findFirst({
             where: {
                 tenant_id: input.tenantId,
-                event_type: input.eventType,
+                event_type: input.eventType as PostingRuleEventType,
                 is_active: true,
                 condition_key: conditionKey,
                 condition_value: line.mode,
@@ -724,7 +730,7 @@ export async function postMultiLeg(input: MultiLegInput): Promise<AutoPostResult
         : await input.tx.postingEvent.create({
             data: {
                 tenant_id: input.tenantId,
-                event_type: input.eventType,
+                event_type: input.eventType as PostingRuleEventType,
                 source_module: input.sourceModule,
                 source_type: input.sourceType,
                 source_id: input.sourceId,

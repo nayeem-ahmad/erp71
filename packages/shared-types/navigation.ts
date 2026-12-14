@@ -218,6 +218,14 @@ export const NAV_REGISTRY: Record<string, NavRegistryEntry> = {
   // a module that is both a link and an accordion swallows the click that opens
   // the submenu. `manufacturing.boms` carries the old `/manufacturing` path, so
   // existing links and bookmarks still land on the tab that used to open first.
+  service: { id: 'service', kind: 'module', icon: 'Headset', labelKey: 'sidebar.modules.service', moduleKey: 'service', entitlement: 'premiumService' },
+  'service.overview': { id: 'service.overview', kind: 'link', icon: 'LayoutDashboard', labelKey: 'sidebar.items.serviceOverview', href: '/service', exact: true },
+  'service.complaints': { id: 'service.complaints', kind: 'link', icon: 'Inbox', labelKey: 'sidebar.items.serviceComplaints', href: '/service/complaints' },
+  'service.jobs': { id: 'service.jobs', kind: 'link', icon: 'ClipboardList', labelKey: 'sidebar.items.serviceJobs', href: '/service/jobs' },
+  'service.objects': { id: 'service.objects', kind: 'link', icon: 'Cpu', labelKey: 'sidebar.items.serviceObjects', href: '/service/objects' },
+  'service.bills': { id: 'service.bills', kind: 'link', icon: 'FileText', labelKey: 'sidebar.items.serviceBills', href: '/service/bills' },
+  'service.setup': { id: 'service.setup', kind: 'link', icon: 'Settings', labelKey: 'sidebar.items.serviceSetup', href: '/service/setup' },
+
   manufacturing: { id: 'manufacturing', kind: 'module', icon: 'Factory', labelKey: 'sidebar.modules.manufacturing', moduleKey: 'manufacturing' },
   // `exact` because the other three screens sit under this href and the sidebar's
   // `isActive` falls back to a prefix match — without it every entry lights up at once.
@@ -508,6 +516,16 @@ const CRM_ANY = [
   'CREATE_LEAD_CONVERSATIONS',
   'MANAGE_CRM_SETTINGS',
 ] as const;
+const SERVICE_ANY = [
+  'VIEW_SERVICE',
+  'CREATE_SERVICE_JOB',
+  'ASSIGN_SERVICE_JOB',
+  'SERVICE_TECH',
+  'ISSUE_SERVICE_SPARE',
+  'CLOSE_SERVICE_JOB',
+  'MANAGE_SERVICE_BILL',
+  'MANAGE_SERVICE_SETTINGS',
+] as const;
 const HR_ANY = ['VIEW_HR', 'MANAGE_HR', 'VIEW_PAYROLL'] as const;
 /** Tenant configuration screens: whoever administers users, branches or counters. */
 const SETTINGS_ANY = ['MANAGE_USERS', 'MANAGE_STORES', 'MANAGE_COUNTERS'] as const;
@@ -557,6 +575,13 @@ export const NAV_PERMISSIONS: Record<string, readonly string[]> = {
   // What stock cost is financial information, gated like the gross-profit
   // reports; changing it is ADJUST_PRODUCT_COST alone.
   'inventory.setup.product-costs': ['ADJUST_PRODUCT_COST', 'VIEW_FINANCIAL_REPORTS'],
+
+  service: SERVICE_ANY,
+  'service.complaints': ['VIEW_SERVICE', 'CREATE_SERVICE_JOB'],
+  'service.jobs': ['VIEW_SERVICE', 'SERVICE_TECH', 'ASSIGN_SERVICE_JOB'],
+  'service.objects': ['VIEW_SERVICE'],
+  'service.bills': ['VIEW_SERVICE', 'MANAGE_SERVICE_BILL'],
+  'service.setup': ['MANAGE_SERVICE_SETTINGS'],
 
   manufacturing: [
     'CREATE_INVENTORY_MOVEMENTS',
@@ -886,13 +911,21 @@ export const DEFAULT_TENANT_NAV_LAYOUT: NavLayoutNode[] = [
   layoutNode('projects.profitability', 'projects', 9),
   layoutNode('projects.setup', 'projects', 10),
 
-  layoutNode('manufacturing', null, 11),
+  layoutNode('service', null, 11),
+  layoutNode('service.overview', 'service', 0),
+  layoutNode('service.complaints', 'service', 1),
+  layoutNode('service.jobs', 'service', 2),
+  layoutNode('service.objects', 'service', 3),
+  layoutNode('service.bills', 'service', 4),
+  layoutNode('service.setup', 'service', 5),
+
+  layoutNode('manufacturing', null, 12),
   layoutNode('manufacturing.boms', 'manufacturing', 0),
   layoutNode('manufacturing.jobs', 'manufacturing', 1),
   layoutNode('manufacturing.analytics', 'manufacturing', 2),
   layoutNode('manufacturing.product-pl', 'manufacturing', 3),
 
-  layoutNode('hr', null, 12),
+  layoutNode('hr', null, 13),
   layoutNode('hr.overview', 'hr', 0),
   layoutNode('hr.employees', 'hr', 1),
   layoutNode('hr.attendance', 'hr', 2),

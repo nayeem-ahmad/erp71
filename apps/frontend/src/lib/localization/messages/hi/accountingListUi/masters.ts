@@ -109,6 +109,7 @@ export const accountingMastersUiMessages = {
                 investor_profit_accrual: 'निवेशक लाभ उपार्जन',
                 investor_profit_payout: 'निवेशक लाभ भुगतान',
                 bad_debt_write_off: 'डूबत ऋण बट्टे खाते',
+                service_invoice: 'सेवा चालान',
             },
             conditionKeys: {
                 payment_mode: 'भुगतान का तरीका',

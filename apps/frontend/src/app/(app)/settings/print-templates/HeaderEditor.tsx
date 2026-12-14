@@ -43,6 +43,8 @@ export const DOC_TYPES: PrintDocType[] = [
     'LIST_REPORT',
     'PAYSLIP',
     'DAILY_REPORT',
+    'SERVICE_WO',
+    'SERVICE_BILL',
 ];
 
 interface HeaderEditorProps {

@@ -109,6 +109,7 @@ export const accountingMastersUiMessages = {
                 investor_profit_accrual: 'سرمایہ کار کے منافع کا واجب الادا',
                 investor_profit_payout: 'سرمایہ کار کے منافع کی ادائیگی',
                 bad_debt_write_off: 'ناقابل وصول قرض کی منسوخی',
+                service_invoice: 'سروس انوائس',
             },
             conditionKeys: {
                 payment_mode: 'ادائیگی کا طریقہ',

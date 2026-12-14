@@ -66,7 +66,7 @@ describe('buildRail', () => {
 
         expect(rail.business.map((entry) => entry.key)).toEqual([
             'sales', 'storefront', 'purchase', 'imports', 'accounting', 'expenses',
-            'inventory', 'crm', 'projects', 'manufacturing', 'hr',
+            'inventory', 'crm', 'projects', 'service', 'manufacturing', 'hr',
         ]);
         // Settings last, the way a rail ends with its gear.
         expect(rail.utility.map((entry) => entry.key)).toEqual(['chat', 'tools', 'help', 'account-settings']);

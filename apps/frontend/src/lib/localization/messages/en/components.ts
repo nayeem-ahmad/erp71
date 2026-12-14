@@ -379,6 +379,7 @@ export const componentsMessages = {
         appDescriptions: {
             accounting: "Vouchers, ledgers, bank reconciliation and the statements an accountant asks for: profit and loss, balance sheet, cash flow and VAT.",
             manufacturing: "Bills of materials and production jobs, with what each unit you make really costs.",
+            service: 'Complaints, technician jobs, spare issue and service bills.',
             chat: "Team chat with channels and direct messages, inside ERP71.",
         },
         pulse: {
@@ -391,6 +392,7 @@ export const componentsMessages = {
             purchase: "{count, plural, one {# open purchase order} other {# open purchase orders}}",
             storefront: "{count, plural, one {# new online order} other {# new online orders}}",
             manufacturing: "{count, plural, one {# job in progress} other {# jobs in progress}}",
+            service: '{count, plural, one {# open job} other {# open jobs}}',
             imports: "{count, plural, one {# shipment on the way} other {# shipments on the way}}",
         },
         settings: {

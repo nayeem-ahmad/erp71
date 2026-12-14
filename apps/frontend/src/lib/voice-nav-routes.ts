@@ -45,7 +45,10 @@ export type VoiceNavTargetId =
     | 'hr-skills'
     | 'attendance'
     | 'leaves'
-    | 'salary-payments';
+    | 'salary-payments'
+    | 'service'
+    | 'service-jobs'
+    | 'service-complaints';
 
 export interface VoiceNavRoute {
     id: VoiceNavTargetId;
@@ -385,5 +388,20 @@ export const VOICE_NAV_ROUTES: VoiceNavRoute[] = [
         id: 'salary-payments',
         path: '/hr/salary-payments',
         aliases: ['salary payment', 'salary payments', 'payroll', 'salary', 'বেতন', 'বেতন প্রদান', 'gaji'],
+    },
+    {
+        id: 'service',
+        path: '/service',
+        aliases: ['service', 'after sales', 'after-sales', 'সার্ভিস'],
+    },
+    {
+        id: 'service-jobs',
+        path: '/service/jobs',
+        aliases: ['jobs', 'service jobs', 'work orders', 'জব', 'কাজের অর্ডার'],
+    },
+    {
+        id: 'service-complaints',
+        path: '/service/complaints',
+        aliases: ['complaints', 'service complaints', 'অভিযোগ'],
     },
 ];

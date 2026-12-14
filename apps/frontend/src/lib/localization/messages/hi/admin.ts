@@ -919,6 +919,10 @@ export const adminMessages = {
                 label: "विनिर्माण",
                 hint: "Premium-प्लान टेनेंट के लिए विनिर्माण मॉड्यूल (BOM नुस्खे और उत्पादन कार्य)। डिफ़ॉल्ट रूप से चालू — इसे किल स्विच की तरह उपयोग करें।",
             },
+            service: {
+                label: 'Service',
+                hint: 'After-sales jobs (complaints, technicians, spares and bills). Off by default — use this as a kill switch once a plan grants the module.',
+            },
             aiChat: {
                 label: "AI सहायक",
                 hint: "हेडर में व्यावसायिक डेटा चैटबॉट। Premium प्लान आवश्यक है और AI क्रेडिट खर्च करता है। डिफ़ॉल्ट रूप से बंद।",
