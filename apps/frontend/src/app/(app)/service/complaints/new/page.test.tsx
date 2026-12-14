@@ -7,11 +7,14 @@ jest.mock('next/navigation', () => ({
 }));
 
 jest.mock('@/hooks/use-me', () => ({
-    useMe: () => ({ data: { tenant: { stores: [{ id: 'sc-1', name: 'Main SC', service_kind: 'SERVICE_CENTER' }] } } }),
-}));
-
-jest.mock('@/lib/permissions', () => ({
-    tenantFromMe: (data: any) => data?.tenant ?? null,
+    useMe: () => ({
+        data: {
+            tenants: [{
+                id: 't1',
+                stores: [{ id: 'sc-1', name: 'Main SC', service_kind: 'SERVICE_CENTER' }],
+            }],
+        },
+    }),
 }));
 
 jest.mock('@/app/(app)/sales/components/CustomerSelection', () => ({

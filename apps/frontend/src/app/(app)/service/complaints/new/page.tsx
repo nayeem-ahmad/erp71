@@ -15,13 +15,16 @@ import { getWorkspaceItem } from '@/lib/session-store';
 
 const CHANNELS = ['PHONE', 'WALK_IN', 'POS'] as const;
 
+type ConcernStore = { id: string; name: string; service_kind?: string };
+type ServiceTenant = { id: string; stores?: ConcernStore[] };
+
 export default function NewServiceComplaintPage() {
     const { t } = useI18n();
     const s = t.service;
     const router = useRouter();
-    const me = useMe();
-    const tenant = tenantFromMe(me.data, getWorkspaceItem('tenant_id'));
-    const stores = (tenant?.stores ?? []) as Array<{ id: string; name: string; service_kind?: string }>;
+    const { data: me } = useMe();
+    const tenant = tenantFromMe<ServiceTenant>(me, getWorkspaceItem('tenant_id'));
+    const stores = tenant?.stores ?? [];
     const concernStores = stores.filter((store) => store.service_kind === 'SERVICE_CENTER' || store.service_kind === 'BOTH');
 
     const [customer, setCustomer] = useState<any>(null);

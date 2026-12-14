@@ -2302,6 +2302,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **Service Operations v1 CI: tenantFromMe stores type** — new-complaint concern-SC picker uses `tenantFromMe<ServiceTenant>` so next build sees `stores`. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14
+
 - [x] **Service Operations v1 CI: nest/next build types** — `count(args as any)` on service lists; cast `event_type` so `service_spare_issue` stays off the Prisma enum; `tenantFromMe(me, tenantId)` on new complaint. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14
 
 - [x] **Service Operations v1 CI: posting-rules Service Invoice** — `POSTING_RULE_EVENT_TYPES` includes `service_invoice`; posting-rules labels in all 9 locales; event count 23. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14
