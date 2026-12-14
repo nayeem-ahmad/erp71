@@ -1863,7 +1863,7 @@ A CRM-first tenant landed on `RetailDashboard` — sales, stock, top products �
 ---
 
 ## ROADMAP — Post-launch features
-- [ ] **Service Operations v1 (White Goods home service).** Spec landed on `dev` in #1136 (`docs/superpowers/specs/2026-12-14-service-operations-v1-design.md`). Plan `docs/superpowers/plans/2026-12-14-service-operations-v1.md`. Implementing on `feat/service-operations-v1`. Do not mark COMPLETED until the feature ships. Added 2026-12-13.
+- [x] **Service Operations v1 (White Goods home service).** Shipped 2026-12-14. See COMPLETED.
 - [ ] **ERP71 Shop (customer app)** — spec `docs/superpowers/specs/2026-12-09-storefront-shopper-app-design.md`. Remaining after v1: wallets via Custom Tab, push, Bangla, password, store listing. Catalog is a 2-column photo grid (2026-12-10); a list-view toggle is still later.
 - [ ] **Sign71 neighbor (DocuSeal at `sign.erp71.com`).** Spec: `docs/superpowers/specs/2026-12-06-sign71-neighbor-design.md`. Plan: `docs/superpowers/plans/2026-12-06-sign71-neighbor.md`. Own repo `/opt/sign71`, Caddy neighbors, Tools → Sign opens the URL. Invite-only one-org desk; no SSO/API/embed in v1. Added 2026-12-06. Container and DB are up; public DNS `sign.erp71.com` A → `66.116.236.127` is still required before first admin and the envelope smoke.
 - [ ] **Sprint detail: saved named views, task type, and blocked/dependencies.** Added 2026-11-14 with the sprint filter row. The filters live in the URL, which is enough to share a view; a named view needs somewhere to store the name (localStorage is per browser, a shared view needs a table — no schema change was made). Task type was skipped because `ProjectTask` has no type; `ProjectType` belongs to the project. Blocked / dependencies was skipped because there is no dependency relation.
@@ -2301,6 +2301,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 - [ ] **Note counter: link to the cashier session.** "Should be in the drawer" is typed by hand. Opening the counter from a cashier session (or the day report) with the expected cash filled in would make the over/short check one tap.
 
 ## COMPLETED
+
+- [x] **Service Operations v1 (White Goods home service).** Complaint → WO → spare issue from technician bag → camera-gated photos → credit-then-collect bill → close. Tenant `service` + `premiumService`. Technician Jobs tab. Feature #1138 (`d0b0d91e7`), release #1139, bag-unique hotfix #1140/#1141. Live `main` `7ff6d61e9`, health SHA matches, app.erp71.com 200. First deploy 49238912329 aborted (`42P01` `"warehouses"`); redeploy 49251679388 succeeded. — done 2026-12-14
 
 - [x] **Service Operations v1 deploy: bag unique on Warehouse** — `sync:service-constraints` indexes `"Warehouse"`, not `"warehouses"`. Production db-prepare aborted with `42P01`. — done 2026-12-14
 
