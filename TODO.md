@@ -2302,6 +2302,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **Service Operations v1 CI: posting-rules Service Invoice** — `POSTING_RULE_EVENT_TYPES` includes `service_invoice`; posting-rules labels in all 9 locales; event count 23. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14
+
 - [x] **Service Operations v1 CI: Prisma enums for service** — `StorePermission` (VIEW_SERVICE…MANAGE_SERVICE_SETTINGS) and `PostingRuleEventType.service_invoice` so signup can grant jobs and bootstrap can post confirm. Shared-types event list and `VOUCHER_TYPE_BY_EVENT` stay in step. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14
 
 - [x] **Service Operations v1 CI: tenant feature DTO + rail** — `UpdateAdminTenantFeaturesDto.service`; admin tenant inherit Off count includes Service; rail order `projects, service, manufacturing, hr`. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14

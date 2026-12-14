@@ -109,6 +109,7 @@ export const accountingMastersUiMessages = {
                 investor_profit_accrual: 'Provision de bénéfice investisseur',
                 investor_profit_payout: 'Versement de bénéfice investisseur',
                 bad_debt_write_off: 'Passage en perte de créance',
+                service_invoice: 'Facture de service',
             },
             conditionKeys: {
                 payment_mode: 'Mode de paiement',

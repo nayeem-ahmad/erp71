@@ -109,6 +109,7 @@ export const accountingMastersUiMessages = {
                 investor_profit_accrual: 'Abgrenzung Investorengewinn',
                 investor_profit_payout: 'Auszahlung Investorengewinn',
                 bad_debt_write_off: 'Forderungsausfall',
+                service_invoice: 'Servicerechnung',
             },
             conditionKeys: {
                 payment_mode: 'Zahlungsart',

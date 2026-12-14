@@ -188,15 +188,17 @@ describe('PostingRulesPage', () => {
             'sale', 'expense', 'customer_payment', 'supplier_payment', 'depreciation', 'cash_transaction',
             'salary_accrual', 'salary_payment', 'asset_acquisition', 'fund_transfer', 'investor_contribution',
             'investor_withdrawal', 'investor_profit_accrual', 'investor_profit_payout', 'bad_debt_write_off',
+            'service_invoice',
         ]));
         // Events posted by fixed routes, never by a rule, are not offered.
         expect(values).not.toContain('import_cost');
         expect(values).not.toContain('platform_billing');
-        expect(values).toHaveLength(22);
+        expect(values).toHaveLength(23);
         // Every option reads as words.
         options.forEach((li) => expect(li.textContent).not.toMatch(/_/));
         expect(screen.getByText('Bad Debt Write-off')).toBeInTheDocument();
-        expect(screen.getByTestId('stat-hint-events')).toHaveTextContent('/ 22');
+        expect(screen.getByText('Service Invoice')).toBeInTheDocument();
+        expect(screen.getByTestId('stat-hint-events')).toHaveTextContent('/ 23');
     });
 
     it('offers and names an event type the list does not know yet, humanised', async () => {
@@ -210,7 +212,7 @@ describe('PostingRulesPage', () => {
         await waitFor(() => expect(screen.getByTestId('rule-row-2')).toBeInTheDocument());
         const unknown = screen.getByTestId('event-options').querySelector('li[data-value="warranty_claim_settlement"]');
         expect(unknown).toHaveTextContent('Warranty claim settlement');
-        expect(screen.getByTestId('stat-hint-events')).toHaveTextContent('/ 23');
+        expect(screen.getByTestId('stat-hint-events')).toHaveTextContent('/ 24');
     });
 
     it('renders the breadcrumb back to Accounting', async () => {
