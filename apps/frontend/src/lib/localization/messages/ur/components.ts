@@ -380,6 +380,7 @@ export const componentsMessages = {
             accounting: "واؤچر، لیجر، بینک مطابقت اور وہ گوشوارے جو اکاؤنٹنٹ مانگتا ہے: نفع و نقصان، بیلنس شیٹ، نقدی کا بہاؤ اور ویٹ۔",
             manufacturing: "میٹریل کی فہرستیں اور پیداواری کام، ہر تیار کردہ یونٹ کی اصل لاگت کے ساتھ۔",
             service: 'Complaints, technician jobs, spare issue and service bills.',
+            education: 'طلبہ، فیس، حاضری، امتحانات اور ہفتہ وار نظام الاوقات۔',
             chat: "ERP71 کے اندر چینلز اور براہ راست پیغامات کے ساتھ ٹیم چیٹ۔",
         },
         pulse: {
@@ -393,6 +394,7 @@ export const componentsMessages = {
             storefront: "نئے آن لائن آرڈر: {count}",
             manufacturing: "جاری پیداوار: {count}",
             service: '{count, plural, one {# open job} other {# open jobs}}',
+            education: '{count, plural, one {# فیس واجب} other {# فیس واجب}}',
             imports: "راستے میں شپمنٹس: {count}",
         },
         settings: {

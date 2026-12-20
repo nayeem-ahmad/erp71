@@ -74,6 +74,7 @@ export const POSTING_CONTRACT: PostingContractEntry[] = [
     { eventType: 'sale', conditionKey: 'payment_mode', conditionValue: 'credit', emittedBy: 'sales.service.ts:289', expectation: 'rule' },
 
     { eventType: 'service_invoice', conditionKey: 'payment_mode', conditionValue: 'credit', emittedBy: 'service/bills.service.ts confirm', expectation: 'rule' },
+    { eventType: 'education_invoice', conditionKey: 'payment_mode', conditionValue: 'credit', emittedBy: 'education/fees.service.ts issue', expectation: 'rule' },
     { eventType: 'service_spare_issue', conditionKey: 'none', conditionValue: null, emittedBy: 'service/spares.service.ts', expectation: 'skip', skipReason: 'v1 stock qty only; warranty expense is v2' },
 
     // ── sales returns ────────────────────────────────────────────────────────

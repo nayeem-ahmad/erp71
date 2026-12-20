@@ -110,6 +110,7 @@ export const accountingMastersUiMessages = {
                 investor_profit_payout: 'Pago de beneficio del inversor',
                 bad_debt_write_off: 'Castigo de deuda incobrable',
                 service_invoice: 'Factura de servicio',
+                education_invoice: 'Factura educativa',
             },
             conditionKeys: {
                 payment_mode: 'Modo de pago',

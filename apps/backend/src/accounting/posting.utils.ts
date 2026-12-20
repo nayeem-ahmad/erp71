@@ -42,7 +42,8 @@ export type PostingEventType =
     | 'platform_billing'
     | 'platform_expense'
     | 'service_invoice'
-    | 'service_spare_issue';
+    | 'service_spare_issue'
+    | 'education_invoice';
 
 export interface AutoPostInput {
     tx: Prisma.TransactionClient;
@@ -204,6 +205,7 @@ const VOUCHER_TYPE_BY_EVENT: Record<PostingEventType, string> = {
     // customer_payment. Spare issue is a skip in v1 and never reads this table.
     service_invoice: VoucherType.JOURNAL,
     service_spare_issue: VoucherType.JOURNAL,
+    education_invoice: VoucherType.JOURNAL,
 };
 
 function resolveVoucherType(

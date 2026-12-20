@@ -48,7 +48,12 @@ export type VoiceNavTargetId =
     | 'salary-payments'
     | 'service'
     | 'service-jobs'
-    | 'service-complaints';
+    | 'service-complaints'
+    | 'education'
+    | 'education-students'
+    | 'education-my-classes'
+    | 'education-fees'
+    | 'education-schedule';
 
 export interface VoiceNavRoute {
     id: VoiceNavTargetId;
@@ -403,5 +408,30 @@ export const VOICE_NAV_ROUTES: VoiceNavRoute[] = [
         id: 'service-complaints',
         path: '/service/complaints',
         aliases: ['complaints', 'service complaints', 'অভিযোগ'],
+    },
+    {
+        id: 'education',
+        path: '/education',
+        aliases: ['education', 'school', 'sis', 'শিক্ষা', 'স্কুল'],
+    },
+    {
+        id: 'education-students',
+        path: '/education/students',
+        aliases: ['students', 'education students', 'শিক্ষার্থী', 'ছাত্র'],
+    },
+    {
+        id: 'education-my-classes',
+        path: '/education/my-classes',
+        aliases: ['my classes', 'my-classes', 'teacher desk', 'আমার ক্লাস'],
+    },
+    {
+        id: 'education-fees',
+        path: '/education/fees',
+        aliases: ['fees', 'tuition', 'school fees', 'ফি', 'বেতন ফি'],
+    },
+    {
+        id: 'education-schedule',
+        path: '/education/schedule',
+        aliases: ['schedule', 'timetable', 'routine', 'রুটিন', 'ক্লাস রুটিন'],
     },
 ];

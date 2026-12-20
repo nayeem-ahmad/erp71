@@ -423,6 +423,8 @@ function AppShell({ children }: DashboardLayoutProps) {
         platformFeatures.manufacturing && hasPlanEntitlement(planFeatures, 'premiumManufacturing');
     const canAccessService =
         platformFeatures.service && hasPlanEntitlement(planFeatures, 'premiumService');
+    const canAccessEducation =
+        platformFeatures.education && hasPlanEntitlement(planFeatures, 'premiumEducation');
     const accountingOnlyMode = Boolean(planFeatures.accountingOnly);
     const isPlatformAdmin = inPlatformAdminMode;
     // The admin console's own copy of the project module, backed by the platform
@@ -740,6 +742,7 @@ function AppShell({ children }: DashboardLayoutProps) {
         canAccessPremiumCrm: hasPremiumCrm,
         canAccessManufacturing,
         canAccessService,
+        canAccessEducation,
         canAccessProjects,
         canAccessPlatformAccounting,
         canAccessAdmin: isPlatformAdmin,

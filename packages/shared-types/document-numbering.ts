@@ -47,6 +47,10 @@ export const NUMBERING_DOC_TYPES = [
   'SERVICE_WORK_ORDER',
   'CUSTOMER_OBJECT',
   'SERVICE_BILL',
+  'EDUCATION_STUDENT',
+  'EDUCATION_ENROLLMENT',
+  'EDUCATION_FEE_CHARGE',
+  'EDUCATION_FEE_RECEIPT',
 ] as const;
 export type NumberingDocType = (typeof NUMBERING_DOC_TYPES)[number];
 
@@ -56,7 +60,7 @@ export type NumberingResetPolicy = (typeof NUMBERING_RESET_POLICIES)[number];
 export const NUMBERING_SCOPES = ['TENANT', 'STORE', 'COUNTER'] as const;
 export type NumberingScope = (typeof NUMBERING_SCOPES)[number];
 
-export const NUMBERING_DOC_GROUPS = ['SALES', 'PURCHASES', 'INVENTORY', 'SERVICE', 'GENERAL'] as const;
+export const NUMBERING_DOC_GROUPS = ['SALES', 'PURCHASES', 'INVENTORY', 'SERVICE', 'EDUCATION', 'GENERAL'] as const;
 export type NumberingDocGroup = (typeof NUMBERING_DOC_GROUPS)[number];
 
 export const NUMBERING_DOC_GROUP_LABELS: Record<NumberingDocGroup, string> = {
@@ -64,6 +68,7 @@ export const NUMBERING_DOC_GROUP_LABELS: Record<NumberingDocGroup, string> = {
   PURCHASES: 'Purchases',
   INVENTORY: 'Inventory',
   SERVICE: 'Service',
+  EDUCATION: 'Education',
   GENERAL: 'General',
 };
 
@@ -123,6 +128,10 @@ export const NUMBERING_DOC_TYPE_INFO: Record<NumberingDocType, NumberingDocTypeI
   SERVICE_WORK_ORDER: { label: 'Service work order', plural: 'service work orders', group: 'SERVICE', prefix: 'WO', scopes: BRANCH_SCOPES },
   CUSTOMER_OBJECT: { label: 'Customer object', plural: 'customer objects', group: 'SERVICE', prefix: 'CO', scopes: ['TENANT'] },
   SERVICE_BILL: { label: 'Service bill', plural: 'service bills', group: 'SERVICE', prefix: 'SB', scopes: BRANCH_SCOPES },
+  EDUCATION_STUDENT: { label: 'Student number', plural: 'student numbers', group: 'EDUCATION', prefix: 'STU', scopes: ['TENANT'] },
+  EDUCATION_ENROLLMENT: { label: 'Enrollment', plural: 'enrollments', group: 'EDUCATION', prefix: 'ENR', scopes: BRANCH_SCOPES },
+  EDUCATION_FEE_CHARGE: { label: 'Fee charge', plural: 'fee charges', group: 'EDUCATION', prefix: 'FCH', scopes: BRANCH_SCOPES },
+  EDUCATION_FEE_RECEIPT: { label: 'Fee receipt', plural: 'fee receipts', group: 'EDUCATION', prefix: 'FRC', scopes: BRANCH_SCOPES },
 };
 
 export function isNumberingDocType(value: unknown): value is NumberingDocType {
@@ -188,6 +197,10 @@ export const DEFAULT_DOCUMENT_NUMBERING: Record<NumberingDocType, DocumentNumber
   SERVICE_WORK_ORDER: fiscalYearSeries('WO'),
   CUSTOMER_OBJECT: runningSeries('CO'),
   SERVICE_BILL: fiscalYearSeries('SB'),
+  EDUCATION_STUDENT: runningSeries('STU'),
+  EDUCATION_ENROLLMENT: fiscalYearSeries('ENR'),
+  EDUCATION_FEE_CHARGE: fiscalYearSeries('FCH'),
+  EDUCATION_FEE_RECEIPT: fiscalYearSeries('FRC'),
 };
 
 type NumberingPreset = { key: string; label: string; config: DocumentNumberingConfig };

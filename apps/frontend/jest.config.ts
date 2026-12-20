@@ -70,7 +70,8 @@ const config: Config = {
     '^@/(.*)$': '<rootDir>/src/$1',
     // Resolve straight to source so tests don't depend on a prior `npm run build`
     // of the shared-types workspace package (its "main" points at dist/index.js).
-    '^@erp71/shared-types(|/.*)$': '<rootDir>/../../packages/shared-types/$1',
+    '^@erp71/shared-types$': '<rootDir>/../../packages/shared-types/index.ts',
+    '^@erp71/shared-types/(.+)$': '<rootDir>/../../packages/shared-types/$1',
   },
   modulePathIgnorePatterns: ['<rootDir>/.next/'],
 };

@@ -114,7 +114,7 @@ describe('resolveSidebarModules — app states match the legacy gates', () => {
         freeWithChat: { code: 'FREE', features: { teamChat: true, premiumAccounting: true } },
     };
     const SWITCH_SETS = {
-        allOn: { ...DEFAULT_PLATFORM_FEATURES, help: true, support: true, feedback: true, manufacturing: true, projects: true },
+        allOn: { ...DEFAULT_PLATFORM_FEATURES, help: true, support: true, feedback: true, manufacturing: true, projects: true, education: true, service: true },
         allOff: { ...DEFAULT_PLATFORM_FEATURES },
         mixed: { ...DEFAULT_PLATFORM_FEATURES, help: true, feedback: true, manufacturing: true },
     };
@@ -138,6 +138,8 @@ describe('resolveSidebarModules — app states match the legacy gates', () => {
                             && paid && Boolean(plan.features.premiumAccounting),
                         canAccessManufacturing: switches.manufacturing && Boolean(plan.features.premiumManufacturing),
                         canAccessService: switches.service && Boolean(plan.features.premiumService),
+                        canAccessEducation: switches.education && Boolean(plan.features.premiumEducation),
+                        canAccessEducation: switches.education && Boolean(plan.features.premiumEducation),
                         canAccessProjects: switches.projects && (viewer.isOwner || viewer.permissions.includes('VIEW_PROJECTS')),
                         helpEnabled: switches.help,
                         supportEnabled: switches.support || switches.feedback,

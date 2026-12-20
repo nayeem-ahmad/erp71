@@ -17,6 +17,7 @@ type FeatureSettings = {
     voice_enabled: string;
     manufacturing_enabled: string;
     service_enabled: string;
+    education_enabled: string;
     ai_chat_enabled: string;
     external_import_enabled: string;
     projects_enabled: string;
@@ -32,6 +33,7 @@ const DEFAULTS: FeatureSettings = {
     voice_enabled: 'false',
     manufacturing_enabled: 'true',
     service_enabled: 'false',
+    education_enabled: 'false',
     ai_chat_enabled: 'false',
     external_import_enabled: 'false',
     projects_enabled: 'false',
@@ -44,7 +46,7 @@ type FeatureToggleKey = keyof FeatureSettings;
 
 const FEATURE_TOGGLES: Array<{
     key: FeatureToggleKey;
-    labelKey: 'feedback' | 'support' | 'help' | 'voice' | 'manufacturing' | 'service' | 'aiChat' | 'externalImport' | 'projects' | 'platformProjects' | 'platformAccounting' | 'appShell';
+    labelKey: 'feedback' | 'support' | 'help' | 'voice' | 'manufacturing' | 'service' | 'education' | 'aiChat' | 'externalImport' | 'projects' | 'platformProjects' | 'platformAccounting' | 'appShell';
 }> = [
     { key: 'feedback_enabled', labelKey: 'feedback' },
     { key: 'support_enabled', labelKey: 'support' },
@@ -52,6 +54,7 @@ const FEATURE_TOGGLES: Array<{
     { key: 'voice_enabled', labelKey: 'voice' },
     { key: 'manufacturing_enabled', labelKey: 'manufacturing' },
     { key: 'service_enabled', labelKey: 'service' },
+    { key: 'education_enabled', labelKey: 'education' },
     { key: 'ai_chat_enabled', labelKey: 'aiChat' },
     { key: 'external_import_enabled', labelKey: 'externalImport' },
     { key: 'projects_enabled', labelKey: 'projects' },
@@ -113,6 +116,7 @@ export default function PlatformTenantFeaturesPage() {
                     voice_enabled: d.voice_enabled ?? DEFAULTS.voice_enabled,
                     manufacturing_enabled: d.manufacturing_enabled ?? DEFAULTS.manufacturing_enabled,
                     service_enabled: d.service_enabled ?? DEFAULTS.service_enabled,
+                    education_enabled: d.education_enabled ?? DEFAULTS.education_enabled,
                     ai_chat_enabled: d.ai_chat_enabled ?? DEFAULTS.ai_chat_enabled,
                     external_import_enabled: d.external_import_enabled ?? DEFAULTS.external_import_enabled,
                     projects_enabled: d.projects_enabled ?? DEFAULTS.projects_enabled,

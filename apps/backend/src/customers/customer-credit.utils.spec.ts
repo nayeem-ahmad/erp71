@@ -32,5 +32,7 @@ describe('customer-credit.utils', () => {
         expect(customerLedgerDueDelta('PAYOUT', 100, 3)).toBe(100);
         expect(customerLedgerDueDelta('SERVICE_INVOICE', 100)).toBe(100);
         expect(customerLedgerDueDelta('SERVICE_INVOICE', 100, 3)).toBe(100);
+        expect(customerLedgerDueDelta('EDUCATION_INVOICE', 100)).toBe(100);
+        expect(customerLedgerDueDelta('EDUCATION_INVOICE', 100, 3)).toBe(100);
     });
 });

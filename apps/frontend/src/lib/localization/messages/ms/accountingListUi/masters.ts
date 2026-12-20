@@ -110,6 +110,7 @@ export const accountingMastersUiMessages = {
                 investor_profit_payout: 'Bayaran Keuntungan Pelabur',
                 bad_debt_write_off: 'Hapus Kira Hutang Lapuk',
                 service_invoice: 'Invois Perkhidmatan',
+                education_invoice: 'Invois Pendidikan',
             },
             conditionKeys: {
                 payment_mode: 'Mod Pembayaran',

@@ -923,6 +923,10 @@ export const adminMessages = {
                 label: 'Service',
                 hint: 'After-sales jobs (complaints, technicians, spares and bills). Off by default — use this as a kill switch once a plan grants the module.',
             },
+            education: {
+                label: 'التعليم',
+                hint: 'نظام معلومات مدرسي (الطلاب والرسوم والحضور والامتحانات والجدول). متوقف افتراضياً — مفتاح إيقاف بعد أن تمنح الخطة الوحدة.',
+            },
             aiChat: {
                 label: 'مساعد الذكاء الاصطناعي',
                 hint: 'روبوت محادثة لبيانات النشاط في الرأس. يتطلب الخطة المميّزة ويستهلك رصيد الذكاء الاصطناعي. معطّل افتراضيًا.',

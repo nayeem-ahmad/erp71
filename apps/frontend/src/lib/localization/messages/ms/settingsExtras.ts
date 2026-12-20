@@ -278,6 +278,11 @@ export const settingsExtrasMessages = {
             DAILY_REPORT: "Daily reports",
             SERVICE_WO: "Service jobs",
             SERVICE_BILL: "Service bills",
+            EDUCATION_FEE_RECEIPT: 'Resit yuran pendidikan',
+            EDUCATION_REPORT_CARD: 'Kad laporan',
+            EDUCATION_TC: 'Sijil pindahan',
+            EDUCATION_ADMISSION: 'Borang kemasukan',
+            EDUCATION_TIMETABLE: 'Jadual waktu',
         },
     },
     tax: {

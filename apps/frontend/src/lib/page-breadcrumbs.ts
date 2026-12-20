@@ -25,7 +25,8 @@ export type ModuleKey =
     | 'aiCredits'
     | 'meetings'
     | 'tools'
-    | 'service';
+    | 'service'
+    | 'education';
 
 const moduleRoots: Record<ModuleKey, string> = {
     dashboard: routes.home,
@@ -51,6 +52,7 @@ const moduleRoots: Record<ModuleKey, string> = {
     meetings: routes.meetings.root,
     tools: routes.tools.root,
     service: routes.service.root,
+    education: routes.education.root,
 };
 
 /** Prepend Home and optional module hub segments before the current page label. */

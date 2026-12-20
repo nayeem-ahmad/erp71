@@ -26,6 +26,7 @@ export function customerLedgerDueDelta(type: string, amount: number, discount = 
     switch (type) {
         case 'CREDIT_SALE':
         case 'SERVICE_INVOICE':
+        case 'EDUCATION_INVOICE':
         case 'PAYOUT':
             return amount;
         case 'PAYMENT':

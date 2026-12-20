@@ -16,6 +16,7 @@ import { projectsMessages } from './projects';
 import { chatMessages } from './chat';
 import { meetingsMessages } from './meetings';
 import { serviceMessages } from './service';
+import { educationMessages } from './education';
 import { kpisMessages } from './kpis';
 import { notesMessages } from './notes';
 import { toolsMessages } from './tools';
@@ -50,6 +51,7 @@ export const bnMessages = {
     chat: chatMessages,
     meetings: meetingsMessages,
     service: serviceMessages,
+    education: educationMessages,
     kpis: kpisMessages,
     notes: notesMessages,
     tools: toolsMessages,

@@ -110,6 +110,7 @@ export const accountingMastersUiMessages = {
                 investor_profit_payout: 'صرف أرباح مستثمر',
                 bad_debt_write_off: 'شطب دين معدوم',
                 service_invoice: 'فاتورة الخدمة',
+                education_invoice: 'فاتورة التعليم',
             },
             conditionKeys: {
                 payment_mode: 'طريقة الدفع',
