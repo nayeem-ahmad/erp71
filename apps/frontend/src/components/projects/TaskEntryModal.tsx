@@ -7,6 +7,7 @@ import { RichTextEditor } from '@/components/ui/LazyRichTextEditor';
 import ModalShell, { ModalHeader, ModalFooter } from '@/components/ModalShell';
 import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
+import { tenantLocalToIso } from '@/lib/schedule-time';
 import { routes } from '@/lib/routes';
 import { assigneeNoteFor } from './task-assignee';
 import { labelClass, type ProjectLabel } from './board-tasks';
@@ -179,7 +180,13 @@ export default function TaskEntryModal({
 
         setSaving(true);
         try {
-            await onSubmit(form, { again });
+            await onSubmit(
+                {
+                    ...form,
+                    dueDate: form.dueDate ? tenantLocalToIso(form.dueDate) ?? form.dueDate : '',
+                },
+                { again },
+            );
             toast.success(m.task.created);
             if (again) {
                 setForm({ ...EMPTY_TASK_ENTRY, projectId: form.projectId, assignee: form.assignee });
@@ -366,7 +373,7 @@ export default function TaskEntryModal({
                         <Field label={m.task.dueDate} htmlFor="new-task-due">
                             <Input
                                 id="new-task-due"
-                                type="date"
+                                type="datetime-local"
                                 value={form.dueDate}
                                 onChange={(e) => setForm((f) => ({ ...f, dueDate: e.target.value }))}
                             />

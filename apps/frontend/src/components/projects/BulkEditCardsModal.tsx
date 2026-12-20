@@ -6,6 +6,7 @@ import ModalShell, { ModalFooter, ModalHeader } from '../ModalShell';
 import { Button, Field, Input, Select } from '@/components/ui';
 import { api, type BulkTaskChanges } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { tenantLocalToIso } from '@/lib/schedule-time';
 import { labelClass, type BoardSprint, type ProjectLabel } from './board-tasks';
 import type { StoryOption } from './task-card/model';
 import type { ProjectMeta } from './use-project-meta';
@@ -208,7 +209,7 @@ export default function BulkEditCardsModal({
         ...(assignee ? { assignee: assignee === NONE ? null : assignee } : {}),
         ...(priority ? { priority } : {}),
         ...(dueMode === 'clear' ? { dueDate: null } : {}),
-        ...(dueMode === 'set' && dueDate ? { dueDate } : {}),
+        ...(dueMode === 'set' && dueDate ? { dueDate: tenantLocalToIso(dueDate) ?? dueDate } : {}),
         ...(adding.length > 0 ? { addLabelIds: adding } : {}),
         ...(removing.length > 0 ? { removeLabelIds: removing } : {}),
         ...(addingBoards.length > 0 ? { addBoardIds: addingBoards } : {}),
@@ -398,7 +399,7 @@ export default function BulkEditCardsModal({
                     <Field label={m.bulkDueDate} htmlFor={`${id}-due-date`} className="sm:col-start-2">
                         <Input
                             id={`${id}-due-date`}
-                            type="date"
+                            type="datetime-local"
                             value={dueDate}
                             disabled={busy}
                             onChange={(e) => setDueDate(e.target.value)}

@@ -28,7 +28,7 @@ import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
 import { routes } from '@/lib/routes';
 import { modulePageBreadcrumbs } from '@/lib/page-breadcrumbs';
-import { formatBDT, formatDate } from '@/lib/format';
+import { formatBDT, formatDate, formatDateTime } from '@/lib/format';
 import { fetchMe } from '@/hooks/use-me';
 import { getWorkspaceItem } from '@/lib/session-store';
 import { hasPermission, isOwner } from '@/lib/permissions';
@@ -447,7 +447,7 @@ export default function ProjectDetailPage() {
                                                     {num(task.remaining_hours)}h
                                                 </td>
                                                 <td className="hidden px-3 py-2 text-gray-600 md:table-cell">
-                                                    {formatDate(task.due_date)}
+                                                    {formatDateTime(task.due_date)}
                                                 </td>
                                             </tr>
                                         ))}

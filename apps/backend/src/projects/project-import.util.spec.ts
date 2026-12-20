@@ -1,5 +1,6 @@
 import {
     importDate,
+    importDateTime,
     importEnum,
     importList,
     importNumber,
@@ -60,6 +61,24 @@ describe('project import helpers', () => {
 
         it('fails the row on something that is not a date', () => {
             expect(() => importDate('last tuesday', 'Due date')).toThrow(
+                'Due date is not a date (got "last tuesday")',
+            );
+        });
+    });
+
+    describe('importDateTime', () => {
+        it('keeps a plain YYYY-MM-DD exactly as written', () => {
+            expect(importDateTime('2026-08-03', 'Due date')).toBe('2026-08-03');
+        });
+
+        it('keeps a timestamp so a due time survives the import', () => {
+            expect(importDateTime('2026-08-03T09:30:00.000Z', 'Due date')).toBe(
+                '2026-08-03T09:30:00.000Z',
+            );
+        });
+
+        it('fails the row on something that is not a date', () => {
+            expect(() => importDateTime('last tuesday', 'Due date')).toThrow(
                 'Due date is not a date (got "last tuesday")',
             );
         });

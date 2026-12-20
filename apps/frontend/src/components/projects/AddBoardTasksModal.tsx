@@ -5,7 +5,7 @@ import ModalShell, { ModalHeader, ModalFooter } from '@/components/ModalShell';
 import FilterBar, { type ResolvedListFilter } from '@/components/data-table/FilterBar';
 import { Button, Checkbox, Field, Input, StatusBadge, type StatusBadgeTone } from '@/components/ui';
 import { api } from '@/lib/api';
-import { formatCalendarDate } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
 import {
@@ -604,7 +604,7 @@ function PickerTaskRow({
             ? t.projects.priority[task.priority as (typeof PRIORITIES)[number]]
             : task.priority;
     const chips = labelsOf(task);
-    const due = task.due_date ? formatCalendarDate(task.due_date, locale) : '';
+    const due = task.due_date ? formatDateTime(task.due_date, locale) : '';
 
     return (
         <label className="flex min-h-touch items-start gap-3 rounded-lg border border-gray-200 p-3">

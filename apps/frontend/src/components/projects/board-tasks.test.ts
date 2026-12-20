@@ -67,11 +67,14 @@ describe('dueStateOf', () => {
         expect(dueStateOf(shift(-1), null)).toBe('overdue');
     });
 
-    // The bug this guards: due_date is a @db.Date at UTC midnight, so comparing
-    // it as a Date against `now` marks today's task overdue everywhere east of
-    // UTC — which is every timezone this product ships to.
-    it('does not call today overdue', () => {
-        expect(dueStateOf(shift(0), null)).toBe('today');
+    it('calls a time that has already passed overdue, even on the same calendar day', () => {
+        const now = new Date('2026-12-20T12:00:00.000Z');
+        expect(dueStateOf('2026-12-20T09:00:00.000Z', null, now)).toBe('overdue');
+    });
+
+    it('calls a time still ahead today as today', () => {
+        const now = new Date('2026-12-20T12:00:00.000Z');
+        expect(dueStateOf('2026-12-20T15:00:00.000Z', null, now)).toBe('today');
     });
 
     it('warns two days out but not five', () => {
@@ -200,6 +203,12 @@ describe('matchesFilters', () => {
     it('finds overdue cards', () => {
         expect(matchesFilters(task({ due_date: tenantShift(-1) }), { ...NO_FILTERS, due: ['overdue'] })).toBe(true);
         expect(matchesFilters(task({ due_date: tenantShift(1) }), { ...NO_FILTERS, due: ['overdue'] })).toBe(false);
+        expect(
+            matchesFilters(task({ due_date: new Date(Date.now() - 60_000).toISOString() }), {
+                ...NO_FILTERS,
+                due: ['overdue'],
+            }),
+        ).toBe(true);
     });
 
     // Chasing a finished task because its date has passed is noise.
@@ -614,6 +623,15 @@ describe('sortCards', () => {
         ];
 
         expect(sortCards(cards, 'due').map((c) => c.id)).toEqual(['sooner', 'later', 'none']);
+    });
+
+    it('orders two times on the same calendar day by the clock', () => {
+        const cards = [
+            named('afternoon', { due_date: '2026-12-20T15:00:00.000Z' }),
+            named('morning', { due_date: '2026-12-20T09:00:00.000Z' }),
+        ];
+
+        expect(sortCards(cards, 'due').map((c) => c.id)).toEqual(['morning', 'afternoon']);
     });
 
     it('puts the most urgent first, whatever order the priorities arrived in', () => {

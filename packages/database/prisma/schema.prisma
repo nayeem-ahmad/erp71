@@ -9047,7 +9047,11 @@ model ProjectTask {
   /// closes. Nothing derives from it — a task with a future start is not
   /// blocked, it is simply not due yet.
   start_date           DateTime?          @db.Date
-  due_date             DateTime?          @db.Date
+  /// Instant the task is due, in UTC. A date-only write (import, older clients)
+  /// is the start of that calendar day in the tenant zone. Sorting and overdue
+  /// both read this as a timestamp, so two tasks due the same day still order
+  /// by the clock.
+  due_date             DateTime?
   /// Reuses the label palette rather than adding a near-identical enum: the same
   /// six colours, and a card whose cover matches a label it carries is a feature
   /// rather than a coincidence.

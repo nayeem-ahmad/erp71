@@ -50,7 +50,7 @@ import { fetchMe } from '@/hooks/use-me';
 import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
 import { routes } from '@/lib/routes';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatDateTime } from '@/lib/format';
 import { modulePageBreadcrumbs } from '@/lib/page-breadcrumbs';
 import { useRememberedFilters } from '@/lib/use-remembered-filters';
 import { useFilterUrl } from '@/components/projects/use-filter-url';
@@ -120,7 +120,7 @@ const IMPORT_FIELDS: ImportField[] = [
     { key: 'priority', label: 'Priority (LOW/MEDIUM/HIGH/URGENT)', required: false },
     { key: 'assignee', label: 'Assignee (email or name)', required: false },
     { key: 'startDate', label: 'Start date', required: false },
-    { key: 'dueDate', label: 'Due date', required: false },
+    { key: 'dueDate', label: 'Due date/time', required: false },
     { key: 'estimateHours', label: 'Estimate hours', required: false },
     { key: 'remainingHours', label: 'Remaining hours', required: false },
     { key: 'userStory', label: 'User story (ID or title)', required: false },
@@ -716,7 +716,7 @@ function TasksPage() {
                 enableColumnFilter: false,
                 meta: { hideOnMobile: true },
                 cell: ({ row }: { row: { original: TaskRow } }) =>
-                    formatDate(row.original.due_date),
+                    formatDateTime(row.original.due_date),
             },
             createdAtColumn(columnHelper, { header: t.common.createdAt, enableColumnFilter: false }),
             {

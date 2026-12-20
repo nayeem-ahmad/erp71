@@ -12,16 +12,17 @@ import {
 } from '@/components/projects/board-tasks';
 import ChipPopover from '@/components/projects/ChipPopover';
 import { ConfirmDialog } from '@/components/ui';
-import { formatCalendarDate } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import { api } from '@/lib/api';
 import { routes } from '@/lib/routes';
+import { isoToTenantLocal, tenantLocalToIso } from '@/lib/schedule-time';
 import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
 import {
     dateInputValue,
     isTask,
     num,
-    relativeDay,
+    relativeTime,
     taskKeyOf,
     type AssigneeOption,
     type ProjectMemberRow,
@@ -476,11 +477,11 @@ export function EstimateField({
  * when work began), which is what lets the due date be a single field: 3P
  * deferred a dates chip because start and due shared a cross-field check.
  *
- * The native date input stays — it is the one control that knows every
- * locale's calendar — but out of sight: an empty one reads `dd/mm/yyyy`, which
- * is what made the old section look unfinished. The visible button opens it
- * through `showPicker()`, and the input keeps its label, so a screen reader
- * still reaches a real date field.
+ * The native datetime-local input stays — it is the one control that knows
+ * every locale's calendar — but out of sight: an empty one reads
+ * `dd/mm/yyyy --:--`, which is what made the old section look unfinished. The
+ * visible button opens it through `showPicker()`, and the input keeps its
+ * label, so a screen reader still reaches a real date field.
  */
 export function DueDateField({
     task,
@@ -501,7 +502,10 @@ export function DueDateField({
         try {
             // Sends '' rather than undefined to clear: PATCH reads undefined as
             // "leave alone", so only the empty string can mean "no date".
-            await onSaved(await api.updateProjectTask(taskId, { dueDate: value }));
+            // A datetime-local value is stamped with the workspace offset so
+            // the server stores the wall clock the picker showed.
+            const dueDate = value ? tenantLocalToIso(value) ?? value : '';
+            await onSaved(await api.updateProjectTask(taskId, { dueDate }));
         } catch (error) {
             toast.error(error instanceof Error ? error.message : m.dates.saveFailed);
         } finally {
@@ -525,9 +529,9 @@ export function DueDateField({
         input.focus();
     };
 
-    const due = dateInputValue(task.due_date);
+    const due = isoToTenantLocal(task.due_date ?? null);
     const start = dateInputValue(task.start_date);
-    const inverted = start !== '' && due !== '' && start > due;
+    const inverted = start !== '' && due !== '' && start > due.slice(0, 10);
     const state = dueStateOf(task.due_date, task.completed_at);
     const tone =
         state === 'overdue'
@@ -549,7 +553,7 @@ export function DueDateField({
                 >
                     {due ? (
                         <>
-                            <span className="tabular-nums">{formatCalendarDate(due)}</span>
+                            <span className="tabular-nums">{formatDateTime(task.due_date)}</span>
                             {/* Nothing relative once the work is done: "3 days
                                 ago" on a finished task reads as a warning. */}
                             {state !== 'done' && (
@@ -560,7 +564,7 @@ export function DueDateField({
                                             : 'text-xs text-gray-500'
                                     }
                                 >
-                                    {relativeDay(due, localeInfo.dateLocale)}
+                                    {relativeTime(task.due_date, localeInfo.dateLocale)}
                                 </span>
                             )}
                         </>
@@ -583,7 +587,7 @@ export function DueDateField({
                 <input
                     ref={inputRef}
                     id="task-due-date"
-                    type="date"
+                    type="datetime-local"
                     aria-label={m.dates.due}
                     // Off the tab order: the button above is how the keyboard
                     // reaches it, and a second stop would be the same field twice.
