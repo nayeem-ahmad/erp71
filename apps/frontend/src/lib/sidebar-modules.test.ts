@@ -139,7 +139,6 @@ describe('resolveSidebarModules — app states match the legacy gates', () => {
                         canAccessManufacturing: switches.manufacturing && Boolean(plan.features.premiumManufacturing),
                         canAccessService: switches.service && Boolean(plan.features.premiumService),
                         canAccessEducation: switches.education && Boolean(plan.features.premiumEducation),
-                        canAccessEducation: switches.education && Boolean(plan.features.premiumEducation),
                         canAccessProjects: switches.projects && (viewer.isOwner || viewer.permissions.includes('VIEW_PROJECTS')),
                         helpEnabled: switches.help,
                         supportEnabled: switches.support || switches.feedback,

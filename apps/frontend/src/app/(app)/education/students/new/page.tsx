@@ -23,7 +23,7 @@ export default function AdmitStudentPage() {
     const e = t.education;
     const router = useRouter();
     const { data: me } = useMe();
-    const tenant = tenantFromMe<{ stores?: Store[] }>(me, getWorkspaceItem('tenant_id'));
+    const tenant = tenantFromMe<{ id: string; stores?: Store[] }>(me, getWorkspaceItem('tenant_id'));
     const stores = tenant?.stores ?? [];
     const [customer, setCustomer] = useState<any>(null);
     const [draft, setDraft] = useState<NewCustomerDraft | null>(null);

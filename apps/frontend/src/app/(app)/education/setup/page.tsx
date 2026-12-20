@@ -29,7 +29,7 @@ export default function EducationSetupPage() {
     const { t } = useI18n();
     const e = t.education;
     const { data: me } = useMe();
-    const tenant = tenantFromMe<{ stores?: Store[] }>(me, getWorkspaceItem('tenant_id'));
+    const tenant = tenantFromMe<{ id: string; stores?: Store[] }>(me, getWorkspaceItem('tenant_id'));
     const stores = tenant?.stores ?? [];
     const [tab, setTab] = useState<TabId>('years');
     const [saving, setSaving] = useState(false);
