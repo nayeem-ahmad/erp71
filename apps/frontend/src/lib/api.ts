@@ -8624,7 +8624,7 @@ export const api = {
         fetchWithAuth(`/education/sections/${id}/repeat`, { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
     leaveEducationEnrollment: (id: string, data: { status: 'LEFT' | 'TRANSFERRED'; leftOn?: string }) =>
         fetchWithAuth(`/education/enrollments/${id}/leave`, { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
-    getEducationFeeCharges: (params?: { status?: string; sectionId?: string; month?: string; search?: string; page?: number; limit?: number }) =>
+    getEducationFeeCharges: (params?: { status?: string; sectionId?: string; studentId?: string; month?: string; search?: string; page?: number; limit?: number }) =>
         fetchPaginated(`/education/fees/charges${educationQuery(params)}`),
     issueEducationFees: (data: { sectionId?: string; month?: string; through?: string }) =>
         fetchWithAuth('/education/fees/issue', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
