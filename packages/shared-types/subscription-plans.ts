@@ -238,6 +238,14 @@ export const PLAN_ENTITLEMENT_REGISTRY: PlanEntitlementDefinition[] = [
     group: 'modules',
   },
   {
+    key: 'premiumEducation',
+    type: 'boolean',
+    label: 'Education module',
+    description: 'School SIS: students, class schedule, fees, attendance, exams and report cards.',
+    defaultValue: false,
+    group: 'modules',
+  },
+  {
     key: 'premiumStorefront',
     type: 'boolean',
     label: 'eCommerce storefront',
@@ -593,6 +601,7 @@ export const NON_PROJECT_MODULE_READ_PERMISSIONS = [
   'VIEW_BLOG',
   'VIEW_MEETINGS',
   'VIEW_SERVICE',
+  'VIEW_EDUCATION',
   'MANAGE_USERS',
 ] as const;
 

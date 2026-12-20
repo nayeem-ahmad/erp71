@@ -230,6 +230,28 @@ describe('PrintTemplatesService', () => {
             expect(bill.template_id).toBe('default');
         });
 
+        it('resolves education print types against the default template', async () => {
+            db.printTemplate.findMany.mockResolvedValue([
+                template({ id: 'default', is_default: true }),
+                template({ id: 'invoice', is_default: false, doc_types: ['SALES_INVOICE'] }),
+            ]);
+            expect(PrintDocType.EDUCATION_FEE_RECEIPT).toBe('EDUCATION_FEE_RECEIPT');
+            expect(PrintDocType.EDUCATION_REPORT_CARD).toBe('EDUCATION_REPORT_CARD');
+            expect(PrintDocType.EDUCATION_TC).toBe('EDUCATION_TC');
+            expect(PrintDocType.EDUCATION_ADMISSION).toBe('EDUCATION_ADMISSION');
+            expect(PrintDocType.EDUCATION_TIMETABLE).toBe('EDUCATION_TIMETABLE');
+            const receipt = await service.resolve('ten1', PrintDocType.EDUCATION_FEE_RECEIPT);
+            const card = await service.resolve('ten1', PrintDocType.EDUCATION_REPORT_CARD);
+            const tc = await service.resolve('ten1', PrintDocType.EDUCATION_TC);
+            const admission = await service.resolve('ten1', PrintDocType.EDUCATION_ADMISSION);
+            const timetable = await service.resolve('ten1', PrintDocType.EDUCATION_TIMETABLE);
+            expect(receipt.template_id).toBe('default');
+            expect(card.template_id).toBe('default');
+            expect(tc.template_id).toBe('default');
+            expect(admission.template_id).toBe('default');
+            expect(timetable.template_id).toBe('default');
+        });
+
         it('falls back to the tenant default for other document types', async () => {
             db.printTemplate.findMany.mockResolvedValue([
                 template({ id: 'default', is_default: true }),

@@ -923,6 +923,10 @@ export const adminMessages = {
                 label: 'Service',
                 hint: 'After-sales jobs (complaints, technicians, spares and bills). Off by default — use this as a kill switch once a plan grants the module.',
             },
+            education: {
+                label: 'Éducation',
+                hint: 'SIS scolaire (élèves, frais, présence, examens et emploi du temps). Désactivé par défaut — interrupteur une fois qu’un forfait accorde le module.',
+            },
             aiChat: {
                 label: "Assistant IA",
                 hint: "Agent conversationnel sur les données métier, dans l'en-tête. Nécessite une offre Premium et consomme des crédits IA. Désactivé par défaut.",

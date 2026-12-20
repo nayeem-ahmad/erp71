@@ -916,6 +916,10 @@ export const adminMessages = {
                     label: 'Service',
                     hint: 'After-sales jobs (complaints, technicians, spares and bills). Off by default — use this as a kill switch once a plan grants the module.',
                 },
+                education: {
+                    label: 'Pendidikan',
+                    hint: 'SIS sekolah (pelajar, yuran, kehadiran, peperiksaan dan jadual). Dimatikan secara lalai — suis pematikan apabila pelan memberikan modul.',
+                },
                 aiChat: {
                     label: "Pembantu AI",
                     hint: "Chatbot data perniagaan di pengepala. Memerlukan pelan Premium dan menggunakan kredit AI. Dimatikan secara lalai.",

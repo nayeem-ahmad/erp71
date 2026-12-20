@@ -226,6 +226,16 @@ export const NAV_REGISTRY: Record<string, NavRegistryEntry> = {
   'service.bills': { id: 'service.bills', kind: 'link', icon: 'FileText', labelKey: 'sidebar.items.serviceBills', href: '/service/bills' },
   'service.setup': { id: 'service.setup', kind: 'link', icon: 'Settings', labelKey: 'sidebar.items.serviceSetup', href: '/service/setup' },
 
+  education: { id: 'education', kind: 'module', icon: 'GraduationCap', labelKey: 'sidebar.modules.education', moduleKey: 'education', entitlement: 'premiumEducation' },
+  'education.overview': { id: 'education.overview', kind: 'link', icon: 'LayoutDashboard', labelKey: 'sidebar.items.educationOverview', href: '/education', exact: true },
+  'education.my-classes': { id: 'education.my-classes', kind: 'link', icon: 'BookOpen', labelKey: 'sidebar.items.educationMyClasses', href: '/education/my-classes' },
+  'education.students': { id: 'education.students', kind: 'link', icon: 'Users', labelKey: 'sidebar.items.educationStudents', href: '/education/students' },
+  'education.fees': { id: 'education.fees', kind: 'link', icon: 'Wallet', labelKey: 'sidebar.items.educationFees', href: '/education/fees' },
+  'education.schedule': { id: 'education.schedule', kind: 'link', icon: 'CalendarDays', labelKey: 'sidebar.items.educationSchedule', href: '/education/schedule' },
+  'education.attendance': { id: 'education.attendance', kind: 'link', icon: 'ClipboardCheck', labelKey: 'sidebar.items.educationAttendance', href: '/education/attendance' },
+  'education.exams': { id: 'education.exams', kind: 'link', icon: 'FileCheck', labelKey: 'sidebar.items.educationExams', href: '/education/exams' },
+  'education.setup': { id: 'education.setup', kind: 'link', icon: 'Settings', labelKey: 'sidebar.items.educationSetup', href: '/education/setup' },
+
   manufacturing: { id: 'manufacturing', kind: 'module', icon: 'Factory', labelKey: 'sidebar.modules.manufacturing', moduleKey: 'manufacturing' },
   // `exact` because the other three screens sit under this href and the sidebar's
   // `isActive` falls back to a prefix match — without it every entry lights up at once.
@@ -526,6 +536,16 @@ const SERVICE_ANY = [
   'MANAGE_SERVICE_BILL',
   'MANAGE_SERVICE_SETTINGS',
 ] as const;
+const EDUCATION_ANY = [
+  'VIEW_EDUCATION',
+  'MANAGE_STUDENTS',
+  'EDUCATION_TEACHER',
+  'VIEW_EDUCATION_FEES',
+  'COLLECT_EDUCATION_FEES',
+  'WAIVE_EDUCATION_FEE',
+  'PUBLISH_EDUCATION_RESULTS',
+  'MANAGE_EDUCATION_SETTINGS',
+] as const;
 const HR_ANY = ['VIEW_HR', 'MANAGE_HR', 'VIEW_PAYROLL'] as const;
 /** Tenant configuration screens: whoever administers users, branches or counters. */
 const SETTINGS_ANY = ['MANAGE_USERS', 'MANAGE_STORES', 'MANAGE_COUNTERS'] as const;
@@ -582,6 +602,15 @@ export const NAV_PERMISSIONS: Record<string, readonly string[]> = {
   'service.objects': ['VIEW_SERVICE'],
   'service.bills': ['VIEW_SERVICE', 'MANAGE_SERVICE_BILL'],
   'service.setup': ['MANAGE_SERVICE_SETTINGS'],
+
+  education: EDUCATION_ANY,
+  'education.my-classes': ['EDUCATION_TEACHER', 'MANAGE_STUDENTS'],
+  'education.students': ['VIEW_EDUCATION', 'MANAGE_STUDENTS'],
+  'education.fees': ['VIEW_EDUCATION_FEES', 'COLLECT_EDUCATION_FEES'],
+  'education.schedule': ['MANAGE_EDUCATION_SETTINGS', 'MANAGE_STUDENTS'],
+  'education.attendance': ['VIEW_EDUCATION', 'MANAGE_STUDENTS', 'EDUCATION_TEACHER'],
+  'education.exams': ['VIEW_EDUCATION', 'MANAGE_STUDENTS', 'EDUCATION_TEACHER', 'PUBLISH_EDUCATION_RESULTS'],
+  'education.setup': ['MANAGE_EDUCATION_SETTINGS'],
 
   manufacturing: [
     'CREATE_INVENTORY_MOVEMENTS',
@@ -919,13 +948,23 @@ export const DEFAULT_TENANT_NAV_LAYOUT: NavLayoutNode[] = [
   layoutNode('service.bills', 'service', 4),
   layoutNode('service.setup', 'service', 5),
 
-  layoutNode('manufacturing', null, 12),
+  layoutNode('education', null, 12),
+  layoutNode('education.overview', 'education', 0),
+  layoutNode('education.my-classes', 'education', 1),
+  layoutNode('education.students', 'education', 2),
+  layoutNode('education.fees', 'education', 3),
+  layoutNode('education.schedule', 'education', 4),
+  layoutNode('education.attendance', 'education', 5),
+  layoutNode('education.exams', 'education', 6),
+  layoutNode('education.setup', 'education', 7),
+
+  layoutNode('manufacturing', null, 13),
   layoutNode('manufacturing.boms', 'manufacturing', 0),
   layoutNode('manufacturing.jobs', 'manufacturing', 1),
   layoutNode('manufacturing.analytics', 'manufacturing', 2),
   layoutNode('manufacturing.product-pl', 'manufacturing', 3),
 
-  layoutNode('hr', null, 13),
+  layoutNode('hr', null, 14),
   layoutNode('hr.overview', 'hr', 0),
   layoutNode('hr.employees', 'hr', 1),
   layoutNode('hr.attendance', 'hr', 2),
@@ -954,15 +993,15 @@ export const DEFAULT_TENANT_NAV_LAYOUT: NavLayoutNode[] = [
   layoutNode('hr.setup.skills', 'hr.setup', 3),
   layoutNode('hr.setup.schedules', 'hr.setup', 4),
 
-  layoutNode('account-settings', null, 14),
+  layoutNode('account-settings', null, 15),
   layoutNode('account-settings.overview', 'account-settings', 0),
   layoutNode('account-settings.profile', 'account-settings', 1),
   layoutNode('account-settings.team', 'account-settings', 2),
   layoutNode('account-settings.billing', 'account-settings', 3),
   layoutNode('account-settings.scorecard', 'account-settings', 4),
 
-  layoutNode('chat', null, 15),
-  layoutNode('tools', null, 16),
+  layoutNode('chat', null, 16),
+  layoutNode('tools', null, 17),
   layoutNode('tools.notes', 'tools', 0),
   layoutNode('tools.url-shortener', 'tools', 1),
   layoutNode('tools.meet71', 'tools', 2),
@@ -980,8 +1019,8 @@ export const DEFAULT_TENANT_NAV_LAYOUT: NavLayoutNode[] = [
   layoutNode('tools.amount-words', 'tools', 11),
   layoutNode('tools.note-counter', 'tools', 12),
   layoutNode('tools.sign71', 'tools', 13),
-  layoutNode('support', null, 17),
-  layoutNode('admin', null, 18),
+  layoutNode('support', null, 18),
+  layoutNode('admin', null, 19),
   layoutNode('admin.overview', 'admin', 0),
   layoutNode('admin.kpis', 'admin', 1),
   layoutNode('admin.tenant-management', 'admin', 2),
@@ -996,8 +1035,8 @@ export const DEFAULT_TENANT_NAV_LAYOUT: NavLayoutNode[] = [
   layoutNode('admin.url-shortener', 'admin', 6),
   layoutNode('admin.blog', 'admin', 7),
   layoutNode('admin.social-media', 'admin', 8),
-  layoutNode('whats-new', null, 19),
-  layoutNode('help', null, 20),
+  layoutNode('whats-new', null, 20),
+  layoutNode('help', null, 21),
 ];
 
 /**

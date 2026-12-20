@@ -1863,6 +1863,7 @@ A CRM-first tenant landed on `RetailDashboard` — sales, stock, top products �
 ---
 
 ## ROADMAP — Post-launch features
+- [ ] **Education Excel student import.** Left out of school v1. Spec `docs/superpowers/specs/2026-12-20-education-school-v1-design.md`. Added 2026-12-20.
 - [ ] **Service Operations v1 (White Goods home service).** Spec landed on `dev` in #1136 (`docs/superpowers/specs/2026-12-14-service-operations-v1-design.md`). Plan `docs/superpowers/plans/2026-12-14-service-operations-v1.md`. Implementing on `feat/service-operations-v1`. Do not mark COMPLETED until the feature ships. Added 2026-12-13.
 - [ ] **ERP71 Shop (customer app)** — spec `docs/superpowers/specs/2026-12-09-storefront-shopper-app-design.md`. Remaining after v1: wallets via Custom Tab, push, Bangla, password, store listing. Catalog is a 2-column photo grid (2026-12-10); a list-view toggle is still later.
 - [ ] **Sign71 neighbor (DocuSeal at `sign.erp71.com`).** Spec: `docs/superpowers/specs/2026-12-06-sign71-neighbor-design.md`. Plan: `docs/superpowers/plans/2026-12-06-sign71-neighbor.md`. Own repo `/opt/sign71`, Caddy neighbors, Tools → Sign opens the URL. Invite-only one-org desk; no SSO/API/embed in v1. Added 2026-12-06. Container and DB are up; public DNS `sign.erp71.com` A → `66.116.236.127` is still required before first admin and the envelope smoke.
@@ -2301,6 +2302,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 - [ ] **Note counter: link to the cashier session.** "Should be in the drawer" is typed by hand. Opening the counter from a cashier session (or the day report) with the expected cash filled in would make the over/short check one tap.
 
 ## COMPLETED
+
+- [x] **Education (school) v1** — staff class-and-section SIS: academic year, students, weekly timetable, office fees (heads/plans/issue/collect), attendance register, exams/grades/best-N-of-M. Entitlement `premiumEducation` default false; platform switch `education`/`education_enabled`. Spec `docs/superpowers/specs/2026-12-20-education-school-v1-design.md`. Excel student import is still out. — done 2026-12-20
 
 - [x] **Task due date is date and time** — `ProjectTask.due_date` is a timestamp; pickers are `datetime-local`; list/board/sprint sort and overdue use the instant so two tasks due the same day still order by the clock. Date-only writes (import, quick-add) stay the start of that tenant day. — done 2026-12-20
 

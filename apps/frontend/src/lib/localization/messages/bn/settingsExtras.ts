@@ -278,6 +278,11 @@ export const settingsExtrasMessages = {
             DAILY_REPORT: "দৈনিক রিপোর্ট",
             SERVICE_WO: "সার্ভিস জব",
             SERVICE_BILL: "সার্ভিস বিল",
+            EDUCATION_FEE_RECEIPT: 'শিক্ষা ফি রসিদ',
+            EDUCATION_REPORT_CARD: 'রেপোর্ট কার্ড',
+            EDUCATION_TC: 'ট্রান্সফার সার্টিফিকেট',
+            EDUCATION_ADMISSION: 'ভর্তি ফর্ম',
+            EDUCATION_TIMETABLE: 'রুটিন',
         },
     },
     tax: {

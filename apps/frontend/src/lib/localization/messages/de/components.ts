@@ -380,6 +380,7 @@ export const componentsMessages = {
             accounting: "Belege, Konten, Bankabgleich und die Auswertungen, die Ihr Buchhalter braucht: GuV, Bilanz, Kapitalfluss und Umsatzsteuer.",
             manufacturing: "Stücklisten und Fertigungsaufträge, mit den tatsächlichen Kosten jeder hergestellten Einheit.",
             service: 'Complaints, technician jobs, spare issue and service bills.',
+            education: 'Schüler, Gebühren, Anwesenheit, Prüfungen und der Wochenplan.',
             chat: "Team-Chat mit Kanälen und Direktnachrichten, direkt in ERP71.",
         },
         pulse: {
@@ -393,6 +394,7 @@ export const componentsMessages = {
             storefront: "{count, plural, one {# neue Online-Bestellung} other {# neue Online-Bestellungen}}",
             manufacturing: "{count, plural, one {# Auftrag in Arbeit} other {# Aufträge in Arbeit}}",
             service: '{count, plural, one {# open job} other {# open jobs}}',
+            education: '{count, plural, one {# fällige Gebühr} other {# fällige Gebühren}}',
             imports: "{count, plural, one {# Sendung unterwegs} other {# Sendungen unterwegs}}",
         },
         settings: {

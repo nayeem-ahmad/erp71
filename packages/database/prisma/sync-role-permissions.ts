@@ -92,6 +92,21 @@ export const PERMISSION_BACKFILL_GROUPS: PermissionGroup[] = [
         ],
     },
     {
+        // Existing shops must not silently gain Education. The group only
+        // applies when the role holds none of the new keys.
+        key: 'education',
+        permissions: [
+            StorePermission.VIEW_EDUCATION,
+            StorePermission.MANAGE_STUDENTS,
+            StorePermission.EDUCATION_TEACHER,
+            StorePermission.VIEW_EDUCATION_FEES,
+            StorePermission.COLLECT_EDUCATION_FEES,
+            StorePermission.WAIVE_EDUCATION_FEE,
+            StorePermission.PUBLISH_EDUCATION_RESULTS,
+            StorePermission.MANAGE_EDUCATION_SETTINGS,
+        ],
+    },
+    {
         // VIEW_ALL_MEETINGS is deliberately absent. It overrides attendee-only
         // visibility, so handing it to every existing manager as part of a
         // backfill would quietly undo the point of a private meeting. Same

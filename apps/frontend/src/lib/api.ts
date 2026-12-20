@@ -8541,6 +8541,129 @@ export const api = {
             body: JSON.stringify({ rows }),
             headers: { 'Content-Type': 'application/json' },
         }),
+
+    getEducationHubSummary: (storeId?: string) =>
+        fetchWithAuth(`/education${educationQuery({ storeId })}`),
+    getEducationYears: (params?: { status?: string; search?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/years${educationQuery(params)}`),
+    createEducationYear: (data: unknown) =>
+        fetchWithAuth('/education/years', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    updateEducationYear: (id: string, data: unknown) =>
+        fetchWithAuth(`/education/years/${id}`, { method: 'PATCH', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    makeEducationYearCurrent: (id: string) =>
+        fetchWithAuth(`/education/years/${id}/make-current`, { method: 'POST' }),
+    getEducationClasses: (params?: { search?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/classes${educationQuery(params)}`),
+    createEducationClass: (data: unknown) =>
+        fetchWithAuth('/education/classes', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    updateEducationClass: (id: string, data: unknown) =>
+        fetchWithAuth(`/education/classes/${id}`, { method: 'PATCH', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationSubjects: (params?: { search?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/subjects${educationQuery(params)}`),
+    createEducationSubject: (data: unknown) =>
+        fetchWithAuth('/education/subjects', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    updateEducationSubject: (id: string, data: unknown) =>
+        fetchWithAuth(`/education/subjects/${id}`, { method: 'PATCH', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationSections: (params?: { yearId?: string; classId?: string; search?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/sections${educationQuery(params)}`),
+    createEducationSection: (data: unknown) =>
+        fetchWithAuth('/education/sections', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    updateEducationSection: (id: string, data: unknown) =>
+        fetchWithAuth(`/education/sections/${id}`, { method: 'PATCH', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationOfferings: (params?: { yearId?: string; sectionId?: string; search?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/offerings${educationQuery(params)}`),
+    createEducationOffering: (data: unknown) =>
+        fetchWithAuth('/education/offerings', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    updateEducationOffering: (id: string, data: unknown) =>
+        fetchWithAuth(`/education/offerings/${id}`, { method: 'PATCH', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationPeriods: (params?: { yearId?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/periods${educationQuery(params)}`),
+    createEducationPeriod: (data: unknown) =>
+        fetchWithAuth('/education/periods', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    updateEducationPeriod: (id: string, data: unknown) =>
+        fetchWithAuth(`/education/periods/${id}`, { method: 'PATCH', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationFeeHeads: (params?: { search?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/fee-heads${educationQuery(params)}`),
+    createEducationFeeHead: (data: unknown) =>
+        fetchWithAuth('/education/fee-heads', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    updateEducationFeeHead: (id: string, data: unknown) =>
+        fetchWithAuth(`/education/fee-heads/${id}`, { method: 'PATCH', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationFeePlans: (params?: { yearId?: string; classId?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/fee-plans${educationQuery(params)}`),
+    createEducationFeePlan: (data: unknown) =>
+        fetchWithAuth('/education/fee-plans', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    updateEducationFeePlan: (id: string, data: unknown) =>
+        fetchWithAuth(`/education/fee-plans/${id}`, { method: 'PATCH', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationGradeScales: (params?: { search?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/grade-scales${educationQuery(params)}`),
+    createEducationGradeScale: (data: unknown) =>
+        fetchWithAuth('/education/grade-scales', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    updateEducationGradeScale: (id: string, data: unknown) =>
+        fetchWithAuth(`/education/grade-scales/${id}`, { method: 'PATCH', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationSchedule: (params?: { sectionId?: string; teacherEmployeeId?: string; yearId?: string }) =>
+        fetchWithAuth(`/education/schedule${educationQuery(params)}`),
+    putEducationScheduleSlot: (data: { sectionId: string; weekday: string; periodId: string; offeringId: string; room?: string }) =>
+        fetchWithAuth('/education/schedule/slots', { method: 'PUT', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    deleteEducationScheduleSlot: (id: string) =>
+        fetchWithAuth(`/education/schedule/slots/${id}`, { method: 'DELETE' }),
+    getEducationStudents: (params?: { search?: string; yearId?: string; classId?: string; sectionId?: string; status?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/students${educationQuery(params)}`),
+    createEducationStudent: (data: unknown) =>
+        fetchWithAuth('/education/students', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationStudent: (id: string) =>
+        fetchWithAuth(`/education/students/${id}`),
+    updateEducationStudent: (id: string, data: unknown) =>
+        fetchWithAuth(`/education/students/${id}`, { method: 'PATCH', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    uploadEducationStudentPhoto: (id: string, data: FormData) =>
+        fetchWithAuth(`/education/students/${id}/photo`, { method: 'POST', body: data }),
+    createEducationEnrollment: (data: unknown) =>
+        fetchWithAuth('/education/enrollments', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    promoteEducationSection: (id: string, data: { targetYearId: string; targetSectionId: string; studentIds: string[] }) =>
+        fetchWithAuth(`/education/sections/${id}/promote`, { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    repeatEducationSection: (id: string, data: { targetYearId: string; targetSectionId: string; studentIds: string[] }) =>
+        fetchWithAuth(`/education/sections/${id}/repeat`, { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    leaveEducationEnrollment: (id: string, data: { status: 'LEFT' | 'TRANSFERRED'; leftOn?: string }) =>
+        fetchWithAuth(`/education/enrollments/${id}/leave`, { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationFeeCharges: (params?: { status?: string; sectionId?: string; studentId?: string; month?: string; search?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/fees/charges${educationQuery(params)}`),
+    issueEducationFees: (data: { sectionId?: string; month?: string; through?: string }) =>
+        fetchWithAuth('/education/fees/issue', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    createEducationFeeCharge: (data: { enrollmentId: string; headId: string; amount: number; dueOn: string }) =>
+        fetchWithAuth('/education/fees/charges', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    collectEducationFees: (data: { customerId: string; storeId: string; tenders: Array<{ paymentMethodId: string; amount: number }>; chargeIds?: string[] }) =>
+        fetchWithAuth('/education/fees/collect', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationFeeReceipts: (params?: { customerId?: string; search?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/fees/receipts${educationQuery(params)}`),
+    waiveEducationFeeCharge: (id: string) =>
+        fetchWithAuth(`/education/fees/charges/${id}/waive`, { method: 'POST' }),
+    sendEducationDueSms: (data: { chargeIds: string[] }) =>
+        fetchWithAuth('/education/fees/due-sms', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationAttendance: (params: { sectionId: string; date: string }) =>
+        fetchWithAuth(`/education/attendance${educationQuery(params)}`),
+    saveEducationAttendance: (data: { sectionId: string; date: string; rows: Array<{ enrollmentId: string; status: string }> }) =>
+        fetchWithAuth('/education/attendance', { method: 'PUT', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationAttendanceSummary: (params: { sectionId?: string; from?: string; to?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/attendance/summary${educationQuery(params)}`),
+    getEducationExamTerms: (params?: { yearId?: string; status?: string; search?: string; page?: number; limit?: number }) =>
+        fetchPaginated(`/education/exam-terms${educationQuery(params)}`),
+    createEducationExamTerm: (data: unknown) =>
+        fetchWithAuth('/education/exam-terms', { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    updateEducationExamTerm: (id: string, data: unknown) =>
+        fetchWithAuth(`/education/exam-terms/${id}`, { method: 'PATCH', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    openEducationExamTerm: (id: string) =>
+        fetchWithAuth(`/education/exam-terms/${id}/open`, { method: 'POST' }),
+    publishEducationExamTerm: (id: string) =>
+        fetchWithAuth(`/education/exam-terms/${id}/publish`, { method: 'POST' }),
+    getEducationExamColumns: (params: { termId: string; offeringId?: string }) =>
+        fetchWithAuth(`/education/exam-columns${educationQuery(params)}`),
+    putEducationExamMarks: (data: { columnId: string; attemptNo?: number; rows: Array<{ enrollmentId: string; marks?: number | null; isAbsent: boolean }> }) =>
+        fetchWithAuth('/education/exam-marks', { method: 'PUT', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    patchEducationExamColumnAttempts: (id: string, data: { attemptCount: number; countBest: number }) =>
+        fetchWithAuth(`/education/exam-columns/${id}/attempts`, { method: 'PATCH', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    getEducationReportCard: (enrollmentId: string, termId: string) =>
+        fetchWithAuth(`/education/report-cards/${enrollmentId}${educationQuery({ termId })}`),
+    getEducationMyClasses: () =>
+        fetchWithAuth('/education/my-classes'),
 };
 
 /**
@@ -8555,4 +8678,14 @@ function hrReportQuery(params: Record<string, unknown>): string {
         if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
     }
     return query.toString();
+}
+
+function educationQuery(params?: Record<string, unknown>): string {
+    if (!params) return '';
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+        if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
+    }
+    const suffix = query.toString();
+    return suffix ? `?${suffix}` : '';
 }

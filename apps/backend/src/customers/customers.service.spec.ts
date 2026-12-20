@@ -85,6 +85,9 @@ describe('CustomersService', () => {
         findMany: jest.fn(),
         findFirst: jest.fn(),
       },
+      educationFeeCharge: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
       tenant: {
         findUnique: jest.fn().mockResolvedValue(null),
       },
@@ -750,6 +753,23 @@ describe('CustomersService', () => {
   });
 
   describe('recordCreditPayment()', () => {
+    it('refuses a generic payment while education charges are open', async () => {
+      db.customer.findFirst.mockResolvedValue({ id: 'c1', name: 'Alice', due_balance: 1000 });
+      db.educationFeeCharge.findFirst.mockResolvedValue({ id: 'chg-1' });
+
+      await expect(service.recordCreditPayment('tenant-1', 'c1', 'user-1', { amount: 250 }))
+        .rejects.toBeInstanceOf(ConflictException);
+      try {
+        await service.recordCreditPayment('tenant-1', 'c1', 'user-1', { amount: 250 });
+      } catch (err) {
+        expect((err as ConflictException).getResponse()).toMatchObject({
+          code: 'PAY_VIA_EDUCATION',
+          message: 'Collect this customer on Education fees.',
+        });
+      }
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
+
     it('generates payment_number and records payment in a transaction', async () => {
       db.customer.findFirst.mockResolvedValue({ id: 'c1', name: 'Alice', due_balance: 1000 });
       db.$queryRaw.mockResolvedValue([{ next: '3' }]);

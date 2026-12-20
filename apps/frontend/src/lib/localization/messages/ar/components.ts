@@ -380,6 +380,7 @@ export const componentsMessages = {
             accounting: "القيود والدفاتر ومطابقة البنك والقوائم التي يطلبها المحاسب: الأرباح والخسائر والميزانية والتدفق النقدي وضريبة القيمة المضافة.",
             manufacturing: "قوائم المواد وأوامر الإنتاج، مع التكلفة الفعلية لكل وحدة تصنعها.",
             service: 'Complaints, technician jobs, spare issue and service bills.',
+            education: 'الطلاب والرسوم والحضور والامتحانات والجدول الأسبوعي.',
             chat: "دردشة الفريق بقنوات ورسائل مباشرة داخل ERP71.",
         },
         pulse: {
@@ -393,6 +394,7 @@ export const componentsMessages = {
             storefront: "طلبات إلكترونية جديدة: {count}",
             manufacturing: "أوامر قيد التنفيذ: {count}",
             service: '{count, plural, one {# open job} other {# open jobs}}',
+            education: '{count, plural, one {# رسم مستحق} other {# رسوم مستحقة}}',
             imports: "شحنات في الطريق: {count}",
         },
         settings: {

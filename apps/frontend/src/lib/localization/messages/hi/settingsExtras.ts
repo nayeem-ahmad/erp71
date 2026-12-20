@@ -278,6 +278,11 @@ export const settingsExtrasMessages = {
             DAILY_REPORT: "Daily reports",
             SERVICE_WO: "Service jobs",
             SERVICE_BILL: "Service bills",
+            EDUCATION_FEE_RECEIPT: 'शिक्षा शुल्क रसीदें',
+            EDUCATION_REPORT_CARD: 'रिपोर्ट कार्ड',
+            EDUCATION_TC: 'स्थानांतरण प्रमाणपत्र',
+            EDUCATION_ADMISSION: 'प्रवेश फॉर्म',
+            EDUCATION_TIMETABLE: 'समयसारणी',
         },
     },
     tax: {

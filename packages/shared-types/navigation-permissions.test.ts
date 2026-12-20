@@ -40,6 +40,8 @@ describe('NAV_PERMISSIONS', () => {
             HR: 'hr',
             Imports: 'imports',
             Marketing: 'storefront',
+            Education: 'education',
+            Service: 'service',
         };
 
         for (const template of TENANT_ROLE_TEMPLATES) {

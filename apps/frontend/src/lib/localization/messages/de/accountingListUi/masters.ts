@@ -110,6 +110,7 @@ export const accountingMastersUiMessages = {
                 investor_profit_payout: 'Auszahlung Investorengewinn',
                 bad_debt_write_off: 'Forderungsausfall',
                 service_invoice: 'Servicerechnung',
+                education_invoice: 'Schulrechnung',
             },
             conditionKeys: {
                 payment_mode: 'Zahlungsart',
