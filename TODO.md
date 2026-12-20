@@ -2302,6 +2302,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **Task due date is date and time** — `ProjectTask.due_date` is a timestamp; pickers are `datetime-local`; list/board/sprint sort and overdue use the instant so two tasks due the same day still order by the clock. Date-only writes (import, quick-add) stay the start of that tenant day. — done 2026-12-20
+
 - [x] **Service Operations v1 deploy: bag unique on Warehouse** — `sync:service-constraints` indexes `"Warehouse"`, not `"warehouses"`. Production db-prepare aborted with `42P01`. — done 2026-12-14
 
 - [x] **Service Operations v1 CI: PageHeader has no icon** — drop `icon` on Service hub, job, object, and setup headers; hub breadcrumbs take all four `modulePageBreadcrumbs` args. PR #1138. ROADMAP stays open until the feature ships. — done 2026-12-14

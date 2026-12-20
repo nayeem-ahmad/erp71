@@ -977,7 +977,7 @@ describe('BoardPage', () => {
                     target: { value: 'Write changelog' },
                 });
                 fireEvent.change(dialog().getByLabelText(/^due date/i), {
-                    target: { value: '2026-10-01' },
+                    target: { value: '2026-10-01T15:30' },
                 });
                 fireEvent.change(dialog().getByLabelText(/^estimate/i), { target: { value: '3' } });
                 fireEvent.change(dialog().getByLabelText(/^priority/i), { target: { value: 'HIGH' } });
@@ -990,7 +990,7 @@ describe('BoardPage', () => {
                         expect.objectContaining({
                             projectId: 'p1',
                             title: 'Write changelog',
-                            dueDate: '2026-10-01',
+                            dueDate: '2026-10-01T15:30:00+06:00',
                             estimateHours: 3,
                             priority: 'HIGH',
                             assigneeId: 'me-1',

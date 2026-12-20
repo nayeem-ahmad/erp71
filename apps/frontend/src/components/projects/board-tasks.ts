@@ -143,28 +143,29 @@ export function dayKey(date: Date): string {
     return `${date.getFullYear()}-${month}-${day}`;
 }
 
-function shiftedDayKey(days: number): string {
-    const d = new Date();
-    d.setDate(d.getDate() + days);
-    return dayKey(d);
-}
-
 export type DueState = 'done' | 'overdue' | 'today' | 'soon' | 'later';
 
 /**
- * Compared as date strings rather than Date objects: `due_date` is a `@db.Date`
- * serialised at UTC midnight, so `new Date(due) < new Date()` calls a task due
- * today overdue for anyone east of UTC — which is everyone here.
+ * Overdue is the instant, not the calendar day: a task due at 9am is late by
+ * 9:01, and two tasks due the same day still order by the clock. Calendar
+ * "today" / "soon" use the workspace zone so a Dhaka afternoon is not tomorrow.
  */
-export function dueStateOf(dueDate?: string | null, completedAt?: string | null): DueState | null {
+export function dueStateOf(
+    dueDate?: string | null,
+    completedAt?: string | null,
+    now: Date = new Date(),
+): DueState | null {
     if (!dueDate) return null;
     if (completedAt) return 'done';
 
-    const due = dueDate.slice(0, 10);
-    const today = dayKey(new Date());
-    if (due < today) return 'overdue';
+    const at = new Date(dueDate);
+    if (Number.isNaN(at.getTime())) return null;
+    if (at.getTime() < now.getTime()) return 'overdue';
+
+    const due = tenantDateOnly(at);
+    const today = tenantDateOnly(now);
     if (due === today) return 'today';
-    return due <= shiftedDayKey(2) ? 'soon' : 'later';
+    return due <= addCalendarDays(today, 2) ? 'soon' : 'later';
 }
 
 /**
@@ -504,13 +505,24 @@ function matchesAssignees(task: BoardTask, selected: readonly string[], userId: 
     });
 }
 
-function matchesDuePreset(task: BoardTask, preset: BoardDuePreset, today: string): boolean {
+function matchesDuePreset(
+    task: BoardTask,
+    preset: BoardDuePreset,
+    today: string,
+    now: Date = new Date(),
+): boolean {
     if (preset === 'none') return !task.due_date;
     if (!task.due_date) return false;
 
-    const day = task.due_date.slice(0, 10);
+    const parsed = new Date(task.due_date);
+    const day = Number.isNaN(parsed.getTime()) ? task.due_date.slice(0, 10) : tenantDateOnly(parsed);
     // A finished card is not chased, however old its date is.
-    if (preset === 'overdue') return !isDone(task) && day < today;
+    if (preset === 'overdue') {
+        if (isDone(task)) return false;
+        if (day < today) return true;
+        if (day > today) return false;
+        return !Number.isNaN(parsed.getTime()) && parsed.getTime() < now.getTime();
+    }
     if (preset === 'today') return day === today;
     // The board's "this week" has always meant the seven days ahead rather than
     // the calendar week the Tasks list uses — a board is read forward, and a
@@ -670,10 +682,13 @@ const orLast = (value: string | null | undefined): string => value || '\uffff';
 const rank = (priority: string): number => PRIORITY_RANK[priority] ?? PRIORITY_RANK.LOW;
 
 const COMPARE: Record<CardSort, (a: BoardTask, b: BoardTask) => number> = {
-    // Compared as date strings, the way `dueStateOf` above compares them: a
-    // `@db.Date` arrives serialised at UTC midnight, so the leading ten
-    // characters are the calendar day and the rest is noise.
-    due: (a, b) => orLast(a.due_date?.slice(0, 10)).localeCompare(orLast(b.due_date?.slice(0, 10))),
+    // Full instant, so 9am sorts before 5pm on the same day. Missing dates
+    // still go last — an undated card is not due at the beginning of time.
+    due: (a, b) => {
+        const ta = a.due_date ? new Date(a.due_date).getTime() : Number.POSITIVE_INFINITY;
+        const tb = b.due_date ? new Date(b.due_date).getTime() : Number.POSITIVE_INFINITY;
+        return (Number.isNaN(ta) ? Number.POSITIVE_INFINITY : ta) - (Number.isNaN(tb) ? Number.POSITIVE_INFINITY : tb);
+    },
     priority: (a, b) => rank(a.priority) - rank(b.priority),
     title: (a, b) => a.title.localeCompare(b.title),
     assignee: (a, b) =>

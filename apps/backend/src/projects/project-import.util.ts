@@ -51,6 +51,21 @@ export function importDate(value: unknown, label: string): string | null {
     return parsed.toISOString().slice(0, 10);
 }
 
+/**
+ * A due-date cell that may carry a time. Date-only values stay `YYYY-MM-DD` so
+ * `parseTenantDateTime` can read them as the start of that tenant day; a cell
+ * that already names an instant is kept as ISO so the clock survives the
+ * import.
+ */
+export function importDateTime(value: unknown, label: string): string | null {
+    const text = importText(value);
+    if (text === null) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+    const parsed = new Date(text);
+    if (Number.isNaN(parsed.getTime())) throw new Error(`${label} is not a date (got "${text}")`);
+    return parsed.toISOString();
+}
+
 /** A `HH:mm` cell. `9:05` is accepted and normalised; `9am` is not a time. */
 export function importTimeOfDay(value: unknown, label: string): string | null {
     const text = importText(value);

@@ -992,6 +992,20 @@ describe('ProjectTasksService', () => {
             );
         });
 
+        it('stores a due datetime as the tenant wall clock, not process local', async () => {
+            await service.update(
+                { ...OWNER, timezone: 'Asia/Dhaka' },
+                'task-1',
+                { dueDate: '2026-12-20T15:30' } as never,
+            );
+
+            expect(db.projectTask.update).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({ due_date: new Date('2026-12-20T09:30:00.000Z') }),
+                }),
+            );
+        });
+
         it('leaves a date alone when the field is absent', async () => {
             await service.update(OWNER, 'task-1', { title: 'Renamed' } as never);
 

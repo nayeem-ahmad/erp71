@@ -220,9 +220,11 @@ export function weekBounds(today: string): { from: string; to: string } {
     return { from, to: addCalendarDays(from, 6) };
 }
 
-/** A date column, or the date half of an ISO timestamp. Not shifted into a zone. */
+/** The due instant's calendar day in the workspace zone. */
 export function dueDay(value: string | null | undefined): string | null {
     if (!value) return null;
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) return tenantDateOnly(parsed);
     const head = value.slice(0, 10);
     return DAY.test(head) ? head : null;
 }
@@ -248,10 +250,21 @@ function inDays(day: string | null, from: string, to: string): boolean {
     return Boolean(from || to);
 }
 
-export function matchesDuePreset(task: SprintCardTask, preset: DuePreset, today: string): boolean {
+export function matchesDuePreset(
+    task: SprintCardTask,
+    preset: DuePreset,
+    today: string,
+    now: Date = new Date(),
+): boolean {
     const day = dueDay(task.due_date);
     if (!day) return false;
-    if (preset === 'overdue') return day < today && task.status?.category !== 'DONE';
+    if (preset === 'overdue') {
+        if (task.status?.category === 'DONE' || !task.due_date) return false;
+        if (day < today) return true;
+        if (day > today) return false;
+        const at = new Date(task.due_date);
+        return !Number.isNaN(at.getTime()) && at.getTime() < now.getTime();
+    }
     if (preset === 'today') return day === today;
     const week = weekBounds(today);
     return day >= week.from && day <= week.to;

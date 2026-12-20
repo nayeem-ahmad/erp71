@@ -215,6 +215,11 @@ describe('CreateBoardCardDto New Task fields', () => {
         ).toEqual([]);
     });
 
+    it('takes a due datetime the New Task picker posts', () => {
+        expect(cardErrors({ ...base, dueDate: '2026-10-01T15:30' })).toEqual([]);
+        expect(cardErrors({ ...base, dueDate: '2026-10-01T15:30:00+06:00' })).toEqual([]);
+    });
+
     it('reads a due date left empty as none', () => {
         expect(cardErrors({ ...base, dueDate: '' })).toEqual([]);
     });
@@ -281,7 +286,7 @@ describe('BulkUpdateTasksDto', () => {
                 sprintId: UUID,
                 assignee: `user:${UUID}`,
                 priority: 'HIGH',
-                dueDate: '2026-10-09',
+                dueDate: '2026-10-09T17:00',
                 addLabelIds: [UUID],
                 removeLabelIds: [UUID],
                 addBoardIds: [UUID],

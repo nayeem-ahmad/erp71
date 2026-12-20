@@ -498,7 +498,8 @@ describe('TaskDetailPanel dates', () => {
         // Start date came off the card: the first hour logged already says when
         // work began, and two sources for one fact is how they drift. The
         // column is untouched — only the input is gone.
-        expect(await screen.findByLabelText('Due date')).toHaveValue('2026-08-10');
+        // UTC midnight is 6:00 in the default workspace zone (Asia/Dhaka).
+        expect(await screen.findByLabelText('Due date/time')).toHaveValue('2026-08-10T06:00');
         expect(screen.queryByLabelText('Start date')).not.toBeInTheDocument();
     });
 
@@ -511,7 +512,7 @@ describe('TaskDetailPanel dates', () => {
         });
         panel();
 
-        fireEvent.change(await screen.findByLabelText('Due date'), { target: { value: '' } });
+        fireEvent.change(await screen.findByLabelText('Due date/time'), { target: { value: '' } });
 
         await waitFor(() => expect(updateProjectTask).toHaveBeenCalledWith('t1', { dueDate: '' }));
     });
@@ -524,7 +525,7 @@ describe('TaskDetailPanel dates', () => {
         });
         panel();
 
-        await screen.findByLabelText('Due date');
+        await screen.findByLabelText('Due date/time');
         expect(screen.queryByText('The start is after the due date.')).not.toBeInTheDocument();
     });
 
@@ -533,8 +534,8 @@ describe('TaskDetailPanel dates', () => {
         updateProjectTask.mockRejectedValue(new Error('Nope'));
         panel();
 
-        fireEvent.change(await screen.findByLabelText('Due date'), {
-            target: { value: '2026-08-05' },
+        fireEvent.change(await screen.findByLabelText('Due date/time'), {
+            target: { value: '2026-08-05T15:30' },
         });
 
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Nope'));
@@ -2831,9 +2832,10 @@ describe('TaskDetailPanel details', () => {
     });
 
     it('says how far off the due date is', async () => {
-        const inThreeDays = new Date(Date.now() + 3 * 86_400_000);
-        const due = `${inThreeDays.getFullYear()}-${String(inThreeDays.getMonth() + 1).padStart(2, '0')}-${String(inThreeDays.getDate()).padStart(2, '0')}`;
-        getProjectTask.mockResolvedValue({ ...withChecklist([]), due_date: `${due}T00:00:00.000Z` });
+        // An instant three days out, not UTC midnight of that calendar day:
+        // midnight is earlier the same date and rounds to "in 2 days" after noon.
+        const due = new Date(Date.now() + 3 * 86_400_000).toISOString();
+        getProjectTask.mockResolvedValue({ ...withChecklist([]), due_date: due });
         panel();
 
         expect(await screen.findByText('in 3 days')).toBeInTheDocument();

@@ -4,7 +4,7 @@ import { DatabaseService } from '../database/database.service';
 import { ProjectAccessService, ProjectViewer } from './project-access.service';
 import { composeTaskKey, parseTaskKey } from './url-keys/task-key';
 import { paginate } from '../common/pagination.dto';
-import { zonedDateString } from '../common/tenant-time.util';
+import { parseTenantDateTime, zonedDateString } from '../common/tenant-time.util';
 import { runImport, type ImportResult } from '../common/import.util';
 import { resolveOrderBy, type SortableMap } from '../common/sort.util';
 import {
@@ -32,6 +32,7 @@ import {
 } from './project.dto';
 import {
     importDate,
+    importDateTime,
     importEnum,
     importNumber,
     importText,
@@ -114,6 +115,19 @@ function membershipIn(sprintId: string) {
             carried_to: { select: { id: true, name: true } },
         },
     } as const;
+}
+
+/**
+ * A due datetime the tenant meant. Offsetless `datetime-local` values are the
+ * workspace wall clock; a date-only string is the start of that day there.
+ * `new Date(value)` would read the same string as process-local, which in the
+ * API container is UTC, so an 8pm Dhaka due would land at 2am the next day.
+ */
+function parseDueDate(value: string | undefined | null, timezone?: string): Date | null {
+    if (!value) return null;
+    const parsed = parseTenantDateTime(value, timezone);
+    if (!parsed) throw new BadRequestException('Due date is not a valid date.');
+    return parsed;
 }
 
 function withSprintMembership(task: TaskRow): TaskRow {
@@ -320,7 +334,8 @@ export class ProjectTasksService {
     private async taskCounts(viewer: ProjectViewer, query: ListTasksDto, timeIds: string[] | null) {
         const access = await this.access.taskFilter(viewer);
         const zone = viewer.timezone;
-        const today = zonedDateString(new Date(), zone);
+        const now = new Date();
+        const today = zonedDateString(now, zone);
         const scoped = (omit?: TaskListOmit) =>
             ProjectAccessService.merge(
                 buildTaskListWhere(viewer.tenantId, query, zone, omit === 'time' ? null : timeIds, omit),
@@ -370,7 +385,7 @@ export class ProjectTasksService {
             }),
             Promise.all(
                 DUE_PRESETS.map(async (preset) => {
-                    const clause = duePresetClause(preset, today);
+                    const clause = duePresetClause(preset, today, zone, now);
                     const n = clause ? await this.db.projectTask.count({ where: countWhere('due', clause) }) : 0;
                     return [preset, n] as const;
                 }),
@@ -709,7 +724,7 @@ export class ProjectTasksService {
                 user_story_id: dto.userStoryId || null,
                 parent_task_id: dto.parentTaskId || null,
                 start_date: dto.startDate ? new Date(dto.startDate) : null,
-                due_date: dto.dueDate ? new Date(dto.dueDate) : null,
+                due_date: parseDueDate(dto.dueDate, viewer.timezone),
                 cover_color: (dto.coverColor ?? null) as never,
                 estimate_hours: estimate,
                 sort_order: sortOrder,
@@ -900,7 +915,7 @@ export class ProjectTasksService {
                         ? lookup(assigneeIndex, assignee, 'no team member matches')
                         : null,
                     startDate: importDate(raw.startDate, 'Start date'),
-                    dueDate: importDate(raw.dueDate, 'Due date'),
+                    dueDate: importDateTime(raw.dueDate, 'Due date'),
                     estimateHours: importNumber(raw.estimateHours, 'Estimate hours'),
                     remainingHours,
                     userStoryId: story
@@ -1022,7 +1037,7 @@ export class ProjectTasksService {
             ...(dto.startDate !== undefined
                 ? { start_date: dto.startDate ? new Date(dto.startDate) : null }
                 : {}),
-            ...(dto.dueDate !== undefined ? { due_date: dto.dueDate ? new Date(dto.dueDate) : null } : {}),
+            ...(dto.dueDate !== undefined ? { due_date: parseDueDate(dto.dueDate, viewer.timezone) } : {}),
             ...(dto.coverColor !== undefined
                 ? { cover_color: (dto.coverColor || null) as never }
                 : {}),
