@@ -224,6 +224,16 @@ enum StorePermission {
   CLOSE_SERVICE_JOB
   MANAGE_SERVICE_BILL
   MANAGE_SERVICE_SETTINGS
+
+  // Education (school SIS)
+  VIEW_EDUCATION
+  MANAGE_STUDENTS
+  EDUCATION_TEACHER
+  VIEW_EDUCATION_FEES
+  COLLECT_EDUCATION_FEES
+  WAIVE_EDUCATION_FEE
+  PUBLISH_EDUCATION_RESULTS
+  MANAGE_EDUCATION_SETTINGS
 }
 
 enum EmployeeStatus {
@@ -389,6 +399,9 @@ enum PostingRuleEventType {
   /// Collect reuses `customer_payment`. Warranty (zero-total) confirm posts
   /// nothing. Spare issue is stock-qty only in v1 and has no posting rule.
   service_invoice
+  /// Issue of a school fee charge: Dr Accounts Receivable / Cr Tuition Income.
+  /// Collect reuses `customer_payment`. Amount 0 posts nothing.
+  education_invoice
 }
 
 /// A subsidiary-ledger party. Marks a control account (Accounts Receivable,
@@ -1166,6 +1179,25 @@ model Tenant {
   serviceSpareIssues         ServiceSpareIssue[]
   serviceChargeRates         ServiceChargeRate[]
   serviceBills               ServiceBill[]
+  academicYears              AcademicYear[]
+  educationClasses           EducationClass[]
+  educationSubjects          EducationSubject[]
+  educationSections          EducationSection[]
+  educationOfferings         EducationOffering[]
+  educationPeriods           EducationPeriod[]
+  educationTimetableSlots    EducationTimetableSlot[]
+  educationStudents          EducationStudent[]
+  educationEnrollments       EducationEnrollment[]
+  educationAttendance        EducationAttendance[]
+  educationFeeHeads          EducationFeeHead[]
+  educationFeePlans          EducationFeePlan[]
+  educationFeeCharges        EducationFeeCharge[]
+  educationFeeReceipts       EducationFeeReceipt[]
+  educationGradeScales       EducationGradeScale[]
+  educationExamTerms         EducationExamTerm[]
+  educationExamColumns       EducationExamColumn[]
+  educationExamMarks         EducationExamMark[]
+  educationPublishedAttendance EducationPublishedAttendance[]
   supplierPaymentAllocations SupplierPaymentAllocation[]
   loyaltyTransactions        LoyaltyTransaction[]
   discountCodes              DiscountCode[]
@@ -1987,6 +2019,11 @@ model Store {
   serviceComplaints        ServiceComplaint[]
   serviceWorkOrders        ServiceWorkOrder[]
   serviceBills             ServiceBill[]
+  educationSections        EducationSection[]
+  educationStudents        EducationStudent[]
+  educationFeePlans        EducationFeePlan[]
+  educationFeeCharges      EducationFeeCharge[]
+  educationFeeReceipts     EducationFeeReceipt[]
 
   @@unique([tenant_id, name])
   @@unique([tenant_id, code])
@@ -3593,6 +3630,9 @@ model Customer {
   convertedFromLeads  Lead[]                      @relation("LeadConvertedCustomer")
   crmContacts         CrmContact[]
   projects            Project[]
+  educationStudents   EducationStudent[]
+  educationFeeCharges EducationFeeCharge[]
+  educationFeeReceipts EducationFeeReceipt[]
 
   @@unique([tenant_id, phone])
   @@unique([tenant_id, customer_code])
@@ -6539,6 +6579,8 @@ model Employee {
   assignedWorkOrders      ServiceWorkOrder[]        @relation("ServiceTechnician")
   servicePhotos           ServicePhoto[]
   serviceSpareIssues      ServiceSpareIssue[]
+  educationClassTeacherSections EducationSection[]  @relation("EducationClassTeacher")
+  educationOfferings      EducationOffering[]       @relation("EducationOfferingTeacher")
 
   @@unique([tenant_id, employee_code])
   @@unique([tenant_id, phone])
@@ -11195,4 +11237,562 @@ model BusinessDocument {
 
   @@index([tenant_id, expiry_date])
   @@map("business_documents")
+}
+
+// ---------------------------------------------------------------------------
+// Education (school SIS v1)
+// ---------------------------------------------------------------------------
+
+model AcademicYear {
+  id         String   @id @default(uuid())
+  tenant_id  String
+  name       String
+  starts_on  DateTime @db.Date
+  ends_on    DateTime @db.Date
+  is_current Boolean  @default(false)
+  /// PLANNED | CURRENT | CLOSED
+  status     String   @default("PLANNED")
+  weekdays   String[] @default(["SUN", "MON", "TUE", "WED", "THU"])
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  tenant           Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  sections         EducationSection[]
+  offerings        EducationOffering[]
+  periods          EducationPeriod[]
+  timetableSlots   EducationTimetableSlot[]
+  enrollments      EducationEnrollment[]
+  feePlans         EducationFeePlan[]
+  examTerms        EducationExamTerm[]
+
+  @@unique([tenant_id, name])
+  @@index([tenant_id, is_current])
+  @@map("academic_years")
+}
+
+model EducationClass {
+  id            String    @id @default(uuid())
+  tenant_id     String
+  name          String
+  sort_order    Int       @default(0)
+  next_class_id String?
+  is_active     Boolean   @default(true)
+  deleted_at    DateTime?
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  tenant          Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  nextClass       EducationClass?   @relation("EducationClassLadder", fields: [next_class_id], references: [id], onDelete: SetNull)
+  previousClasses EducationClass[]  @relation("EducationClassLadder")
+  sections        EducationSection[]
+  feePlans        EducationFeePlan[]
+
+  @@unique([tenant_id, name])
+  @@index([tenant_id, sort_order])
+  @@map("education_classes")
+}
+
+model EducationSubject {
+  id         String    @id @default(uuid())
+  tenant_id  String
+  name       String
+  code       String?
+  is_active  Boolean   @default(true)
+  sort_order Int       @default(0)
+  deleted_at DateTime?
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+
+  tenant    Tenant               @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  offerings EducationOffering[]
+
+  @@unique([tenant_id, name])
+  @@index([tenant_id, sort_order])
+  @@map("education_subjects")
+}
+
+model EducationSection {
+  id                        String    @id @default(uuid())
+  tenant_id                 String
+  academic_year_id          String
+  class_id                  String
+  name                      String
+  store_id                  String
+  class_teacher_employee_id String?
+  /// MORNING | DAY | EVENING
+  shift                     String    @default("DAY")
+  capacity                  Int?
+  /// ACTIVE | CLOSED
+  status                    String    @default("ACTIVE")
+  created_at                DateTime  @default(now())
+  updated_at                DateTime  @updatedAt
+
+  tenant       Tenant                    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  academicYear AcademicYear              @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+  class        EducationClass            @relation(fields: [class_id], references: [id])
+  store        Store                     @relation(fields: [store_id], references: [id])
+  classTeacher Employee?                 @relation("EducationClassTeacher", fields: [class_teacher_employee_id], references: [id], onDelete: SetNull)
+  offerings    EducationOffering[]
+  enrollments  EducationEnrollment[]
+  slots        EducationTimetableSlot[]
+
+  @@unique([academic_year_id, class_id, name])
+  @@index([tenant_id, academic_year_id])
+  @@index([tenant_id, store_id])
+  @@map("education_sections")
+}
+
+model EducationOffering {
+  id                   String   @id @default(uuid())
+  tenant_id            String
+  academic_year_id     String
+  section_id           String
+  subject_id           String
+  teacher_employee_id  String?
+  max_marks            Int      @default(100)
+  is_active            Boolean  @default(true)
+  created_at           DateTime @default(now())
+  updated_at           DateTime @updatedAt
+
+  tenant       Tenant                         @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  academicYear AcademicYear                   @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+  section      EducationSection               @relation(fields: [section_id], references: [id], onDelete: Cascade)
+  subject      EducationSubject               @relation(fields: [subject_id], references: [id])
+  teacher      Employee?                      @relation("EducationOfferingTeacher", fields: [teacher_employee_id], references: [id], onDelete: SetNull)
+  slots        EducationTimetableSlot[]
+  examColumns  EducationExamColumn[]
+  attemptRules EducationOfferingAttemptRule[]
+
+  @@unique([section_id, subject_id])
+  @@index([tenant_id, academic_year_id])
+  @@index([tenant_id, teacher_employee_id])
+  @@map("education_offerings")
+}
+
+model EducationPeriod {
+  id               String   @id @default(uuid())
+  tenant_id        String
+  academic_year_id String
+  name             String
+  starts_at        String
+  ends_at          String
+  sort_order       Int      @default(0)
+  is_break         Boolean  @default(false)
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  tenant       Tenant                    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  academicYear AcademicYear              @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+  slots        EducationTimetableSlot[]
+
+  @@index([tenant_id, academic_year_id, sort_order])
+  @@map("education_periods")
+}
+
+model EducationTimetableSlot {
+  id               String   @id @default(uuid())
+  tenant_id        String
+  academic_year_id String
+  section_id       String
+  weekday          String
+  period_id        String
+  offering_id      String
+  room             String?
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  tenant       Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  academicYear AcademicYear      @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+  section      EducationSection  @relation(fields: [section_id], references: [id], onDelete: Cascade)
+  period       EducationPeriod   @relation(fields: [period_id], references: [id], onDelete: Cascade)
+  offering     EducationOffering @relation(fields: [offering_id], references: [id], onDelete: Cascade)
+
+  @@unique([section_id, weekday, period_id])
+  @@index([tenant_id, academic_year_id, weekday])
+  @@index([tenant_id, offering_id])
+  @@map("education_timetable_slots")
+}
+
+model EducationStudent {
+  id                    String    @id @default(uuid())
+  tenant_id             String
+  student_number        String
+  name                  String
+  date_of_birth         DateTime? @db.Date
+  gender                String?
+  photo_storage_key     String?
+  photo_url             String?
+  blood_group           String?
+  address               String?
+  store_id              String
+  guardian_customer_id  String
+  second_guardian_name  String?
+  second_guardian_phone String?
+  admission_date        DateTime  @db.Date
+  /// ACTIVE | INACTIVE | LEFT | ALUMNI
+  status                String    @default("ACTIVE")
+  notes                 String?
+  created_at            DateTime  @default(now())
+  updated_at            DateTime  @updatedAt
+
+  tenant      Tenant                 @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  store       Store                  @relation(fields: [store_id], references: [id])
+  guardian    Customer               @relation(fields: [guardian_customer_id], references: [id])
+  enrollments EducationEnrollment[]
+  feeCharges  EducationFeeCharge[]
+
+  @@unique([tenant_id, student_number])
+  @@index([tenant_id, guardian_customer_id])
+  @@index([tenant_id, store_id, status])
+  @@index([tenant_id, name])
+  @@map("education_students")
+}
+
+model EducationEnrollment {
+  id                String    @id @default(uuid())
+  tenant_id         String
+  enrollment_number String
+  student_id        String
+  academic_year_id  String
+  section_id        String
+  roll_no           Int
+  /// ENROLLED | PROMOTED | REPEATED | TRANSFERRED | LEFT
+  status            String    @default("ENROLLED")
+  enrolled_on       DateTime  @db.Date
+  left_on           DateTime? @db.Date
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @updatedAt
+
+  tenant       Tenant                      @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  student      EducationStudent            @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  academicYear AcademicYear                @relation(fields: [academic_year_id], references: [id])
+  section      EducationSection            @relation(fields: [section_id], references: [id])
+  attendance   EducationAttendance[]
+  feeCharges   EducationFeeCharge[]
+  examMarks    EducationExamMark[]
+  publishedAttendance EducationPublishedAttendance[]
+
+  @@unique([student_id, academic_year_id])
+  @@unique([section_id, roll_no])
+  @@unique([tenant_id, enrollment_number])
+  @@index([tenant_id, academic_year_id, status])
+  @@map("education_enrollments")
+}
+
+model EducationAttendance {
+  id                 String    @id @default(uuid())
+  tenant_id          String
+  enrollment_id      String
+  date               DateTime  @db.Date
+  /// PRESENT | ABSENT | LATE | LEAVE
+  status             String
+  marked_by_user_id  String?
+  absent_sms_sent_at DateTime?
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
+
+  tenant     Tenant               @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  enrollment EducationEnrollment  @relation(fields: [enrollment_id], references: [id], onDelete: Cascade)
+
+  @@unique([enrollment_id, date])
+  @@index([tenant_id, date])
+  @@map("education_attendance")
+}
+
+model EducationFeeHead {
+  id         String    @id @default(uuid())
+  tenant_id  String
+  name       String
+  code       String?
+  is_active  Boolean   @default(true)
+  sort_order Int       @default(0)
+  deleted_at DateTime?
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+
+  tenant Tenant                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  planLines EducationFeePlanLine[]
+  charges   EducationFeeCharge[]
+
+  @@unique([tenant_id, name])
+  @@index([tenant_id, sort_order])
+  @@map("education_fee_heads")
+}
+
+model EducationFeePlan {
+  id               String   @id @default(uuid())
+  tenant_id        String
+  academic_year_id String
+  class_id         String
+  store_id         String?
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  tenant       Tenant                 @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  academicYear AcademicYear           @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+  class        EducationClass         @relation(fields: [class_id], references: [id])
+  store        Store?                 @relation(fields: [store_id], references: [id])
+  lines        EducationFeePlanLine[]
+
+  @@index([tenant_id, academic_year_id, class_id])
+  @@map("education_fee_plans")
+}
+
+model EducationFeePlanLine {
+  id         String  @id @default(uuid())
+  plan_id    String
+  head_id    String
+  amount     Decimal @db.Decimal(12, 2)
+  /// ONCE | MONTHLY
+  recurrence String
+  due_day    Int?
+
+  plan EducationFeePlan @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  head EducationFeeHead @relation(fields: [head_id], references: [id])
+
+  @@unique([plan_id, head_id])
+  @@map("education_fee_plan_lines")
+}
+
+model EducationFeeCharge {
+  id            String    @id @default(uuid())
+  tenant_id     String
+  charge_number String
+  enrollment_id String
+  student_id    String
+  customer_id   String
+  store_id      String
+  head_id       String
+  /// "ONCE" | "YYYY-MM" | "ADHOC:<id>"
+  period_key    String
+  due_on        DateTime  @db.Date
+  amount        Decimal   @db.Decimal(12, 2)
+  /// SCHEDULED | ISSUED | PART_PAID | PAID | WAIVED | VOID
+  status        String    @default("SCHEDULED")
+  issued_at     DateTime?
+  voucher_id    String?
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  tenant     Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  enrollment EducationEnrollment        @relation(fields: [enrollment_id], references: [id], onDelete: Cascade)
+  student    EducationStudent           @relation(fields: [student_id], references: [id])
+  customer   Customer                   @relation(fields: [customer_id], references: [id])
+  store      Store                      @relation(fields: [store_id], references: [id])
+  head       EducationFeeHead           @relation(fields: [head_id], references: [id])
+  receiptLines EducationFeeReceiptLine[]
+
+  @@unique([enrollment_id, head_id, period_key])
+  @@unique([tenant_id, charge_number])
+  @@index([tenant_id, customer_id, status])
+  @@index([tenant_id, store_id, status])
+  @@index([tenant_id, due_on])
+  @@map("education_fee_charges")
+}
+
+model EducationFeeReceipt {
+  id             String   @id @default(uuid())
+  tenant_id      String
+  receipt_number String
+  customer_id    String
+  store_id       String
+  received_on    DateTime @db.Date
+  total          Decimal  @db.Decimal(12, 2)
+  created_by     String?
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  tenant   Tenant                      @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  customer Customer                    @relation(fields: [customer_id], references: [id])
+  store    Store                       @relation(fields: [store_id], references: [id])
+  lines    EducationFeeReceiptLine[]
+  tenders  EducationFeeReceiptTender[]
+
+  @@unique([tenant_id, receipt_number])
+  @@index([tenant_id, customer_id])
+  @@index([tenant_id, store_id, received_on])
+  @@map("education_fee_receipts")
+}
+
+model EducationFeeReceiptLine {
+  id         String  @id @default(uuid())
+  receipt_id String
+  charge_id  String
+  amount     Decimal @db.Decimal(12, 2)
+
+  receipt EducationFeeReceipt @relation(fields: [receipt_id], references: [id], onDelete: Cascade)
+  charge  EducationFeeCharge  @relation(fields: [charge_id], references: [id])
+
+  @@index([receipt_id])
+  @@index([charge_id])
+  @@map("education_fee_receipt_lines")
+}
+
+model EducationFeeReceiptTender {
+  id                String    @id @default(uuid())
+  receipt_id        String
+  payment_method_id String?
+  amount            Decimal   @db.Decimal(12, 2)
+  bank_name         String?
+  reference_no      String?
+  instrument_date   DateTime? @db.Date
+
+  receipt EducationFeeReceipt @relation(fields: [receipt_id], references: [id], onDelete: Cascade)
+
+  @@index([receipt_id])
+  @@map("education_fee_receipt_tenders")
+}
+
+model EducationGradeScale {
+  id         String   @id @default(uuid())
+  tenant_id  String
+  name       String
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  tenant    Tenant                 @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  bands     EducationGradeBand[]
+  examTerms EducationExamTerm[]
+
+  @@unique([tenant_id, name])
+  @@map("education_grade_scales")
+}
+
+model EducationGradeBand {
+  id          String   @id @default(uuid())
+  scale_id    String
+  min_percent Decimal  @db.Decimal(5, 2)
+  max_percent Decimal  @db.Decimal(5, 2)
+  letter      String
+  gpa         Decimal? @db.Decimal(4, 2)
+  sort_order  Int      @default(0)
+
+  scale EducationGradeScale @relation(fields: [scale_id], references: [id], onDelete: Cascade)
+
+  @@index([scale_id, sort_order])
+  @@map("education_grade_bands")
+}
+
+model EducationExamTerm {
+  id               String    @id @default(uuid())
+  tenant_id        String
+  academic_year_id String
+  name             String
+  starts_on        DateTime  @db.Date
+  ends_on          DateTime  @db.Date
+  /// MARKS | GRADES | BOTH
+  result_mode      String    @default("MARKS")
+  grade_scale_id   String?
+  class_ids        String[]  @default([])
+  marks_due_at     DateTime?
+  /// DRAFT | OPEN | PUBLISHED
+  status           String    @default("DRAFT")
+  published_at     DateTime?
+  published_by     String?
+  created_at       DateTime  @default(now())
+  updated_at       DateTime  @updatedAt
+
+  tenant       Tenant                          @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  academicYear AcademicYear                    @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+  gradeScale   EducationGradeScale?            @relation(fields: [grade_scale_id], references: [id], onDelete: SetNull)
+  components   EducationResultComponent[]
+  columns      EducationExamColumn[]
+  attemptRules EducationOfferingAttemptRule[]
+  publishedAttendance EducationPublishedAttendance[]
+
+  @@index([tenant_id, academic_year_id, status])
+  @@map("education_exam_terms")
+}
+
+model EducationResultComponent {
+  id             String    @id @default(uuid())
+  term_id        String
+  name           String
+  /// MARKS | ATTENDANCE
+  source         String
+  weight_percent Decimal   @db.Decimal(5, 2)
+  max_marks      Int       @default(100)
+  attempt_count  Int       @default(1)
+  count_best     Int       @default(1)
+  marks_due_at   DateTime?
+  sort_order     Int       @default(0)
+
+  term         EducationExamTerm              @relation(fields: [term_id], references: [id], onDelete: Cascade)
+  columns      EducationExamColumn[]
+  attemptRules EducationOfferingAttemptRule[]
+
+  @@index([term_id, sort_order])
+  @@map("education_result_components")
+}
+
+model EducationOfferingAttemptRule {
+  id            String @id @default(uuid())
+  term_id       String
+  offering_id   String
+  component_id  String
+  attempt_count Int
+  count_best    Int
+
+  term      EducationExamTerm         @relation(fields: [term_id], references: [id], onDelete: Cascade)
+  offering  EducationOffering         @relation(fields: [offering_id], references: [id], onDelete: Cascade)
+  component EducationResultComponent  @relation(fields: [component_id], references: [id], onDelete: Cascade)
+
+  @@unique([offering_id, component_id])
+  @@index([term_id])
+  @@map("education_offering_attempt_rules")
+}
+
+model EducationExamColumn {
+  id           String @id @default(uuid())
+  tenant_id    String
+  term_id      String
+  offering_id  String
+  component_id String
+  max_marks    Int
+
+  tenant    Tenant                   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  term      EducationExamTerm        @relation(fields: [term_id], references: [id], onDelete: Cascade)
+  offering  EducationOffering        @relation(fields: [offering_id], references: [id], onDelete: Cascade)
+  component EducationResultComponent @relation(fields: [component_id], references: [id])
+  marks     EducationExamMark[]
+
+  @@unique([term_id, offering_id, component_id])
+  @@index([tenant_id, term_id])
+  @@map("education_exam_columns")
+}
+
+model EducationExamMark {
+  id            String    @id @default(uuid())
+  tenant_id     String
+  column_id     String
+  enrollment_id String
+  attempt_no    Int       @default(1)
+  marks         Decimal?  @db.Decimal(8, 2)
+  is_absent     Boolean   @default(false)
+  entered_by    String?
+  entered_at    DateTime?
+
+  tenant     Tenant               @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  column     EducationExamColumn  @relation(fields: [column_id], references: [id], onDelete: Cascade)
+  enrollment EducationEnrollment  @relation(fields: [enrollment_id], references: [id], onDelete: Cascade)
+
+  @@unique([column_id, enrollment_id, attempt_no])
+  @@index([tenant_id, enrollment_id])
+  @@map("education_exam_marks")
+}
+
+model EducationPublishedAttendance {
+  id            String  @id @default(uuid())
+  tenant_id     String
+  term_id       String
+  enrollment_id String
+  percent       Decimal @db.Decimal(5, 2)
+
+  tenant     Tenant              @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  term       EducationExamTerm   @relation(fields: [term_id], references: [id], onDelete: Cascade)
+  enrollment EducationEnrollment @relation(fields: [enrollment_id], references: [id], onDelete: Cascade)
+
+  @@unique([term_id, enrollment_id])
+  @@map("education_published_attendance")
 }

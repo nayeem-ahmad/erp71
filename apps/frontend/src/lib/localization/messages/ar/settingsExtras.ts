@@ -278,6 +278,11 @@ export const settingsExtrasMessages = {
             DAILY_REPORT: "Daily reports",
             SERVICE_WO: "Service jobs",
             SERVICE_BILL: "Service bills",
+            EDUCATION_FEE_RECEIPT: 'إيصالات الرسوم الدراسية',
+            EDUCATION_REPORT_CARD: 'كشوف الدرجات',
+            EDUCATION_TC: 'شهادات النقل',
+            EDUCATION_ADMISSION: 'نماذج القبول',
+            EDUCATION_TIMETABLE: 'الجداول',
         },
     },
     tax: {

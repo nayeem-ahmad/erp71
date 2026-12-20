@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { SmsService } from '../sms/sms.service';
 import { Prisma } from '@prisma/client';
 import { checkedSalesRepId, listSalesReps, SALES_REP_SELECT } from './sales-rep.util';
@@ -1172,6 +1172,21 @@ export class CustomersService {
             select: { id: true, name: true, due_balance: true, store_id: true },
         });
         if (!customer) throw new NotFoundException('Customer not found');
+
+        const openEducationCharge = await this.db.educationFeeCharge.findFirst({
+            where: {
+                tenant_id: tenantId,
+                customer_id: id,
+                status: { in: ['ISSUED', 'PART_PAID'] },
+            },
+            select: { id: true },
+        });
+        if (openEducationCharge) {
+            throw new ConflictException({
+                code: 'PAY_VIA_EDUCATION',
+                message: 'Collect this customer on Education fees.',
+            });
+        }
 
         const direction = dto.direction ?? CustomerPaymentDirectionDto.RECEIVE;
         const txType = this.typeFromDirection(direction);

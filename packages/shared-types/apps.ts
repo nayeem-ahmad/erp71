@@ -90,6 +90,12 @@ export const APP_REGISTRY: Record<string, AppDefinition> = {
     entitlement: 'premiumService',
     platformFeature: 'service',
   },
+  education: {
+    id: 'education',
+    kind: 'business',
+    entitlement: 'premiumEducation',
+    platformFeature: 'education',
+  },
   hr: { id: 'hr', kind: 'business' },
   chat: { id: 'chat', kind: 'utility', entitlement: 'teamChat' },
   // Notes and whatever helpers join it. Every plan, every member: each tool

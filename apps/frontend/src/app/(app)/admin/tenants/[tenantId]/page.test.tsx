@@ -177,7 +177,7 @@ describe('AdminTenantDetailPage', () => {
 
         // The unset features show what Inherit currently resolves to.
         expect(screen.getAllByText('Inheriting: On')).toHaveLength(1);   // manufacturing
-        expect(screen.getAllByText('Inheriting: Off')).toHaveLength(8);
+        expect(screen.getAllByText('Inheriting: Off')).toHaveLength(9);
         expect(screen.getAllByText('Overridden for this tenant.')).toHaveLength(1); // aiChat
 
         // Pin Voice on for this tenant; every other feature keeps its state.
@@ -196,6 +196,7 @@ describe('AdminTenantDetailPage', () => {
                 voice: true,
                 manufacturing: null,
                 service: null,
+                education: null,
                 aiChat: true,
                 externalImport: null,
                 projects: null,

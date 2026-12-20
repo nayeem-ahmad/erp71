@@ -212,6 +212,8 @@ describe('document types', () => {
 
   it('recognises a document type', () => {
     expect(isNumberingDocType('PURCHASE')).toBe(true);
+    expect(isNumberingDocType('EDUCATION_STUDENT')).toBe(true);
+    expect(isNumberingDocType('EDUCATION_FEE_RECEIPT')).toBe(true);
     expect(isNumberingDocType('purchase')).toBe(false);
     expect(isNumberingDocType(undefined)).toBe(false);
   });

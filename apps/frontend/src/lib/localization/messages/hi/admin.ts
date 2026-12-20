@@ -923,6 +923,10 @@ export const adminMessages = {
                 label: 'Service',
                 hint: 'After-sales jobs (complaints, technicians, spares and bills). Off by default — use this as a kill switch once a plan grants the module.',
             },
+            education: {
+                label: 'शिक्षा',
+                hint: 'स्कूल SIS (छात्र, शुल्क, उपस्थिति, परीक्षा और समयसारणी)। डिफ़ॉल्ट रूप से बंद — प्लान मॉड्यूल देने पर यह किल स्विच है।',
+            },
             aiChat: {
                 label: "AI सहायक",
                 hint: "हेडर में व्यावसायिक डेटा चैटबॉट। Premium प्लान आवश्यक है और AI क्रेडिट खर्च करता है। डिफ़ॉल्ट रूप से बंद।",

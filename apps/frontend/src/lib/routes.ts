@@ -472,4 +472,17 @@ export const routes = {
         bills: '/service/bills',
         setup: '/service/setup',
     },
+    education: {
+        root: '/education',
+        myClasses: '/education/my-classes',
+        students: '/education/students',
+        studentNew: '/education/students/new',
+        studentDetail: (id: string) => `/education/students/${id}` as const,
+        fees: '/education/fees',
+        schedule: '/education/schedule',
+        attendance: '/education/attendance',
+        exams: '/education/exams',
+        examMarkbook: (termId: string) => `/education/exams/${termId}/markbook` as const,
+        setup: '/education/setup',
+    },
 } as const;

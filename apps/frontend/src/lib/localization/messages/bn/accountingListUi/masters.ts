@@ -110,6 +110,7 @@ export const accountingMastersUiMessages = {
                 investor_profit_payout: 'বিনিয়োগকারীর মুনাফা প্রদান',
                 bad_debt_write_off: 'অনাদায়ী ঋণ অবলোপন',
                 service_invoice: 'সার্ভিস ইনভয়েস',
+                education_invoice: 'শিক্ষা ইনভয়েস',
             },
             conditionKeys: {
                 payment_mode: 'পেমেন্টের ধরন',

@@ -355,6 +355,12 @@ export const DEFAULT_ACCOUNTING_TEMPLATE: DefaultAccountingGroupDefinition[] = [
                         type: AccountType.REVENUE,
                         category: AccountCategory.GENERAL,
                     },
+                    {
+                        name: 'Tuition Income',
+                        code: '410103',
+                        type: AccountType.REVENUE,
+                        category: AccountCategory.GENERAL,
+                    },
                 ],
             },
             {
@@ -526,6 +532,7 @@ export const DEFAULT_POSTING_RULES: DefaultPostingRuleDefinition[] = [
 
     // ── Service invoices (credit-then-collect; confirm posts this, collect uses customer_payment) ──
     { event_type: 'service_invoice', condition_key: 'payment_mode', condition_value: 'credit', debit_account: 'Accounts Receivable', credit_account: 'Service Revenue', priority: 50 },
+    { event_type: 'education_invoice', condition_key: 'payment_mode', condition_value: 'credit', debit_account: 'Accounts Receivable', credit_account: 'Tuition Income', priority: 50 },
 
     // ── Sales returns (mirror of sales) ──────────────────────────────────────
     { event_type: 'sale_return', condition_key: 'payment_mode', condition_value: 'cash', debit_account: 'Sales Revenue', credit_account: 'Cash in Hand', priority: 10 },

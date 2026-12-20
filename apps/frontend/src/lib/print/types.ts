@@ -68,7 +68,12 @@ export type PrintDocType =
     | 'PAYSLIP'
     | 'DAILY_REPORT'
     | 'SERVICE_WO'
-    | 'SERVICE_BILL';
+    | 'SERVICE_BILL'
+    | 'EDUCATION_FEE_RECEIPT'
+    | 'EDUCATION_REPORT_CARD'
+    | 'EDUCATION_TC'
+    | 'EDUCATION_ADMISSION'
+    | 'EDUCATION_TIMETABLE';
 
 export type HeaderLayout =
     | 'logo-left'      // logo + company on the left, document block on the right

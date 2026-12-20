@@ -86,6 +86,7 @@ import { TenantsModule } from './tenants/tenants.module';
 import { DeliveryModule } from './delivery/delivery.module';
 import { ManufacturingModule } from './manufacturing/manufacturing.module';
 import { ServiceModule } from './service/service.module';
+import { EducationModule } from './education/education.module';
 import { ImportsModule } from './imports/imports.module';
 import { AddonModulesModule } from './addon-modules/addon-modules.module';
 import { LoyaltyModule } from './loyalty/loyalty.module';
@@ -260,6 +261,7 @@ import { Meet71Module } from './meet71/meet71.module';
         DeliveryModule,
         ManufacturingModule,
         ServiceModule,
+        EducationModule,
         ImportsModule,
         AddonModulesModule,
         LoyaltyModule,

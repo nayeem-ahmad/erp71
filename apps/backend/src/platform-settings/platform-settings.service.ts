@@ -120,6 +120,7 @@ const SETTINGS_SCHEMA: Record<string, Record<string, SettingMeta>> = {
         voice_enabled:    { isSecret: false, default: 'false' },
         manufacturing_enabled: { isSecret: false, default: 'true' },
         service_enabled: { isSecret: false, default: 'false' },
+        education_enabled: { isSecret: false, default: 'false' },
         ai_chat_enabled:  { isSecret: false, default: 'false' },
         // getPlatformFeatures() only reads keys listed here, so a feature flag
         // missing from this schema is pinned off platform-wide no matter what

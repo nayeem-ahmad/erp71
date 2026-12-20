@@ -208,6 +208,16 @@ export const StorePermission = {
   CLOSE_SERVICE_JOB: "CLOSE_SERVICE_JOB",
   MANAGE_SERVICE_BILL: "MANAGE_SERVICE_BILL",
   MANAGE_SERVICE_SETTINGS: "MANAGE_SERVICE_SETTINGS",
+
+  // Education (school SIS)
+  VIEW_EDUCATION: "VIEW_EDUCATION",
+  MANAGE_STUDENTS: "MANAGE_STUDENTS",
+  EDUCATION_TEACHER: "EDUCATION_TEACHER",
+  VIEW_EDUCATION_FEES: "VIEW_EDUCATION_FEES",
+  COLLECT_EDUCATION_FEES: "COLLECT_EDUCATION_FEES",
+  WAIVE_EDUCATION_FEE: "WAIVE_EDUCATION_FEE",
+  PUBLISH_EDUCATION_RESULTS: "PUBLISH_EDUCATION_RESULTS",
+  MANAGE_EDUCATION_SETTINGS: "MANAGE_EDUCATION_SETTINGS",
 } as const;
 export type StorePermission = (typeof StorePermission)[keyof typeof StorePermission];
 
@@ -277,6 +287,14 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, StorePermission[]> = {
     StorePermission.CLOSE_SERVICE_JOB,
     StorePermission.MANAGE_SERVICE_BILL,
     StorePermission.MANAGE_SERVICE_SETTINGS,
+    StorePermission.VIEW_EDUCATION,
+    StorePermission.MANAGE_STUDENTS,
+    StorePermission.EDUCATION_TEACHER,
+    StorePermission.VIEW_EDUCATION_FEES,
+    StorePermission.COLLECT_EDUCATION_FEES,
+    StorePermission.WAIVE_EDUCATION_FEE,
+    StorePermission.PUBLISH_EDUCATION_RESULTS,
+    StorePermission.MANAGE_EDUCATION_SETTINGS,
   ],
   [UserRole.CASHIER]: [
     StorePermission.VIEW_PRODUCT_CATALOG,
@@ -308,6 +326,8 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, StorePermission[]> = {
     StorePermission.VIEW_MEETINGS,
     StorePermission.VIEW_SERVICE,
     StorePermission.MANAGE_SERVICE_BILL,
+    StorePermission.VIEW_EDUCATION,
+    StorePermission.VIEW_EDUCATION_FEES,
   ],
 };
 
@@ -729,6 +749,8 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.VIEW_CONSOLIDATED_REPORTS,
       StorePermission.VIEW_SERVICE,
       StorePermission.MANAGE_SERVICE_BILL,
+      StorePermission.VIEW_EDUCATION,
+      StorePermission.VIEW_EDUCATION_FEES,
       ...CHAT, ...MEETINGS_VIEW,
     ],
   },
@@ -887,6 +909,42 @@ export const TENANT_ROLE_TEMPLATES: TenantRoleTemplate[] = [
       StorePermission.VIEW_SERVICE,
       StorePermission.SERVICE_TECH,
       StorePermission.ISSUE_SERVICE_SPARE,
+      ...CHAT, ...MEETINGS_VIEW,
+    ],
+  },
+
+  /* ------------------------------- Education ------------------------------- */
+  {
+    key: "education_officer",
+    name: "Education Officer",
+    module: "Education",
+    level: TenantRoleLevel.MANAGER,
+    description:
+      "Runs the school office: admit students, collect fees, publish results and education setup.",
+    coarseRoles: [UserRole.CASHIER],
+    permissions: [
+      StorePermission.VIEW_EDUCATION,
+      StorePermission.MANAGE_STUDENTS,
+      StorePermission.EDUCATION_TEACHER,
+      StorePermission.VIEW_EDUCATION_FEES,
+      StorePermission.COLLECT_EDUCATION_FEES,
+      StorePermission.WAIVE_EDUCATION_FEE,
+      StorePermission.PUBLISH_EDUCATION_RESULTS,
+      StorePermission.MANAGE_EDUCATION_SETTINGS,
+      ...CHAT, ...MEETINGS_VIEW,
+    ],
+  },
+  {
+    key: "education_teacher",
+    name: "Education Teacher",
+    module: "Education",
+    level: TenantRoleLevel.USER,
+    description:
+      "Marks the class register and subject markbook for assigned classes. Cannot collect fees or change setup.",
+    coarseRoles: [UserRole.CASHIER],
+    permissions: [
+      StorePermission.VIEW_EDUCATION,
+      StorePermission.EDUCATION_TEACHER,
       ...CHAT, ...MEETINGS_VIEW,
     ],
   },
@@ -1160,6 +1218,14 @@ export const STORE_PERMISSION_LABELS: Record<StorePermission, string> = {
   [StorePermission.CLOSE_SERVICE_JOB]: "Close service jobs",
   [StorePermission.MANAGE_SERVICE_BILL]: "Manage service bills",
   [StorePermission.MANAGE_SERVICE_SETTINGS]: "Manage service settings",
+  [StorePermission.VIEW_EDUCATION]: "View education",
+  [StorePermission.MANAGE_STUDENTS]: "Admit and manage students",
+  [StorePermission.EDUCATION_TEACHER]: "Mark registers and enter marks",
+  [StorePermission.VIEW_EDUCATION_FEES]: "View education fees",
+  [StorePermission.COLLECT_EDUCATION_FEES]: "Collect education fees",
+  [StorePermission.WAIVE_EDUCATION_FEE]: "Waive education fees",
+  [StorePermission.PUBLISH_EDUCATION_RESULTS]: "Publish exam results",
+  [StorePermission.MANAGE_EDUCATION_SETTINGS]: "Manage education setup",
 };
 
 /** Store permissions grouped by feature area — drives the per-branch permission matrix UI. */
@@ -1261,6 +1327,19 @@ export const STORE_PERMISSION_GROUPS: { label: string; permissions: StorePermiss
       StorePermission.CLOSE_SERVICE_JOB,
       StorePermission.MANAGE_SERVICE_BILL,
       StorePermission.MANAGE_SERVICE_SETTINGS,
+    ],
+  },
+  {
+    label: "Education",
+    permissions: [
+      StorePermission.VIEW_EDUCATION,
+      StorePermission.MANAGE_STUDENTS,
+      StorePermission.EDUCATION_TEACHER,
+      StorePermission.VIEW_EDUCATION_FEES,
+      StorePermission.COLLECT_EDUCATION_FEES,
+      StorePermission.WAIVE_EDUCATION_FEE,
+      StorePermission.PUBLISH_EDUCATION_RESULTS,
+      StorePermission.MANAGE_EDUCATION_SETTINGS,
     ],
   },
   {
@@ -1520,6 +1599,7 @@ export const PostingRuleEventType = {
   BAD_DEBT_WRITE_OFF: 'bad_debt_write_off',
   PARTY_OPENING_BALANCE: 'party_opening_balance',
   SERVICE_INVOICE: 'service_invoice',
+  EDUCATION_INVOICE: 'education_invoice',
 } as const;
 export type PostingRuleEventType = (typeof PostingRuleEventType)[keyof typeof PostingRuleEventType];
 
@@ -1931,6 +2011,8 @@ export interface PlatformFeatures {
   manufacturing: boolean;
   /** White Goods home-service module (complaints, jobs, bills). */
   service: boolean;
+  /** School SIS: students, fees, register, exams. */
+  education: boolean;
   aiChat: boolean;
   /** Lets a tenant admin run the external-ERP import from Data Management. */
   externalImport: boolean;
@@ -1964,6 +2046,7 @@ export const DEFAULT_PLATFORM_FEATURES: PlatformFeatures = {
   voice: false,
   manufacturing: false,
   service: false,
+  education: false,
   aiChat: false,
   externalImport: false,
   projects: false,
@@ -1981,6 +2064,7 @@ export const PLATFORM_FEATURE_KEYS: PlatformFeatureKey[] = [
   'voice',
   'manufacturing',
   'service',
+  'education',
   'aiChat',
   'externalImport',
   'projects',
@@ -2036,6 +2120,7 @@ const PLATFORM_FEATURE_SETTING_KEYS: Record<keyof PlatformFeatures, string> = {
   voice: 'voice_enabled',
   manufacturing: 'manufacturing_enabled',
   service: 'service_enabled',
+  education: 'education_enabled',
   aiChat: 'ai_chat_enabled',
   externalImport: 'external_import_enabled',
   projects: 'projects_enabled',
@@ -2055,6 +2140,7 @@ export function parsePlatformFeatures(
     voice: settings[PLATFORM_FEATURE_SETTING_KEYS.voice] === 'true',
     manufacturing: settings[PLATFORM_FEATURE_SETTING_KEYS.manufacturing] === 'true',
     service: settings[PLATFORM_FEATURE_SETTING_KEYS.service] === 'true',
+    education: settings[PLATFORM_FEATURE_SETTING_KEYS.education] === 'true',
     aiChat: settings[PLATFORM_FEATURE_SETTING_KEYS.aiChat] === 'true',
     externalImport: settings[PLATFORM_FEATURE_SETTING_KEYS.externalImport] === 'true',
     projects: settings[PLATFORM_FEATURE_SETTING_KEYS.projects] === 'true',

@@ -377,6 +377,7 @@ export const componentsMessages = {
                 accounting: "ভাউচার, লেজার, ব্যাংক রিকনসিলিয়েশন এবং হিসাবরক্ষকের প্রয়োজনীয় বিবরণী: লাভ-ক্ষতি, ব্যালান্স শিট, নগদ প্রবাহ ও ভ্যাট।",
                 manufacturing: "বিল অব ম্যাটেরিয়ালস ও উৎপাদন কাজ, প্রতিটি পণ্যের প্রকৃত খরচসহ।",
             service: 'অভিযোগ, টেকনিশিয়ান জব, স্পেয়ার ইস্যু এবং সার্ভিস বিল।',
+            education: 'শিক্ষার্থী, ফি, হাজিরা, পরীক্ষা ও সাপ্তাহিক রুটিন।',
                 chat: "ERP71-এর ভেতরেই চ্যানেল ও সরাসরি বার্তাসহ টিম চ্যাট।",
             },
             pulse: {
@@ -390,6 +391,7 @@ export const componentsMessages = {
                 storefront: "নতুন অনলাইন অর্ডার: {count}",
                 manufacturing: "চলমান উৎপাদন: {count}",
             service: '{count, plural, one {# খোলা জব} other {# খোলা জব}}',
+            education: '{count, plural, one {# বকেয়া ফি} other {# বকেয়া ফি}}',
                 imports: "পথে থাকা চালান: {count}",
             },
             settings: {

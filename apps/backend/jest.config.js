@@ -18,7 +18,8 @@ module.exports = {
     testEnvironment: 'node',
     moduleNameMapper: {
         '^@erp71/database(|/.*)$': '<rootDir>/../../packages/database/$1',
-        '^@erp71/shared-types(|/.*)$': '<rootDir>/../../packages/shared-types/$1',
+        '^@erp71/shared-types$': '<rootDir>/../../packages/shared-types/index.ts',
+        '^@erp71/shared-types/(.+)$': '<rootDir>/../../packages/shared-types/$1',
     },
     // Coverage threshold removed: actual source coverage is ~37% (spec files were
     // previously counted as "covered" by the old collectCoverageFrom: ['**/*.(t|j)s']).

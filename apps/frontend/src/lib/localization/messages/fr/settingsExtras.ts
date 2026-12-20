@@ -278,6 +278,11 @@ export const settingsExtrasMessages = {
             DAILY_REPORT: "Daily reports",
             SERVICE_WO: "Service jobs",
             SERVICE_BILL: "Service bills",
+            EDUCATION_FEE_RECEIPT: 'Reçus de frais scolaires',
+            EDUCATION_REPORT_CARD: 'Bulletins',
+            EDUCATION_TC: 'Certificats de transfert',
+            EDUCATION_ADMISSION: 'Formulaires d’admission',
+            EDUCATION_TIMETABLE: 'Emplois du temps',
         },
     },
     tax: {

@@ -380,6 +380,7 @@ export const componentsMessages = {
             accounting: "Comprobantes, libros, conciliación bancaria y los estados que pide un contador: pérdidas y ganancias, balance, flujo de caja e IVA.",
             manufacturing: "Listas de materiales y órdenes de producción, con el costo real de cada unidad que fabricas.",
             service: 'Complaints, technician jobs, spare issue and service bills.',
+            education: 'Estudiantes, cuotas, asistencia, exámenes y el horario semanal.',
             chat: "Chat de equipo con canales y mensajes directos, dentro de ERP71.",
         },
         pulse: {
@@ -393,6 +394,7 @@ export const componentsMessages = {
             storefront: "{count, plural, one {# pedido en línea nuevo} other {# pedidos en línea nuevos}}",
             manufacturing: "{count, plural, one {# orden en curso} other {# órdenes en curso}}",
             service: '{count, plural, one {# open job} other {# open jobs}}',
+            education: '{count, plural, one {# cuota pendiente} other {# cuotas pendientes}}',
             imports: "{count, plural, one {# envío en camino} other {# envíos en camino}}",
         },
         settings: {

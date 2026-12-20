@@ -45,6 +45,11 @@ export const DOC_TYPES: PrintDocType[] = [
     'DAILY_REPORT',
     'SERVICE_WO',
     'SERVICE_BILL',
+    'EDUCATION_FEE_RECEIPT',
+    'EDUCATION_REPORT_CARD',
+    'EDUCATION_TC',
+    'EDUCATION_ADMISSION',
+    'EDUCATION_TIMETABLE',
 ];
 
 interface HeaderEditorProps {
