@@ -245,8 +245,6 @@ export const MONEY_MODEL_CONTRACT: MoneyModelEntry[] = [
     { model: 'EducationFeeReceipt', postsVia: 'customer_payment', note: 'Office collect on the guardian; FIFO across open education charges. Generic customer payments refuse while education charges are open (PAY_VIA_EDUCATION).' },
     { model: 'EducationFeeReceiptLine', exempt: 'Line of EducationFeeReceipt, which posts the total via customer_payment.' },
     { model: 'EducationFeeReceiptTender', exempt: 'Tender of EducationFeeReceipt; the receipt posts customer_payment.' },
-    { model: 'EducationFeeHead', exempt: 'Fee-head catalog (config); charges that use a head post.' },
-    { model: 'EducationFeePlan', exempt: 'Fee plan (config); Issue materialises charges that post.' },
     { model: 'EducationFeePlanLine', exempt: 'Plan line (config); Issue materialises charges that post.' },
     { model: 'EducationResultComponent', exempt: 'Exam-term weight table (config); publish stores numbers, no GL.' },
     { model: 'EducationGradeBand', exempt: 'Grade-scale band percents and GPA (config); no money.' },
