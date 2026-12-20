@@ -64,7 +64,7 @@ export class FeesService {
         }
         const result = await paginatedFindMany({
             findMany: (args) => this.db.educationFeeCharge.findMany({ ...args, include: CHARGE_INCLUDE }),
-            count: (args) => this.db.educationFeeCharge.count(args),
+            count: (args) => this.db.educationFeeCharge.count(args as any),
             where,
             orderBy: [{ due_on: 'asc' }, { charge_number: 'asc' }],
             page: query.page,
@@ -93,7 +93,7 @@ export class FeesService {
                     tenders: true,
                 },
             }),
-            count: (args) => this.db.educationFeeReceipt.count(args),
+            count: (args) => this.db.educationFeeReceipt.count(args as any),
             where,
             orderBy: { received_on: 'desc' },
             page: query.page,

@@ -76,7 +76,7 @@ export class StudentsService {
 
         return paginatedFindMany({
             findMany: (args) => this.db.educationStudent.findMany({ ...args, include: STUDENT_INCLUDE }),
-            count: (args) => this.db.educationStudent.count(args),
+            count: (args) => this.db.educationStudent.count(args as any),
             where,
             orderBy: { name: 'asc' },
             page: query.page,
