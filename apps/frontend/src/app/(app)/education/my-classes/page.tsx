@@ -133,8 +133,8 @@ export default function EducationMyClassesPage() {
                             <table className="min-w-full text-xs">
                                 <thead>
                                     <tr>
-                                        <th className="p-2 text-left">{e.period}</th>
-                                        {week.weekdays.map((day) => <th key={day} className="p-2 text-left">{e.weekdaysShort[day]}</th>)}
+                                        <th className="p-2 text-start">{e.period}</th>
+                                        {week.weekdays.map((day) => <th key={day} className="p-2 text-start">{e.weekdaysShort[day]}</th>)}
                                     </tr>
                                 </thead>
                                 <tbody>

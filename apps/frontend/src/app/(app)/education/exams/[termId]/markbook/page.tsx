@@ -175,14 +175,14 @@ export default function EducationMarkbookPage() {
                     <table className="min-w-full text-xs">
                         <thead>
                             <tr>
-                                <th className="p-2 text-left">{e.rollNo}</th>
-                                <th className="p-2 text-left">{e.name}</th>
+                                <th className="p-2 text-start">{e.rollNo}</th>
+                                <th className="p-2 text-start">{e.name}</th>
                                 {columns.flatMap((column) => Array.from({ length: column.attempt_count ?? 1 }, (_, i) => (
-                                    <th key={`${column.id}-${i + 1}`} className="p-2 text-left">{column.name}{((column.attempt_count ?? 1) > 1) ? ` ${i + 1}` : ''} /{column.max_marks ?? 100}</th>
+                                    <th key={`${column.id}-${i + 1}`} className="p-2 text-start">{column.name}{((column.attempt_count ?? 1) > 1) ? ` ${i + 1}` : ''} /{column.max_marks ?? 100}</th>
                                 )))}
-                                <th className="p-2 text-left">{e.attendancePct}</th>
-                                <th className="p-2 text-left">{e.total}</th>
-                                {showGrade ? <th className="p-2 text-left">{e.grade}</th> : null}
+                                <th className="p-2 text-start">{e.attendancePct}</th>
+                                <th className="p-2 text-start">{e.total}</th>
+                                {showGrade ? <th className="p-2 text-start">{e.grade}</th> : null}
                             </tr>
                         </thead>
                         <tbody>

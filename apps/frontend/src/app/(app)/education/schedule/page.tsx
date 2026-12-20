@@ -132,8 +132,8 @@ export default function EducationSchedulePage() {
                         <table className="min-w-full text-xs">
                             <thead>
                                 <tr>
-                                    <th className="p-2 text-left text-gray-500">{e.period}</th>
-                                    {weekdays.map((day) => <th key={day} className="p-2 text-left text-gray-500">{e.weekdaysShort[day]}</th>)}
+                                    <th className="p-2 text-start text-gray-500">{e.period}</th>
+                                    {weekdays.map((day) => <th key={day} className="p-2 text-start text-gray-500">{e.weekdaysShort[day]}</th>)}
                                 </tr>
                             </thead>
                             <tbody>
@@ -146,7 +146,7 @@ export default function EducationSchedulePage() {
                                                 <td key={day} className="p-1">
                                                     <button
                                                         type="button"
-                                                        className="min-h-touch w-full rounded-md border border-gray-200 p-2 text-left hover:border-blue-600"
+                                                        className="min-h-touch w-full rounded-md border border-gray-200 p-2 text-start hover:border-blue-600"
                                                         onClick={() => {
                                                             setCell({ weekday: day, period });
                                                             setOfferingId(slot?.offering_id || slot?.offeringId || slot?.offering?.id || '');
