@@ -127,7 +127,7 @@ describe('BulkEditCardsModal', () => {
 
         fireEvent.change(screen.getByLabelText('Sprint'), { target: { value: 'none' } });
         fireEvent.change(screen.getByLabelText('Assignee'), { target: { value: 'none' } });
-        fireEvent.change(screen.getByLabelText('Due date'), { target: { value: 'clear' } });
+        fireEvent.change(screen.getByLabelText('Due date/time'), { target: { value: 'clear' } });
         apply();
 
         expect(onSubmit).toHaveBeenCalledWith({ sprintId: null, assignee: null, dueDate: null });
@@ -138,13 +138,13 @@ describe('BulkEditCardsModal', () => {
         render(<Harness onSubmit={onSubmit} />);
         await screen.findByRole('option', { name: 'Sprint 5' });
 
-        fireEvent.change(screen.getByLabelText('Due date'), { target: { value: 'set' } });
+        fireEvent.change(screen.getByLabelText('Due date/time'), { target: { value: 'set' } });
         // "Set a date" with no date yet is not a change.
         expect(screen.getByRole('button', { name: 'Apply to 3 cards' })).toBeDisabled();
-        fireEvent.change(screen.getByLabelText('New due date'), { target: { value: '2026-10-09' } });
+        fireEvent.change(screen.getByLabelText('New due date/time'), { target: { value: '2026-10-09T17:00' } });
         apply();
 
-        expect(onSubmit).toHaveBeenCalledWith({ dueDate: '2026-10-09' });
+        expect(onSubmit).toHaveBeenCalledWith({ dueDate: '2026-10-09T17:00:00+06:00' });
     });
 
     it('offers open sprints only, the running one marked', async () => {

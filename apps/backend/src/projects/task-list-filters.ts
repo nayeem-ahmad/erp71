@@ -9,7 +9,7 @@
  * the sprint page reads — that history stays on the singular `sprintId`.
  */
 
-import { calendarDateRange, createdAtRange } from '../common/created-range.util';
+import { createdAtRange } from '../common/created-range.util';
 import { addCalendarDays, zonedDateString } from '../common/tenant-time.util';
 import { csv, csvIds, csvOf, equalityOrIn, parseNumberParam, type NumberParam } from './list-query.util';
 import type { ListTasksDto } from './project.dto';
@@ -66,10 +66,6 @@ export function weekBounds(today: string): { from: string; to: string } {
     return { from, to: addCalendarDays(from, 6) };
 }
 
-function dayDate(day: string): Date {
-    return new Date(`${day}T00:00:00.000Z`);
-}
-
 function pushAnd(where: Record<string, unknown>, clause: Record<string, unknown> | null) {
     if (!clause) return;
     const existing = where.AND;
@@ -87,21 +83,31 @@ function assigneeClause(pick: AssigneePick): Record<string, unknown> | null {
     return { OR: ors };
 }
 
-function dueClause(presets: readonly string[], from: string, to: string, today: string): Record<string, unknown> | null {
+function dueClause(
+    presets: readonly string[],
+    from: string,
+    to: string,
+    today: string,
+    zone: string | undefined,
+    now: Date,
+): Record<string, unknown> | null {
     const ors: Record<string, unknown>[] = [];
     if (presets.includes('overdue')) {
         ors.push({
-            due_date: { lt: dayDate(today) },
+            due_date: { lt: now },
             status: { category: { not: 'DONE' } },
         });
     }
-    if (presets.includes('today')) ors.push({ due_date: dayDate(today) });
-    if (presets.includes('week')) {
-        const week = weekBounds(today);
-        const range = calendarDateRange(week.from, week.to);
+    if (presets.includes('today')) {
+        const range = createdAtRange(today, today, zone);
         if (range) ors.push({ due_date: range });
     }
-    const range = calendarDateRange(from, to);
+    if (presets.includes('week')) {
+        const week = weekBounds(today);
+        const range = createdAtRange(week.from, week.to, zone);
+        if (range) ors.push({ due_date: range });
+    }
+    const range = createdAtRange(from, to, zone);
     if (range) ors.push({ due_date: range });
     if (ors.length === 0) return null;
     if (ors.length === 1) return ors[0];
@@ -216,7 +222,7 @@ export function buildTaskListWhere(
         pushAnd(where, { status: { category: { not: 'DONE' } } });
     }
     if (omit !== 'due') {
-        pushAnd(where, dueClause(csvOf(query.due, DUE_PRESETS), query.dueFrom ?? '', query.dueTo ?? '', today));
+        pushAnd(where, dueClause(csvOf(query.due, DUE_PRESETS), query.dueFrom ?? '', query.dueTo ?? '', today, zone, now));
     }
     if (omit !== 'updated') {
         pushAnd(
@@ -278,8 +284,13 @@ export function hoursOf(query: ListTasksDto): NumberParam | null {
 }
 
 /** One preset's due clause, for a count that ignores the other due choices. */
-export function duePresetClause(preset: string, today: string): Record<string, unknown> | null {
-    return dueClause([preset], '', '', today);
+export function duePresetClause(
+    preset: string,
+    today: string,
+    zone: string | undefined,
+    now: Date = new Date(),
+): Record<string, unknown> | null {
+    return dueClause([preset], '', '', today, zone, now);
 }
 
 export function updatedPresetClause(preset: string, today: string, zone: string | undefined): Record<string, unknown> | null {

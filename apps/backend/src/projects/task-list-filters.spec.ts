@@ -85,6 +85,47 @@ describe('buildTaskListWhere', () => {
         );
     });
 
+    it('treats overdue as due before now, so a time this morning can be late', () => {
+        const where = buildTaskListWhere(
+            TENANT,
+            { due: 'overdue' },
+            'Asia/Dhaka',
+            null,
+            undefined,
+            NOW,
+        );
+        expect(where.AND).toEqual(
+            expect.arrayContaining([
+                {
+                    due_date: { lt: NOW },
+                    status: { category: { not: 'DONE' } },
+                },
+            ]),
+        );
+    });
+
+    it('treats due today as the whole tenant day, not midnight equality', () => {
+        const where = buildTaskListWhere(
+            TENANT,
+            { due: 'today' },
+            'Asia/Dhaka',
+            null,
+            undefined,
+            NOW,
+        );
+        // NOW is 2026-11-14T06:00Z = noon in Dhaka.
+        expect(where.AND).toEqual(
+            expect.arrayContaining([
+                {
+                    due_date: {
+                        gte: new Date('2026-11-13T18:00:00.000Z'),
+                        lte: new Date('2026-11-14T17:59:59.999Z'),
+                    },
+                },
+            ]),
+        );
+    });
+
     it('drops the dimension a count is ignoring', () => {
         const where = buildTaskListWhere(
             TENANT,

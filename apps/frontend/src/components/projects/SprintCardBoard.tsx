@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { FolderKanban, GitBranch, GripVertical, MessageSquare, Play, Undo2 } from 'lucide-react';
 import Avatar from '@/components/Avatar';
 import { StatusBadge, type StatusBadgeTone } from '@/components/ui';
-import { formatDate } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
 import { useProjectTimerStore } from '@/lib/project-timer-store';
@@ -390,7 +390,7 @@ function SprintCard({
             ? c.overdue
             : due === 'today'
               ? c.dueToday
-              : c.due.replace('{date}', formatDate(task.due_date, locale));
+              : c.due.replace('{date}', formatDateTime(task.due_date, locale));
     const assigneeName = assigneeNameOf(task);
     const projectLabel = projectLabelOf(task.project ?? null);
     const urgent = task.priority === 'HIGH' || task.priority === 'URGENT';

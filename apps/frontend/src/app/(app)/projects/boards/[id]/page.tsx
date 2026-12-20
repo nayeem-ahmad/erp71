@@ -134,7 +134,7 @@ import { useProjectTimerActions } from '@/components/projects/use-project-timer'
 import { useProjectTimerStore } from '@/lib/project-timer-store';
 import { api, ApiError, type BulkTaskChanges } from '@/lib/api';
 import { fetchMe } from '@/hooks/use-me';
-import { formatDate } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
 import { routes } from '@/lib/routes';
@@ -2385,7 +2385,7 @@ function TaskCard({
             ? c.overdue
             : due === 'today'
               ? c.dueToday
-              : c.due.replace('{date}', formatDate(task.due_date, locale));
+              : c.due.replace('{date}', formatDateTime(task.due_date, locale));
 
     const assigneeName = assigneeNameOf(task);
     const projectLabel = projectLabelOf(task.project);
