@@ -885,6 +885,12 @@ export const projectsMessages = {
         moveFailed: "Diese Karte konnte nicht verschoben werden",
         createFailed: "Die Aufgabe konnte nicht erstellt werden",
         columnTotal: "h übrig",
+        titleStats: {
+            cards: '{count} Karten',
+            hoursLeft: '{hours}h übrig',
+            visible: '{count} sichtbar',
+            hoursVisible: '{hours}h sichtbar',
+        },
         addCard: "Karte hinzufügen",
         newCardPlaceholder: "Was ist zu tun?",
         assignCardTo: "Karte zuweisen an",

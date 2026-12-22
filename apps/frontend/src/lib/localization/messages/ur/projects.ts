@@ -885,6 +885,12 @@ export const projectsMessages = {
         moveFailed: "وہ کارڈ منتقل نہیں ہو سکا",
         createFailed: "ٹاسک نہیں بن سکا",
         columnTotal: "گھنٹے باقی",
+        titleStats: {
+            cards: '{count} کارڈ',
+            hoursLeft: '{hours} گھنٹے باقی',
+            visible: '{count} دکھائی دے رہے',
+            hoursVisible: '{hours} گھنٹے دکھائی دے رہے',
+        },
         addCard: "کارڈ شامل کریں",
         newCardPlaceholder: "کیا کرنا ہے؟",
         assignCardTo: "کارڈ تفویض کریں",

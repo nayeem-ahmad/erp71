@@ -17,6 +17,7 @@ import { useI18n } from '@/lib/i18n';
 import { CARD_SORTS, type CardSort } from './board-tasks';
 import type { BoardView } from './board-view';
 import { tintOf } from './board-view';
+import { roundHours } from './format-hours';
 
 export interface ColumnTarget {
     id: string;
@@ -99,7 +100,7 @@ export default function BoardColumnHead({
     const m = t.projects.boards;
     // Remaining is a sum of tenths (3.5 + 0.1 + …). IEEE 754 leaves a long
     // tail like 329.22999999999996, which used to fill the column head.
-    const remainingShown = Math.round((remaining + Number.EPSILON) * 100) / 100;
+    const remainingShown = roundHours(remaining);
 
     const [renaming, setRenaming] = useState(false);
     const [draft, setDraft] = useState(name);

@@ -885,6 +885,12 @@ export const projectsMessages = {
         moveFailed: "No se pudo mover esa tarjeta",
         createFailed: "No se pudo crear la tarea",
         columnTotal: "h restantes",
+        titleStats: {
+            cards: '{count} tarjetas',
+            hoursLeft: '{hours}h restantes',
+            visible: '{count} visibles',
+            hoursVisible: '{hours}h visibles',
+        },
         addCard: "Añadir una tarjeta",
         newCardPlaceholder: "¿Qué hay que hacer?",
         assignCardTo: "Asignar tarjeta a",

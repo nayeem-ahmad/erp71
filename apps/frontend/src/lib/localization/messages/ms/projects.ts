@@ -885,6 +885,12 @@ export const projectsMessages = {
         moveFailed: 'Kad itu tidak dapat dialihkan',
         createFailed: 'Tugasan itu tidak dapat dicipta',
         columnTotal: 'j tinggal',
+        titleStats: {
+            cards: '{count} kad',
+            hoursLeft: '{hours}j tinggal',
+            visible: '{count} kelihatan',
+            hoursVisible: '{hours}j kelihatan',
+        },
         addCard: 'Tambah kad',
         newCardPlaceholder: 'Apa yang perlu dibuat?',
         assignCardTo: 'Tugaskan kad kepada',
