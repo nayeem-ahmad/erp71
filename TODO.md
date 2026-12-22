@@ -2303,6 +2303,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **Task page header test reads PageHeader subtitle as a div** — CI failed because the wrapper changed from `p` to `div` so board title stats can be block HTML. The test now uses the heading's next sibling. — done 2026-12-23
+
 - [x] **Board title shows cards and remaining hours** — under the board name: unfiltered `N cards · H h left`; filtered adds visible counts (`12 visible · 49 cards · 40h visible · 329.23h left`). Same two-decimal rounding as the column heads. — done 2026-12-23
 
 - [x] **Board column header remaining hours no longer print IEEE leftovers** — a sum of tenths used to show as `329.22999999999996h left`. `BoardColumnHead` now rounds to two decimal places (`329.23h left`) and hides a figure that rounds to zero. — done 2026-12-22

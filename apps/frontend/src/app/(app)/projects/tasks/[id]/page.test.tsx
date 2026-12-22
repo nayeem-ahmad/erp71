@@ -81,7 +81,9 @@ describe('the task page', () => {
 
         // The key is the handle people say; the project links back to where the
         // task lives. The breadcrumb ends on the key too, not on the word "Task".
-        const subtitle = heading.parentElement?.querySelector('p') as HTMLElement;
+        // PageHeader wraps the subtitle in a div so block stats (board hours) are valid HTML.
+        const subtitle = heading.nextElementSibling as HTMLElement;
+        expect(subtitle).toBeTruthy();
         expect(within(subtitle).getByRole('button', { name: /PRJ-0001-7/ })).toBeInTheDocument();
         expect(within(subtitle).getByRole('link', { name: 'Fit-out' })).toHaveAttribute(
             'href',
