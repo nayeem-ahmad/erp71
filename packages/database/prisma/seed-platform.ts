@@ -344,6 +344,18 @@ export async function seedPlatformReferenceData(
         features_json: { premiumManufacturing: true },
     });
 
+    await upsertAddon({
+        code: 'EDUCATION',
+        name: 'Education',
+        description:
+            'School SIS: students, class schedule, fees, attendance, exams and report cards — grant per tenant instead of turning it on for every Business plan.',
+        category: 'operations',
+        monthly_price: 999,
+        yearly_price: 9990,
+        sort_order: 12,
+        features_json: { premiumEducation: true },
+    });
+
     // IMPORTS_LC is intentionally NOT seeded. It was sold at BDT 999/month while
     // setting `premiumImports` — a key absent from PLAN_ENTITLEMENT_REGISTRY, so
     // `mergeAddonFeatures` dropped it on every merge — and no controller has ever
