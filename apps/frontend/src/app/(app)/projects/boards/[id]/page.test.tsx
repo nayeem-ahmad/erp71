@@ -218,6 +218,30 @@ describe('BoardPage', () => {
         expect(screen.getByText('To Do')).toBeInTheDocument();
     });
 
+    it('rounds hours left on the column head so a sum of tenths stays short', async () => {
+        (api.getBoard as jest.Mock).mockResolvedValue({
+            id: 'b1',
+            name: 'Release 4',
+            columns: [
+                {
+                    id: 'c1',
+                    name: 'To Do',
+                    category: 'TODO',
+                    wip_limit: null,
+                    tasks: [
+                        { ...task('k1', 'Fix login', { id: 'p1', code: 'ALP' }), remaining_hours: 0.1 },
+                        { ...task('k2', 'Ship docs', { id: 'p2', code: 'BET' }), remaining_hours: 0.2 },
+                    ],
+                },
+            ],
+            unsorted: [],
+        });
+        render(<BoardPage />);
+        await screen.findByText('Fix login');
+        expect(screen.getByText('0.3h left')).toBeInTheDocument();
+        expect(screen.queryByText(/0\.30000000000000004/)).not.toBeInTheDocument();
+    });
+
     it('shows a project chip on every card, because a board spans projects', async () => {
         render(<BoardPage />);
         await screen.findByText('Fix login');
