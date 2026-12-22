@@ -885,6 +885,12 @@ export const projectsMessages = {
         moveFailed: 'কার্ডটি সরানো যায়নি',
         createFailed: 'টাস্কটি তৈরি করা যায়নি',
         columnTotal: 'ঘণ্টা বাকি',
+        titleStats: {
+            cards: '{count}টি কার্ড',
+            hoursLeft: '{hours} ঘণ্টা বাকি',
+            visible: '{count}টি দেখা যাচ্ছে',
+            hoursVisible: '{hours} ঘণ্টা দেখা যাচ্ছে',
+        },
         addCard: 'কার্ড যোগ করুন',
         newCardPlaceholder: 'কী করতে হবে?',
         assignCardTo: 'কার্ড দেওয়া হবে',

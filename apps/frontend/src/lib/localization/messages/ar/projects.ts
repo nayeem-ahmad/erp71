@@ -885,6 +885,12 @@ export const projectsMessages = {
         moveFailed: "تعذّر نقل تلك البطاقة",
         createFailed: "تعذّر إنشاء المهمة",
         columnTotal: "ساعة متبقية",
+        titleStats: {
+            cards: '{count} بطاقة',
+            hoursLeft: '{hours} ساعة متبقية',
+            visible: '{count} ظاهرة',
+            hoursVisible: '{hours} ساعة ظاهرة',
+        },
         addCard: "إضافة بطاقة",
         newCardPlaceholder: "ما الذي يجب إنجازه؟",
         assignCardTo: "تعيين البطاقة إلى",

@@ -216,6 +216,10 @@ describe('BoardPage', () => {
         expect(await screen.findByText('Fix login')).toBeInTheDocument();
         expect(screen.getByText('Ship docs')).toBeInTheDocument();
         expect(screen.getByText('To Do')).toBeInTheDocument();
+        const stats = screen.getByTestId('board-title-stats');
+        expect(stats).toHaveTextContent('2 cards');
+        expect(stats).toHaveTextContent('0h left');
+        expect(stats).not.toHaveTextContent('visible');
     });
 
     it('rounds hours left on the column head so a sum of tenths stays short', async () => {
@@ -238,8 +242,39 @@ describe('BoardPage', () => {
         });
         render(<BoardPage />);
         await screen.findByText('Fix login');
-        expect(screen.getByText('0.3h left')).toBeInTheDocument();
+        const stats = screen.getByTestId('board-title-stats');
+        expect(stats).toHaveTextContent('2 cards');
+        expect(stats).toHaveTextContent('0.3h left');
+        expect(screen.getAllByText('0.3h left').length).toBeGreaterThanOrEqual(1);
         expect(screen.queryByText(/0\.30000000000000004/)).not.toBeInTheDocument();
+    });
+
+    it('splits cards and hours into visible and total under the title when filtered', async () => {
+        (api.getBoard as jest.Mock).mockResolvedValue({
+            id: 'b1',
+            name: 'Release 4',
+            columns: [
+                {
+                    id: 'c1',
+                    name: 'To Do',
+                    category: 'TODO',
+                    wip_limit: null,
+                    tasks: [
+                        { ...task('k1', 'Fix login', { id: 'p1', code: 'ALP' }), remaining_hours: 0.1 },
+                        { ...task('k2', 'Ship docs', { id: 'p2', code: 'BET' }), remaining_hours: 0.2 },
+                    ],
+                },
+            ],
+            unsorted: [],
+        });
+        render(<BoardPage />);
+        await screen.findByText('Fix login');
+        fireEvent.change(screen.getByLabelText('Search cards'), { target: { value: 'fix' } });
+        const stats = screen.getByTestId('board-title-stats');
+        expect(stats).toHaveTextContent('1 visible');
+        expect(stats).toHaveTextContent('2 cards');
+        expect(stats).toHaveTextContent('0.1h visible');
+        expect(stats).toHaveTextContent('0.3h left');
     });
 
     it('shows a project chip on every card, because a board spans projects', async () => {
@@ -431,7 +466,9 @@ describe('BoardPage', () => {
             expect(screen.queryByText('Fix login')).not.toBeInTheDocument();
             expect(screen.getByText('Ship docs')).toBeInTheDocument();
             expect(screen.getByText('Orphan card')).toBeInTheDocument();
-            expect(screen.getByText('2 of 3 cards')).toBeInTheDocument();
+            const stats = screen.getByTestId('board-title-stats');
+            expect(stats).toHaveTextContent('2 visible');
+            expect(stats).toHaveTextContent('3 cards');
         });
 
         it('narrows the board to a sprint, or to the cards in none', async () => {
@@ -1536,9 +1573,10 @@ describe('BoardPage', () => {
             expect(screen.getByText('Fix login')).toBeInTheDocument();
             expect(screen.getByText('Fix the printer')).toBeInTheDocument();
             expect(screen.queryByText('Ship docs')).not.toBeInTheDocument();
-            // Searching is filtering, so it says how much of the board is left
-            // and offers the same way out as the selects beside it.
-            expect(screen.getByText('2 of 3 cards')).toBeInTheDocument();
+            // Searching is filtering, so the title says how much of the board is left.
+            const stats = screen.getByTestId('board-title-stats');
+            expect(stats).toHaveTextContent('2 visible');
+            expect(stats).toHaveTextContent('3 cards');
 
             fireEvent.click(screen.getByRole('button', { name: /clear/i }));
             expect(screen.getByText('Ship docs')).toBeInTheDocument();
@@ -1949,7 +1987,9 @@ describe('BoardPage', () => {
             expect(screen.getByText('Fix login')).toBeInTheDocument();
             expect(screen.getByText('Close the books')).toBeInTheDocument();
             expect(screen.queryByText('Ship docs')).not.toBeInTheDocument();
-            expect(screen.getByText('2 of 3 cards')).toBeInTheDocument();
+            const stats = screen.getByTestId('board-title-stats');
+            expect(stats).toHaveTextContent('2 visible');
+            expect(stats).toHaveTextContent('3 cards');
         });
 
         it('filters by status and can hide the finished cards', async () => {

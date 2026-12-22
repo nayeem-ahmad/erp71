@@ -42,7 +42,7 @@ export default function PageHeader({
                             <h1 className="text-xl font-semibold tracking-tight text-gray-950">{title}</h1>
                         ) : null}
                         {subtitle ? (
-                            <p className="mt-0.5 text-sm text-gray-500">{subtitle}</p>
+                            <div className="mt-0.5 text-sm text-gray-500">{subtitle}</div>
                         ) : null}
                     </div>
                     {hasActions ? (
@@ -63,7 +63,7 @@ export default function PageHeader({
                         <h1 className={compactDensity.pageTitle}>{title}</h1>
                     ) : null}
                     {subtitle ? (
-                        <p className={`${compactDensity.pageSubtitle} mt-0.5`}>{subtitle}</p>
+                        <div className={`${compactDensity.pageSubtitle} mt-0.5`}>{subtitle}</div>
                     ) : null}
                 </div>
 
