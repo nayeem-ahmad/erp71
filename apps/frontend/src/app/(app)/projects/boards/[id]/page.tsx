@@ -35,6 +35,7 @@ import { assigneeColumns } from '@/components/projects/task-assignee';
 import { composerAssigneeKey } from '@/components/projects/sprint-filters';
 import BoardColumnComposer from '@/components/projects/BoardColumnComposer';
 import BoardColumnHead from '@/components/projects/BoardColumnHead';
+import BoardTitleStats from '@/components/projects/BoardTitleStats';
 import BoardSettingsModal from '@/components/projects/BoardSettingsModal';
 import RemoveCardsDialog, { type RemoveCardsMode } from '@/components/projects/RemoveCardsDialog';
 import { useBoardView } from '@/components/projects/use-board-view';
@@ -458,6 +459,13 @@ export default function BoardPage() {
     const filtered = hasActiveFilter(filters);
     const shown = countTasks(visibleColumns) + visibleUnsorted.length;
     const total = countTasks(columns) + unsorted.length;
+    const remainingOf = (tasks: BoardTask[]) =>
+        tasks.reduce((sum, task) => sum + num(task.remaining_hours), 0);
+    const shownHours = remainingOf([
+        ...visibleColumns.flatMap((column) => column.tasks),
+        ...visibleUnsorted,
+    ]);
+    const totalHours = remainingOf([...columns.flatMap((column) => column.tasks), ...unsorted]);
 
     /**
      * Paints a whole board response. Shared with the bulk actions below, which
@@ -1382,7 +1390,20 @@ export default function BoardPage() {
                 <div className={boardHeaderPlateClass(board)}>
                     <PageHeader
                         title={board.name}
-                        subtitle={board.description ?? undefined}
+                        subtitle={
+                            <>
+                                <BoardTitleStats
+                                    shownCards={shown}
+                                    totalCards={total}
+                                    shownHours={shownHours}
+                                    totalHours={totalHours}
+                                    filtered={filtered}
+                                />
+                                {board.description ? (
+                                    <span className="mt-0.5 block">{board.description}</span>
+                                ) : null}
+                            </>
+                        }
                         breadcrumbs={modulePageBreadcrumbs(
                             t.dashboardHome.breadcrumbHome,
                             t.sidebar.modules.projects,
@@ -1407,8 +1428,6 @@ export default function BoardPage() {
                                     sprints={sprintOptions}
                                     stories={storyOptions}
                                     userId={userId}
-                                    shown={shown}
-                                    total={total}
                                 />
                                 <Button className="max-md:min-h-touch" onClick={() => setAdding(true)}>
                                     <Plus className="h-4 w-4" />
@@ -1985,8 +2004,6 @@ function BoardFilterBar({
     sprints,
     stories,
     userId,
-    shown,
-    total,
 }: {
     filters: BoardFilters;
     onChange: (next: BoardFilters) => void;
@@ -2001,13 +2018,10 @@ function BoardFilterBar({
     stories: StoryOption[];
     /** So the assignee filter can spell "me". */
     userId: string | null;
-    shown: number;
-    total: number;
 }) {
     const { t } = useI18n();
     const f = t.projects.board.filters;
     const m = t.projects.boards;
-    const active = hasActiveFilter(filters);
     const today = tenantDateOnly();
 
     const patch = (partial: Partial<BoardFilters>) => onChange({ ...filters, ...partial });
@@ -2306,11 +2320,6 @@ function BoardFilterBar({
                 ) : null}
             </span>
             <FilterBar filters={listFilters} compact={false} layout="row" />
-            {active ? (
-                <span className="whitespace-nowrap text-xs text-gray-500">
-                    {f.showing.replace('{shown}', String(shown)).replace('{total}', String(total))}
-                </span>
-            ) : null}
         </div>
     );
 }
