@@ -2303,6 +2303,8 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 
 ## COMPLETED
 
+- [x] **Board column header remaining hours no longer print IEEE leftovers** — a sum of tenths used to show as `329.22999999999996h left`. `BoardColumnHead` now rounds to two decimal places (`329.23h left`) and hides a figure that rounds to zero. — done 2026-12-22
+
 - [x] **Education (school) v1** — staff class-and-section SIS: academic year, students, weekly timetable, office fees (heads/plans/issue/collect), attendance register, exams/grades/best-N-of-M. Entitlement `premiumEducation` default false; platform switch `education`/`education_enabled`. Spec `docs/superpowers/specs/2026-12-20-education-school-v1-design.md`. Excel student import is still out. — done 2026-12-20
 
 - [x] **Task due date is date and time** — `ProjectTask.due_date` is a timestamp; pickers are `datetime-local`; list/board/sprint sort and overdue use the instant so two tasks due the same day still order by the clock. Date-only writes (import, quick-add) stay the start of that tenant day. — done 2026-12-20

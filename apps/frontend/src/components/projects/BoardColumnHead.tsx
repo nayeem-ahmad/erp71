@@ -97,6 +97,9 @@ export default function BoardColumnHead({
 }: Readonly<BoardColumnHeadProps>) {
     const { t } = useI18n();
     const m = t.projects.boards;
+    // Remaining is a sum of tenths (3.5 + 0.1 + …). IEEE 754 leaves a long
+    // tail like 329.22999999999996, which used to fill the column head.
+    const remainingShown = Math.round((remaining + Number.EPSILON) * 100) / 100;
 
     const [renaming, setRenaming] = useState(false);
     const [draft, setDraft] = useState(name);
@@ -206,7 +209,7 @@ export default function BoardColumnHead({
                         {shown}
                     </span>
                 )}
-                {remaining > 0 ? `${remaining}${remainingLabel}` : ''}
+                {remainingShown > 0 ? `${remainingShown}${remainingLabel}` : ''}
 
                 <ColumnMenu
                     columnName={name}
