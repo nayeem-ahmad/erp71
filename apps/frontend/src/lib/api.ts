@@ -7517,10 +7517,11 @@ export const api = {
             method: 'PATCH',
             body: formData,
         }),
-    searchProductsByQuantity: (query: string, limit?: number) => {
+    searchProductsByQuantity: (query: string, limit?: number, sortBy?: string) => {
         const q = new URLSearchParams();
         q.set('q', query);
         if (limit) q.set('limit', String(limit));
+        if (sortBy) q.set('sortBy', sortBy);
         return fetchWithAuth(`/products/search/by-quantity?${q}`);
     },
     /**
@@ -7868,6 +7869,25 @@ export const api = {
     getBoard: (id: string) => fetchWithAuth(`/projects/boards/${id}`),
     createBoard: (data: { name: string; description?: string }) =>
         fetchWithAuth('/projects/boards', {
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
+    copyBoard: (
+        id: string,
+        data: {
+            name: string;
+            description?: string;
+            cards?: 'all' | 'open';
+            createProject?: boolean;
+            projectName?: string;
+            projectCode?: string;
+            resetStatus?: boolean;
+            copyBackgroundColor?: boolean;
+            copyBackgroundImage?: boolean;
+        },
+    ) =>
+        fetchWithAuth(`/projects/boards/${id}/copy`, {
             method: 'POST',
             body: JSON.stringify(data),
             headers: { 'Content-Type': 'application/json' },

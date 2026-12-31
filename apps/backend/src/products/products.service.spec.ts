@@ -541,11 +541,29 @@ describe('ProductsService', () => {
   });
 
   describe('searchByQuantitySold()', () => {
-    it('handles BigInt qty_sold from the raw SUM without throwing and returns numbers sorted desc', async () => {
+    /** Rebuild the tagged-template SQL the service sent, including nested fragments. */
+    function sqlOf(call: any[]): string {
+      const flatten = (v: any): string => {
+        if (v == null) return '';
+        if (typeof v === 'object' && Array.isArray(v.strings)) {
+          return v.strings.map((s: string, i: number) => s + flatten(v.values?.[i])).join('');
+        }
+        return String(v);
+      };
+      const first = call[0];
+      const values = call.slice(1);
+      if (Array.isArray(first) && typeof first[0] === 'string') {
+        return first.map((s: string, i: number) => s + flatten(values[i])).join('');
+      }
+      return flatten(first);
+    }
+
+    it('handles BigInt qty_sold from the raw SUM without throwing and keeps the SQL order', async () => {
       // Postgres SUM()/COALESCE returns bigint, which Prisma $queryRaw surfaces as JS BigInt.
+      // SQL already ranked by qty_sold; findMany returns rows in a different order.
       db.$queryRaw.mockResolvedValue([
-        { id: 'p1', qty_sold: BigInt(5) },
         { id: 'p2', qty_sold: BigInt(12) },
+        { id: 'p1', qty_sold: BigInt(5) },
       ]);
       db.product.findMany.mockResolvedValue([
         { id: 'p1', name: 'Rice' },
@@ -555,7 +573,7 @@ describe('ProductsService', () => {
       const result = await service.searchByQuantitySold('tenant-1', 'ri', 20);
 
       expect(result).toHaveLength(2);
-      // qty_sold must be a plain number (not BigInt) and sorted highest-first.
+      // qty_sold must be a plain number (not BigInt) and follow the SQL ranking.
       expect(typeof result[0].qty_sold).toBe('number');
       expect(result[0].id).toBe('p2');
       expect(result[0].qty_sold).toBe(12);
@@ -572,6 +590,47 @@ describe('ProductsService', () => {
       const values = db.$queryRaw.mock.calls[0].slice(1).flatMap((v: any) => v?.values ?? [v]);
       expect(values).toEqual(expect.arrayContaining(['%rice%', '%5!_kg!%%']));
       expect(values).not.toContain('%rice   5_kg%%');
+    });
+
+    it('joins SaleItem only when ranking by quantity sold', async () => {
+      db.$queryRaw.mockResolvedValue([]);
+
+      await service.searchByQuantitySold('tenant-1', 'rice', 20);
+      expect(sqlOf(db.$queryRaw.mock.calls[0])).toContain('SaleItem');
+
+      db.$queryRaw.mockClear();
+      await service.searchByQuantitySold('tenant-1', 'rice', 20, 'sku');
+      expect(sqlOf(db.$queryRaw.mock.calls[0])).not.toContain('SaleItem');
+      expect(sqlOf(db.$queryRaw.mock.calls[0])).toContain('p.sku ASC NULLS LAST');
+
+      db.$queryRaw.mockClear();
+      await service.searchByQuantitySold('tenant-1', 'rice', 20, 'name');
+      expect(sqlOf(db.$queryRaw.mock.calls[0])).not.toContain('SaleItem');
+      expect(sqlOf(db.$queryRaw.mock.calls[0])).toContain('p.name ASC');
+    });
+
+    it('keeps the SKU order from SQL even when findMany returns a different sequence', async () => {
+      db.$queryRaw.mockResolvedValue([
+        { id: 'p-a', qty_sold: 0 },
+        { id: 'p-b', qty_sold: 0 },
+      ]);
+      db.product.findMany.mockResolvedValue([
+        { id: 'p-b', name: 'Beta', sku: 'B-1' },
+        { id: 'p-a', name: 'Alpha', sku: 'A-1' },
+      ]);
+
+      const result = await service.searchByQuantitySold('tenant-1', '', 20, 'sku');
+
+      expect(result.map((p: any) => p.id)).toEqual(['p-a', 'p-b']);
+    });
+
+    it('treats an unknown sort as quantity sold', async () => {
+      db.$queryRaw.mockResolvedValue([]);
+
+      await service.searchByQuantitySold('tenant-1', 'rice', 20, 'nope');
+
+      expect(sqlOf(db.$queryRaw.mock.calls[0])).toContain('SaleItem');
+      expect(sqlOf(db.$queryRaw.mock.calls[0])).toContain('qty_sold DESC');
     });
   });
 

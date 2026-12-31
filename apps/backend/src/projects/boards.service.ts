@@ -6,6 +6,8 @@ import { NO_BACKGROUND, uploadBackgroundImage, withoutStorageKey } from './backg
 import { ProjectAccessService, ProjectViewer } from './project-access.service';
 import { BoardColumnsService } from './board-columns.service';
 import { ProjectTasksService } from './project-tasks.service';
+import { ProjectsService } from './projects.service';
+import { ProjectSettingsService } from './project-settings.service';
 import { slugFallback, slugify, uniqueSlug } from './url-keys/board-slug';
 import { createdAtRange } from '../common/created-range.util';
 import { csvIds } from './list-query.util';
@@ -23,6 +25,7 @@ export interface ListBoardsQuery {
     updatedTo?: string;
 }
 import {
+    CopyBoardDto,
     CreateBoardCardDto,
     CreateBoardDto,
     MoveBoardCardDto,
@@ -70,6 +73,8 @@ export class BoardsService {
         private readonly tasks: ProjectTasksService,
         private readonly access: ProjectAccessService,
         private readonly assets: AssetsService,
+        private readonly projects: ProjectsService,
+        private readonly settings: ProjectSettingsService,
     ) {}
 
     /**
@@ -223,6 +228,295 @@ export class BoardsService {
         });
         await this.columns.seedColumnsForNewBoard(tenantId, board.id);
         return board;
+    }
+
+    /**
+     * A new board with this board's columns, WIP and mappings, and a clone of
+     * each card as a new task. Story, epic, milestone and sprint are dropped.
+     * Optional: a new project for the clones, and reset every clone to To Do.
+     */
+    async copy(viewer: ProjectViewer, boardId: string, dto: CopyBoardDto) {
+        const tenantId = viewer.tenantId;
+        const source = await this.assertBoard(tenantId, boardId);
+        const name = dto.name.trim();
+
+        const [sourceColumns, sourceCards] = await Promise.all([
+            this.db.boardColumn.findMany({
+                where: { board_id: source.id, tenant_id: tenantId },
+                orderBy: { sort_order: 'asc' },
+                include: {
+                    bindings: {
+                        include: { status: { select: { id: true, name: true, project_id: true } } },
+                    },
+                },
+            }),
+            this.db.boardTask.findMany({
+                where: { board_id: source.id, tenant_id: tenantId, task: { deleted_at: null } },
+                orderBy: [{ sort_order: 'asc' }, { added_at: 'asc' }],
+                include: {
+                    task: {
+                        include: {
+                            status: { select: { id: true, name: true, category: true } },
+                            labels: { select: { label_id: true } },
+                            checklistItems: {
+                                select: { text: true, is_done: true, sort_order: true },
+                                orderBy: { sort_order: 'asc' },
+                            },
+                        },
+                    },
+                },
+            }),
+        ]);
+
+        const liveCards = (sourceCards as any[]).filter((row) => row.task && !row.task.deleted_at);
+        const cards =
+            dto.cards === 'open'
+                ? liveCards.filter((row) => row.task.status?.category !== 'DONE')
+                : liveCards;
+
+        const board = await this.db.board.create({
+            data: {
+                tenant_id: tenantId,
+                name,
+                slug: await this.nextSlug(tenantId, name),
+                description:
+                    dto.description !== undefined ? dto.description.trim() || null : source.description,
+                created_by: viewer.userId,
+            },
+        });
+
+        const columnIdBySource = new Map<string, string>();
+        for (const column of sourceColumns as any[]) {
+            const created = await this.db.boardColumn.create({
+                data: {
+                    tenant_id: tenantId,
+                    board_id: board.id,
+                    name: column.name,
+                    category: column.category,
+                    sort_order: column.sort_order,
+                    wip_limit: column.wip_limit,
+                },
+            });
+            columnIdBySource.set(column.id, created.id);
+        }
+
+        let destProjectId: string | null = null;
+        let destStatusByName: Map<string, { id: string; name: string }> | null = null;
+
+        if (dto.createProject) {
+            const projectName = dto.projectName?.trim() || name;
+            const sourceProjectIds = [...new Set(liveCards.map((row) => row.task.project_id as string))];
+            const seedFrom =
+                sourceProjectIds.length === 1
+                    ? await this.db.project.findFirst({
+                          where: { id: sourceProjectIds[0], tenant_id: tenantId, deleted_at: null },
+                      })
+                    : null;
+            const project = await this.projects.create(viewer, {
+                name: projectName,
+                ...(dto.projectCode?.trim() ? { code: dto.projectCode.trim().toUpperCase() } : {}),
+                ...(seedFrom?.customer_id ? { customerId: seedFrom.customer_id } : {}),
+                ...(seedFrom?.project_type_id ? { projectTypeId: seedFrom.project_type_id } : {}),
+                ...(seedFrom?.manager_id ? { managerId: seedFrom.manager_id } : {}),
+                ...(seedFrom?.store_id ? { storeId: seedFrom.store_id } : {}),
+            });
+            destProjectId = project.id;
+            const destStatuses = await this.settings.listTaskStatuses(tenantId, false, project.id);
+            destStatusByName = new Map(
+                destStatuses.map((status: { id: string; name: string }) => [
+                    status.name.trim().toLowerCase(),
+                    status,
+                ]),
+            );
+
+            const bindingRows = bindingRowsFrom(sourceColumns, columnIdBySource, tenantId, board.id, (binding) => {
+                const dest = destStatusByName!.get((binding.status?.name ?? '').trim().toLowerCase());
+                return dest?.id ?? null;
+            });
+            if (bindingRows.length) {
+                await this.db.boardColumnStatus.createMany({ data: bindingRows, skipDuplicates: true });
+            }
+            await this.columns.bindProject(tenantId, board.id, project.id);
+        } else {
+            const bindingRows = bindingRowsFrom(sourceColumns, columnIdBySource, tenantId, board.id, (binding) => binding.status_id);
+            if (bindingRows.length) {
+                await this.db.boardColumnStatus.createMany({ data: bindingRows, skipDuplicates: true });
+            }
+            const projectIds = [...new Set(liveCards.map((row) => row.task.project_id as string))];
+            for (const projectId of projectIds) {
+                await this.columns.bindProject(tenantId, board.id, projectId);
+            }
+        }
+
+        if (destProjectId) {
+            await this.seedCopiedAssignees(tenantId, destProjectId, cards);
+        }
+
+        const idMap = new Map<string, string>();
+        const pending = [...cards];
+        const createdOrder: { newId: string; sort_order: number }[] = [];
+
+        while (pending.length) {
+            const readyIdx = pending.findIndex((row) => {
+                const parentId = row.task.parent_task_id as string | null;
+                return !parentId || !pending.some((other) => other.task.id === parentId) || idMap.has(parentId);
+            });
+            const [row] = pending.splice(readyIdx === -1 ? 0 : readyIdx, 1);
+            const task = row.task;
+            const projectId = destProjectId ?? task.project_id;
+            const statusId = await this.statusForCopy(
+                tenantId,
+                task,
+                projectId,
+                Boolean(dto.resetStatus),
+                destStatusByName,
+            );
+            const estimate = hoursOf(task.estimate_hours);
+            const parentNewId = task.parent_task_id ? idMap.get(task.parent_task_id) : undefined;
+            const created = await this.tasks.create(viewer, {
+                projectId,
+                title: task.title,
+                ...(task.description ? { description: task.description } : {}),
+                ...(statusId ? { statusId } : {}),
+                ...(task.priority ? { priority: task.priority } : {}),
+                ...(task.assignee_id ? { assigneeId: task.assignee_id } : {}),
+                ...(task.assignee_employee_id ? { assigneeEmployeeId: task.assignee_employee_id } : {}),
+                ...(task.start_date ? { startDate: dateOnly(task.start_date) } : {}),
+                ...(task.due_date ? { dueDate: isoDate(task.due_date) } : {}),
+                ...(task.cover_color ? { coverColor: task.cover_color } : {}),
+                ...(estimate != null ? { estimateHours: estimate, remainingHours: estimate } : {}),
+                ...(task.labels?.length
+                    ? { labelIds: task.labels.map((label: { label_id: string }) => label.label_id) }
+                    : {}),
+                ...(parentNewId ? { parentTaskId: parentNewId } : {}),
+            });
+            idMap.set(task.id, created.id);
+            createdOrder.push({ newId: created.id, sort_order: row.sort_order });
+
+            const checks = task.checklistItems ?? [];
+            if (checks.length) {
+                await this.db.projectTaskChecklistItem.createMany({
+                    data: checks.map(
+                        (item: { text: string; is_done: boolean; sort_order: number }, index: number) => ({
+                            tenant_id: tenantId,
+                            task_id: created.id,
+                            text: item.text,
+                            is_done: dto.resetStatus ? false : Boolean(item.is_done),
+                            sort_order: item.sort_order ?? index,
+                        }),
+                    ),
+                });
+            }
+        }
+
+        if (createdOrder.length) {
+            await this.db.boardTask.createMany({
+                data: createdOrder.map((row) => ({
+                    tenant_id: tenantId,
+                    board_id: board.id,
+                    task_id: row.newId,
+                    sort_order: row.sort_order,
+                    added_by: viewer.userId,
+                })),
+                skipDuplicates: true,
+            });
+        }
+
+        if (dto.copyBackgroundImage && (source as { background_image_url?: string | null }).background_image_url) {
+            await this.duplicateBackgroundImage(
+                tenantId,
+                board.id,
+                (source as { background_image_url: string }).background_image_url,
+            );
+        } else if (dto.copyBackgroundColor && (source as { background_color?: string | null }).background_color) {
+            await this.db.board.update({
+                where: { id: board.id },
+                data: { background_color: (source as { background_color: string }).background_color },
+            });
+        }
+
+        return {
+            id: board.id,
+            name: board.name,
+            slug: board.slug,
+            project_id: destProjectId,
+        };
+    }
+
+    private async seedCopiedAssignees(tenantId: string, destProjectId: string, cards: any[]) {
+        const userIds = [
+            ...new Set(
+                cards
+                    .map((row) => row.task.assignee_id as string | null)
+                    .filter((id): id is string => Boolean(id)),
+            ),
+        ];
+        if (userIds.length) {
+            await this.access.seedCoreMembers(
+                tenantId,
+                destProjectId,
+                userIds.map((userId) => ({ userId, role: 'MEMBER' as const })),
+            );
+        }
+        const employeeIds = [
+            ...new Set(
+                cards
+                    .map((row) => row.task.assignee_employee_id as string | null)
+                    .filter((id): id is string => Boolean(id)),
+            ),
+        ];
+        if (employeeIds.length) {
+            await this.db.projectMember.createMany({
+                data: employeeIds.map((employee_id: string) => ({
+                    tenant_id: tenantId,
+                    project_id: destProjectId,
+                    employee_id,
+                    role: 'MEMBER',
+                })),
+                skipDuplicates: true,
+            });
+        }
+    }
+
+    private async statusForCopy(
+        tenantId: string,
+        task: { status_id: string; status?: { name?: string | null } | null },
+        destProjectId: string,
+        reset: boolean,
+        destByName: Map<string, { id: string; name: string }> | null,
+    ): Promise<string | undefined> {
+        if (reset) {
+            return (await this.settings.defaultTaskStatus(tenantId, destProjectId)).id;
+        }
+        if (destByName) {
+            const mapped = destByName.get((task.status?.name ?? '').trim().toLowerCase());
+            if (mapped) return mapped.id;
+            return (await this.settings.defaultTaskStatus(tenantId, destProjectId)).id;
+        }
+        return task.status_id;
+    }
+
+    private async duplicateBackgroundImage(tenantId: string, boardId: string, sourceUrl: string) {
+        if (!this.assets.isEnabled()) return;
+        try {
+            const response = await fetch(sourceUrl);
+            if (!response.ok) return;
+            const stored = await this.assets.uploadBuffer(
+                Buffer.from(await response.arrayBuffer()),
+                boardBackgroundFolder(tenantId),
+                'background',
+            );
+            await this.db.board.update({
+                where: { id: boardId },
+                data: {
+                    background_image_url: stored.url,
+                    background_image_key: stored.publicId,
+                    background_color: null,
+                },
+            });
+        } catch {
+            // A missing CDN file must not refuse the copy; the board still exists.
+        }
     }
 
     async update(tenantId: string, boardId: string, dto: UpdateBoardDto) {
@@ -905,4 +1199,50 @@ export function laneChangeOf(
         if (kind === 'story') return { userStoryId: id };
     }
     throw new BadRequestException('That swimlane does not match what the board is grouped by.');
+}
+
+function hoursOf(value: unknown): number | undefined {
+    if (value == null) return undefined;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : undefined;
+}
+
+function dateOnly(value: Date | string): string {
+    if (typeof value === 'string') return value.slice(0, 10);
+    return value.toISOString().slice(0, 10);
+}
+
+function isoDate(value: Date | string): string {
+    if (typeof value === 'string') return value;
+    return value.toISOString();
+}
+
+function bindingRowsFrom(
+    sourceColumns: any[],
+    columnIdBySource: Map<string, string>,
+    tenantId: string,
+    boardId: string,
+    statusIdOf: (binding: any) => string | null | undefined,
+) {
+    const rows: {
+        tenant_id: string;
+        board_id: string;
+        board_column_id: string;
+        status_id: string;
+    }[] = [];
+    for (const column of sourceColumns) {
+        const columnId = columnIdBySource.get(column.id);
+        if (!columnId) continue;
+        for (const binding of column.bindings ?? []) {
+            const statusId = statusIdOf(binding);
+            if (!statusId) continue;
+            rows.push({
+                tenant_id: tenantId,
+                board_id: boardId,
+                board_column_id: columnId,
+                status_id: statusId,
+            });
+        }
+    }
+    return rows;
 }

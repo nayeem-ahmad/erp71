@@ -38,6 +38,7 @@ jest.mock('@/lib/api', () => {
             getProjects: jest.fn(),
             createBoardCard: jest.fn(),
             updateBoard: jest.fn(),
+            copyBoard: jest.fn(),
             setBoardBackgroundImage: jest.fn(),
             clearBoardBackground: jest.fn(),
             // Board settings opens in a modal over the board now, so the
@@ -122,6 +123,7 @@ describe('BoardPage', () => {
         (api.moveBoardCard as jest.Mock).mockReset().mockResolvedValue({});
         (api.removeBoardTask as jest.Mock).mockReset().mockResolvedValue({});
         (api.updateBoard as jest.Mock).mockReset().mockResolvedValue({});
+        (api.copyBoard as jest.Mock).mockReset().mockResolvedValue({ id: 'b2' });
         (api.getProjectLabels as jest.Mock).mockReset().mockResolvedValue([]);
         (api.getProjects as jest.Mock).mockReset().mockResolvedValue({
             items: [
@@ -220,6 +222,13 @@ describe('BoardPage', () => {
         expect(stats).toHaveTextContent('2 cards');
         expect(stats).toHaveTextContent('0h left');
         expect(stats).not.toHaveTextContent('visible');
+    });
+
+    it('offers Copy board from the header', async () => {
+        render(<BoardPage />);
+        await screen.findByText('Fix login');
+        fireEvent.click(screen.getByRole('button', { name: /copy board/i }));
+        expect(screen.getByRole('button', { name: /create copy/i })).toBeInTheDocument();
     });
 
     it('rounds hours left on the column head so a sum of tenths stays short', async () => {

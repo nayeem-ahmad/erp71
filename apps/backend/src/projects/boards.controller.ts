@@ -22,6 +22,7 @@ import { BoardsService } from './boards.service';
 import { BoardColumnsService } from './board-columns.service';
 import {
     AddBoardTasksDto,
+    CopyBoardDto,
     CreateBoardCardDto,
     CreateBoardColumnDto,
     CreateBoardDto,
@@ -71,6 +72,18 @@ export class BoardsController {
     @RequireStorePermission(StorePermission.MANAGE_PROJECTS)
     create(@Tenant() tenant: TenantContext, @Body() dto: CreateBoardDto) {
         return this.boards.create(tenant.tenantId, tenant.userId, dto);
+    }
+
+    /**
+     * Declared before `@Post(':id/tasks')` only for readability — Nest matches
+     * the full path. MANAGE_PROJECTS, same as creating a board: this makes a
+     * board (and optionally a project) plus new tasks, which a Project User
+     * must not be able to mint in bulk from someone else's wall.
+     */
+    @Post(':id/copy')
+    @RequireStorePermission(StorePermission.MANAGE_PROJECTS)
+    copy(@Tenant() tenant: TenantContext, @Param('id') id: string, @Body() dto: CopyBoardDto) {
+        return this.boards.copy(tenant, id, dto);
     }
 
     /**

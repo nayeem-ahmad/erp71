@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { api } from '@/lib/api';
-import ProductSearch from './ProductSearch';
+import ProductSearch, { PRODUCT_SEARCH_SORT_KEY } from './ProductSearch';
 import { clearRateHistoryCache, resetRateHistoryPartyOnly } from './RateHistory';
 
 jest.mock('@/lib/api', () => ({
@@ -44,6 +44,7 @@ async function stageCoffee() {
 describe('ProductSearch entry bar', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        window.localStorage.clear();
         clearRateHistoryCache();
         resetRateHistoryPartyOnly();
         (api.searchProductsByQuantity as jest.Mock).mockResolvedValue([COFFEE]);
@@ -287,5 +288,57 @@ describe('ProductSearch entry bar', () => {
         await stageCoffee();
 
         expect(screen.queryByTestId('inline-rate-history')).not.toBeInTheDocument();
+    });
+
+    it('asks the server for SKU order by default and offers the other sorts in the list', async () => {
+        render(<ProductSearch onProductSelect={jest.fn()} priceLabel="Unit Cost" />);
+        fireEvent.focus(screen.getByLabelText('Product'));
+
+        await waitFor(() =>
+            expect(api.searchProductsByQuantity).toHaveBeenCalledWith('', 50, 'sku'),
+        );
+
+        const sorts = screen.getByRole('radiogroup', { name: 'Sort products' });
+        expect(within(sorts).getByRole('radio', { name: 'SKU' })).toHaveAttribute('aria-checked', 'true');
+        expect(within(sorts).getByRole('radio', { name: 'Name' })).toHaveAttribute('aria-checked', 'false');
+        expect(within(sorts).getByRole('radio', { name: 'Most sold' })).toHaveAttribute('aria-checked', 'false');
+    });
+
+    it('refetches and remembers when the operator picks another sort', async () => {
+        render(<ProductSearch onProductSelect={jest.fn()} priceLabel="Unit Cost" />);
+        fireEvent.focus(screen.getByLabelText('Product'));
+        await screen.findByText('Coffee Beans');
+
+        fireEvent.click(screen.getByRole('radio', { name: 'Name' }));
+
+        await waitFor(() =>
+            expect(api.searchProductsByQuantity).toHaveBeenCalledWith('', 50, 'name'),
+        );
+        expect(window.localStorage.getItem(PRODUCT_SEARCH_SORT_KEY)).toBe('name');
+        expect(screen.getByRole('radio', { name: 'Name' })).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('restores the last sort from this browser', async () => {
+        window.localStorage.setItem(PRODUCT_SEARCH_SORT_KEY, 'qty_sold');
+
+        render(<ProductSearch onProductSelect={jest.fn()} priceLabel="Unit Cost" />);
+        fireEvent.focus(screen.getByLabelText('Product'));
+
+        await waitFor(() =>
+            expect(api.searchProductsByQuantity).toHaveBeenCalledWith('', 50, 'qty_sold'),
+        );
+        expect(screen.getByRole('radio', { name: 'Most sold' })).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('lets a long product name wrap instead of clipping it to one line', async () => {
+        const longName = 'Samsung Galaxy A15 128GB Blue Black Dual SIM';
+        (api.searchProductsByQuantity as jest.Mock).mockResolvedValue([{ ...COFFEE, name: longName }]);
+
+        render(<ProductSearch onProductSelect={jest.fn()} priceLabel="Unit Cost" />);
+        fireEvent.focus(screen.getByLabelText('Product'));
+
+        const name = await screen.findByText(longName);
+        expect(name).toHaveClass('line-clamp-2');
+        expect(name).not.toHaveClass('truncate');
     });
 });
