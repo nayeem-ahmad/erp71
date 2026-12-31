@@ -200,9 +200,10 @@ export class ProductsController {
         @Tenant() tenant: TenantContext,
         @Query('q') query: string,
         @Query('limit') limit?: string,
+        @Query('sortBy') sortBy?: string,
     ) {
         const parsedLimit = limit ? Math.min(parseInt(limit, 10), 100) : 20;
-        return this.productsService.searchByQuantitySold(tenant.tenantId, query || '', parsedLimit);
+        return this.productsService.searchByQuantitySold(tenant.tenantId, query || '', parsedLimit, sortBy);
     }
 
     /**
