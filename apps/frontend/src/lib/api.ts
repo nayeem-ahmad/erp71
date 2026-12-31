@@ -7873,6 +7873,25 @@ export const api = {
             body: JSON.stringify(data),
             headers: { 'Content-Type': 'application/json' },
         }),
+    copyBoard: (
+        id: string,
+        data: {
+            name: string;
+            description?: string;
+            cards?: 'all' | 'open';
+            createProject?: boolean;
+            projectName?: string;
+            projectCode?: string;
+            resetStatus?: boolean;
+            copyBackgroundColor?: boolean;
+            copyBackgroundImage?: boolean;
+        },
+    ) =>
+        fetchWithAuth(`/projects/boards/${id}/copy`, {
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' },
+        }),
     updateBoard: (
         id: string,
         data: {

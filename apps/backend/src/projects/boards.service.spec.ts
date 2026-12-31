@@ -7,6 +7,8 @@ import {
 import { BoardsService, laneChangeOf } from './boards.service';
 import { BoardColumnsService } from './board-columns.service';
 import { ProjectTasksService } from './project-tasks.service';
+import { ProjectsService } from './projects.service';
+import { ProjectSettingsService } from './project-settings.service';
 import { ProjectAccessService, ProjectViewer } from './project-access.service';
 import { visibilityOr } from './project-access.test-support';
 import { ProjectPriorityDto } from './project.dto';
@@ -20,6 +22,8 @@ describe('BoardsService', () => {
     let columns: any;
     let tasks: any;
     let assets: any;
+    let projects: any;
+    let settings: any;
 
     const tenantId = 't1';
     const userId = 'u1';
@@ -67,7 +71,19 @@ describe('BoardsService', () => {
                 update: jest.fn().mockResolvedValue({}),
                 findFirst: jest.fn().mockResolvedValue({ id: 'bt1', board_id: 'b1', task_id: 'k1' }),
             },
-            boardColumnStatus: { findMany: jest.fn().mockResolvedValue([]) },
+            boardColumn: {
+                findMany: jest.fn().mockResolvedValue([]),
+                create: jest.fn().mockResolvedValue({ id: 'nc1' }),
+            },
+            boardColumnStatus: {
+                findMany: jest.fn().mockResolvedValue([]),
+                createMany: jest.fn().mockResolvedValue({ count: 0 }),
+            },
+            projectTaskChecklistItem: { createMany: jest.fn().mockResolvedValue({ count: 0 }) },
+            projectMember: {
+                createMany: jest.fn().mockResolvedValue({ count: 0 }),
+                upsert: jest.fn().mockResolvedValue({}),
+            },
             project: {
                 findFirst: jest.fn().mockResolvedValue({ id: 'p1', visibility: 'PUBLIC', manager_id: userId }),
             },
@@ -109,6 +125,14 @@ describe('BoardsService', () => {
                 .mockResolvedValue({ url: 'https://cdn/new.jpg', publicId: 'retail/t1/project-boards/new', bytes: 10 }),
             deleteFile: jest.fn().mockResolvedValue(undefined),
         };
+        projects = { create: jest.fn().mockResolvedValue({ id: 'p-new', code: 'COP', name: 'New job' }) };
+        settings = {
+            defaultTaskStatus: jest.fn().mockResolvedValue({ id: 's-todo', name: 'To Do' }),
+            listTaskStatuses: jest.fn().mockResolvedValue([
+                { id: 'ns1', name: 'To Do', category: 'TODO' },
+                { id: 'ns2', name: 'Done', category: 'DONE' },
+            ]),
+        };
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
@@ -118,6 +142,8 @@ describe('BoardsService', () => {
                 { provide: BoardColumnsService, useValue: columns },
                 { provide: ProjectTasksService, useValue: tasks },
                 { provide: AssetsService, useValue: assets },
+                { provide: ProjectsService, useValue: projects },
+                { provide: ProjectSettingsService, useValue: settings },
             ],
         }).compile();
         service = module.get(BoardsService);
@@ -1219,6 +1245,265 @@ describe('BoardsService', () => {
             await expect(service.orderCards(owner, 'b1', 'nope', ['k1'])).rejects.toBeInstanceOf(
                 NotFoundException,
             );
+        });
+    });
+
+    describe('copy', () => {
+        const sourceColumn = (
+            id: string,
+            name: string,
+            extra: {
+                category?: string;
+                sort_order?: number;
+                wip_limit?: number | null;
+                bindings?: { status_id: string; status: { id: string; name: string; project_id: string } }[];
+            } = {},
+        ) => ({
+            id,
+            name,
+            category: extra.category ?? 'TODO',
+            sort_order: extra.sort_order ?? 0,
+            wip_limit: extra.wip_limit ?? null,
+            bindings: extra.bindings ?? [],
+        });
+
+        const sourceCard = (
+            id: string,
+            extra: Record<string, unknown> = {},
+        ) => ({
+            id: `bt-${id}`,
+            board_id: 'b1',
+            task_id: id,
+            sort_order: extra.sort_order ?? 0,
+            task: {
+                id,
+                title: extra.title ?? `Task ${id}`,
+                description: extra.description ?? 'Body',
+                priority: extra.priority ?? 'MEDIUM',
+                status_id: extra.status_id ?? 's1',
+                project_id: extra.project_id ?? 'p1',
+                deleted_at: null,
+                parent_task_id: extra.parent_task_id ?? null,
+                assignee_id: extra.assignee_id ?? null,
+                assignee_employee_id: extra.assignee_employee_id ?? null,
+                estimate_hours: extra.estimate_hours ?? 5,
+                start_date: extra.start_date ?? null,
+                due_date: extra.due_date ?? null,
+                cover_color: extra.cover_color ?? null,
+                user_story_id: 'story-1',
+                milestone_id: 'ms-1',
+                sprint_id: 'sp-1',
+                labels: extra.labels ?? [{ label_id: 'l1' }],
+                checklistItems: extra.checklistItems ?? [
+                    { text: 'Tick', is_done: true, sort_order: 0 },
+                ],
+                status: {
+                    id: extra.status_id ?? 's1',
+                    name: extra.status_name ?? 'To Do',
+                    category: extra.category ?? 'TODO',
+                },
+            },
+        });
+
+        beforeEach(() => {
+            db.board.create.mockResolvedValue({
+                id: 'b2',
+                name: 'Copy of Release',
+                slug: 'copy-of-release',
+                description: 'Cross-team',
+            });
+            db.board.findFirst.mockResolvedValue({
+                id: 'b1',
+                tenant_id: tenantId,
+                name: 'Release',
+                description: 'Cross-team',
+                background_color: 'BLUE',
+                background_image_url: null,
+                background_image_key: null,
+            });
+            db.boardColumn.findMany.mockResolvedValue([
+                sourceColumn('c1', 'To Do', {
+                    wip_limit: 3,
+                    bindings: [
+                        { status_id: 's1', status: { id: 's1', name: 'To Do', project_id: 'p1' } },
+                    ],
+                }),
+                sourceColumn('c2', 'Done', {
+                    category: 'DONE',
+                    sort_order: 1,
+                    bindings: [
+                        { status_id: 's2', status: { id: 's2', name: 'Done', project_id: 'p1' } },
+                    ],
+                }),
+            ]);
+            let n = 0;
+            db.boardColumn.create.mockImplementation(async ({ data }: { data: { name: string } }) => ({
+                id: `nc${++n}`,
+                ...data,
+            }));
+            db.boardTask.findMany.mockResolvedValue([]);
+            tasks.create.mockImplementation(async (_viewer: unknown, dto: { title: string; projectId: string }) => ({
+                id: `new-${dto.title}`,
+                project_id: dto.projectId,
+                title: dto.title,
+            }));
+        });
+
+        it('copies columns and WIP from the source instead of seeding the tenant template', async () => {
+            await service.copy(owner, 'b1', { name: 'Copy of Release' });
+
+            expect(columns.seedColumnsForNewBoard).not.toHaveBeenCalled();
+            expect(db.boardColumn.create).toHaveBeenCalledTimes(2);
+            expect(db.boardColumn.create).toHaveBeenCalledWith({
+                data: expect.objectContaining({
+                    board_id: 'b2',
+                    name: 'To Do',
+                    wip_limit: 3,
+                }),
+            });
+            expect(db.boardColumnStatus.createMany).toHaveBeenCalledWith({
+                data: expect.arrayContaining([
+                    expect.objectContaining({ board_id: 'b2', board_column_id: 'nc1', status_id: 's1' }),
+                ]),
+                skipDuplicates: true,
+            });
+        });
+
+        it('clones tasks as new work in the same project, dropping story, epic, milestone and sprint', async () => {
+            db.boardTask.findMany.mockResolvedValue([sourceCard('k1')]);
+
+            await service.copy(owner, 'b1', { name: 'Copy of Release' });
+
+            expect(tasks.create).toHaveBeenCalledTimes(1);
+            const dto = tasks.create.mock.calls[0][1];
+            expect(dto).toEqual(
+                expect.objectContaining({
+                    projectId: 'p1',
+                    title: 'Task k1',
+                    description: 'Body',
+                    statusId: 's1',
+                    estimateHours: 5,
+                    remainingHours: 5,
+                    labelIds: ['l1'],
+                }),
+            );
+            expect(dto.userStoryId).toBeUndefined();
+            expect(dto.sprintId).toBeUndefined();
+            expect(dto.milestoneId).toBeUndefined();
+            expect(db.boardTask.createMany).toHaveBeenCalledWith({
+                data: [expect.objectContaining({ board_id: 'b2', task_id: 'new-Task k1', sort_order: 0 })],
+                skipDuplicates: true,
+            });
+        });
+
+        it('resets each clone onto the destination project default status', async () => {
+            db.boardTask.findMany.mockResolvedValue([
+                sourceCard('k1', { status_id: 's2', status_name: 'Done', category: 'DONE' }),
+            ]);
+
+            await service.copy(owner, 'b1', { name: 'Copy of Release', resetStatus: true });
+
+            expect(settings.defaultTaskStatus).toHaveBeenCalledWith(tenantId, 'p1');
+            expect(tasks.create.mock.calls[0][1].statusId).toBe('s-todo');
+            expect(db.projectTaskChecklistItem.createMany).toHaveBeenCalledWith({
+                data: [expect.objectContaining({ text: 'Tick', is_done: false, task_id: 'new-Task k1' })],
+            });
+        });
+
+        it('skips DONE cards when copying open cards only', async () => {
+            db.boardTask.findMany.mockResolvedValue([
+                sourceCard('open', { title: 'Open one', category: 'TODO' }),
+                sourceCard('done', { title: 'Done one', status_id: 's2', status_name: 'Done', category: 'DONE' }),
+            ]);
+
+            await service.copy(owner, 'b1', { name: 'Copy of Release', cards: 'open' });
+
+            expect(tasks.create).toHaveBeenCalledTimes(1);
+            expect(tasks.create.mock.calls[0][1].title).toBe('Open one');
+        });
+
+        it('creates a new project, remaps statuses by name, and lands clones there', async () => {
+            db.boardTask.findMany.mockResolvedValue([sourceCard('k1')]);
+
+            const copied = await service.copy(owner, 'b1', {
+                name: 'Copy of Release',
+                createProject: true,
+                projectName: 'New job',
+                resetStatus: true,
+            });
+
+            expect(projects.create).toHaveBeenCalledWith(
+                owner,
+                expect.objectContaining({ name: 'New job' }),
+            );
+            expect(tasks.create.mock.calls[0][1].projectId).toBe('p-new');
+            expect(settings.defaultTaskStatus).toHaveBeenCalledWith(tenantId, 'p-new');
+            expect(columns.bindProject).toHaveBeenCalledWith(tenantId, 'b2', 'p-new');
+            expect(db.boardColumnStatus.createMany).toHaveBeenCalledWith({
+                data: expect.arrayContaining([
+                    expect.objectContaining({ board_id: 'b2', status_id: 'ns1' }),
+                    expect.objectContaining({ board_id: 'b2', status_id: 'ns2' }),
+                ]),
+                skipDuplicates: true,
+            });
+            expect(copied).toEqual(
+                expect.objectContaining({ id: 'b2', project_id: 'p-new' }),
+            );
+        });
+
+        it('puts copied assignees on the new project before cloning the tasks', async () => {
+            db.boardTask.findMany.mockResolvedValue([
+                sourceCard('k1', { assignee_id: 'u9', assignee_employee_id: 'e1' }),
+            ]);
+
+            await service.copy(owner, 'b1', { name: 'Copy of Release', createProject: true });
+
+            expect(db.projectMember.upsert).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    create: expect.objectContaining({
+                        project_id: 'p-new',
+                        user_id: 'u9',
+                        role: 'MEMBER',
+                    }),
+                }),
+            );
+            expect(db.projectMember.createMany).toHaveBeenCalledWith({
+                data: [
+                    expect.objectContaining({
+                        project_id: 'p-new',
+                        employee_id: 'e1',
+                        role: 'MEMBER',
+                    }),
+                ],
+                skipDuplicates: true,
+            });
+            expect(db.projectMember.upsert.mock.invocationCallOrder[0]).toBeLessThan(
+                tasks.create.mock.invocationCallOrder[0],
+            );
+        });
+
+        it('keeps parent/subtask among the copied set', async () => {
+            db.boardTask.findMany.mockResolvedValue([
+                sourceCard('child', { title: 'Child', parent_task_id: 'parent', sort_order: 1 }),
+                sourceCard('parent', { title: 'Parent', sort_order: 0 }),
+            ]);
+
+            await service.copy(owner, 'b1', { name: 'Copy of Release' });
+
+            expect(tasks.create).toHaveBeenCalledTimes(2);
+            expect(tasks.create.mock.calls[0][1].title).toBe('Parent');
+            expect(tasks.create.mock.calls[0][1].parentTaskId).toBeUndefined();
+            expect(tasks.create.mock.calls[1][1].title).toBe('Child');
+            expect(tasks.create.mock.calls[1][1].parentTaskId).toBe('new-Parent');
+        });
+
+        it('copies the background colour when asked', async () => {
+            await service.copy(owner, 'b1', { name: 'Copy of Release', copyBackgroundColor: true });
+
+            expect(db.board.update).toHaveBeenCalledWith({
+                where: { id: 'b2' },
+                data: { background_color: 'BLUE' },
+            });
         });
     });
 });

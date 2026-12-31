@@ -2,8 +2,8 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { LayoutGrid, Plus, Trash2 } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Copy, LayoutGrid, Plus, Trash2 } from 'lucide-react';
 import {
     PageShell,
     PageHeader,
@@ -34,6 +34,7 @@ import { routes } from '@/lib/routes';
 import { useRememberedFilters } from '@/lib/use-remembered-filters';
 import { modulePageBreadcrumbs } from '@/lib/page-breadcrumbs';
 import BoardSwatch from '@/components/projects/BoardSwatch';
+import CopyBoardModal from '@/components/projects/CopyBoardModal';
 
 interface BoardSummary {
     id: string;
@@ -54,6 +55,7 @@ const TABLE_ID = 'project-boards';
 
 function BoardsList() {
     const { t, locale } = useI18n();
+    const router = useRouter();
     const m = t.projects.boards;
     const listUi = m.listUi;
     const copy = t.projects.sprint.filters;
@@ -89,6 +91,7 @@ function BoardsList() {
     const [nameError, setNameError] = useState('');
     const [pendingDelete, setPendingDelete] = useState<BoardSummary | null>(null);
     const [deleting, setDeleting] = useState(false);
+    const [pendingCopy, setPendingCopy] = useState<BoardSummary | null>(null);
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -319,6 +322,11 @@ function BoardsList() {
                 cell: ({ row }: { row: { original: BoardSummary } }) => (
                     <RowActions>
                         <RowActionButton
+                            icon={<Copy />}
+                            label={m.copyBoard}
+                            onClick={() => setPendingCopy(row.original)}
+                        />
+                        <RowActionButton
                             icon={<Trash2 />}
                             label={m.deleteBoard}
                             intent="danger"
@@ -375,6 +383,17 @@ function BoardsList() {
                 enableColumnFilters={false}
                 viewOptions
             />
+
+            {pendingCopy ? (
+                <CopyBoardModal
+                    board={pendingCopy}
+                    onClose={() => setPendingCopy(null)}
+                    onCopied={(copied) => {
+                        setPendingCopy(null);
+                        router.push(routes.projects.boardDetail(copied.id));
+                    }}
+                />
+            ) : null}
 
             {creating ? (
                 <ModalShell onBackdropClick={closeModal}>
