@@ -7517,10 +7517,11 @@ export const api = {
             method: 'PATCH',
             body: formData,
         }),
-    searchProductsByQuantity: (query: string, limit?: number) => {
+    searchProductsByQuantity: (query: string, limit?: number, sortBy?: string) => {
         const q = new URLSearchParams();
         q.set('q', query);
         if (limit) q.set('limit', String(limit));
+        if (sortBy) q.set('sortBy', sortBy);
         return fetchWithAuth(`/products/search/by-quantity?${q}`);
     },
     /**

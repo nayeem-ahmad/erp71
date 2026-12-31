@@ -1,3 +1,5 @@
+'use client';
+
 import { useState, useEffect, useId, useRef, useCallback } from 'react';
 import { api } from '@/lib/api';
 import { useDismissOnClickOutside } from '@/lib/click-outside';
@@ -5,6 +7,35 @@ import { Search, Plus, X, History } from 'lucide-react';
 import AnchoredDropdown from './AnchoredDropdown';
 import RateHistoryPopover from './RateHistoryPopover';
 import RateHistory, { lastRateFrom, useRateHistory, type RateHistoryType } from './RateHistory';
+
+export const PRODUCT_SEARCH_SORT_KEY = 'erp71:product-search-sort';
+export const PRODUCT_SEARCH_SORTS = ['sku', 'name', 'qty_sold'] as const;
+export type ProductSearchSort = (typeof PRODUCT_SEARCH_SORTS)[number];
+
+const SORT_LABELS: Record<ProductSearchSort, string> = {
+    sku: 'SKU',
+    name: 'Name',
+    qty_sold: 'Most sold',
+};
+
+function readStoredSort(): ProductSearchSort {
+    if (typeof window === 'undefined') return 'sku';
+    try {
+        const raw = window.localStorage.getItem(PRODUCT_SEARCH_SORT_KEY);
+        if (raw === 'sku' || raw === 'name' || raw === 'qty_sold') return raw;
+    } catch {
+        // Private mode / blocked storage — stay on the default.
+    }
+    return 'sku';
+}
+
+function persistSort(sort: ProductSearchSort) {
+    try {
+        window.localStorage.setItem(PRODUCT_SEARCH_SORT_KEY, sort);
+    } catch {
+        // Same as the read path: a blocked store just means the choice is for this session.
+    }
+}
 
 interface ProductSearchProps {
     onProductSelect: (
@@ -97,6 +128,7 @@ export default function ProductSearch({
     const [showDropdown, setShowDropdown] = useState(false);
     const [loading, setLoading] = useState(false);
     const [highlight, setHighlight] = useState(0);
+    const [sortBy, setSortBy] = useState<ProductSearchSort>(readStoredSort);
     // Product picked but not yet added — price/qty are confirmed here first.
     const [staged, setStaged] = useState<any>(null);
     const [stagedPrice, setStagedPrice] = useState('');
@@ -145,7 +177,7 @@ export default function ProductSearch({
             try {
                 // Empty term → backend returns the most-sold products so the list can
                 // be browsed without typing. Use a larger limit when browsing.
-                const data = await api.searchProductsByQuantity(term, term ? 20 : 50);
+                const data = await api.searchProductsByQuantity(term, term ? 20 : 50, sortBy);
                 if (controller.signal.aborted) return;
                 setProducts(data || []);
                 setHighlight(0);
@@ -162,7 +194,7 @@ export default function ProductSearch({
             clearTimeout(timer);
             controller.abort();
         };
-    }, [query, showDropdown]);
+    }, [query, showDropdown, sortBy]);
 
     // Keep the highlighted row visible while arrowing through a long list.
     useEffect(() => {
@@ -307,17 +339,41 @@ export default function ProductSearch({
                                 {/* Results already on screen stay while a refined
                                     search runs, so typing doesn't flicker; the
                                     empty message waits for a settled answer. */}
+                                <div
+                                    className="sticky top-0 z-10 flex items-center gap-1 border-b bg-gray-50 px-2 py-1.5"
+                                    role="radiogroup"
+                                    aria-label="Sort products"
+                                >
+                                    {PRODUCT_SEARCH_SORTS.map((option) => {
+                                        const selected = sortBy === option;
+                                        return (
+                                            <button
+                                                key={option}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={selected}
+                                                onMouseDown={(e) => e.preventDefault()}
+                                                onClick={() => {
+                                                    setSortBy(option);
+                                                    persistSort(option);
+                                                }}
+                                                className={`rounded px-2 py-1 text-xs min-h-touch sm:min-h-0 ${
+                                                    selected
+                                                        ? 'bg-blue-600 text-white'
+                                                        : 'border border-gray-200 bg-white text-gray-600 hover:border-blue-400'
+                                                }`}
+                                            >
+                                                {SORT_LABELS[option]}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                                 {products.length === 0 ? (
                                     <div className="p-3 text-center text-gray-500 text-sm">
                                         {loading ? 'Searching...' : 'No products found'}
                                     </div>
                                 ) : (
                                     <>
-                                        {!query.trim() && (
-                                            <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400 bg-gray-50 border-b sticky top-0">
-                                                Popular products
-                                            </div>
-                                        )}
                                         {products.map((product, index) => {
                                             const stock = availableQtyOf(product, warehouseId);
                                             return (
@@ -326,10 +382,10 @@ export default function ProductSearch({
                                                     ref={(el) => { optionRefs.current[index] = el; }}
                                                     onClick={() => handleSelectProduct(product)}
                                                     onMouseEnter={() => setHighlight(index)}
-                                                    className={`px-3 py-2 cursor-pointer border-b last:border-b-0 flex justify-between items-center gap-2 ${index === highlight ? 'bg-blue-50' : ''}`}
+                                                    className={`px-3 py-2 cursor-pointer border-b last:border-b-0 flex justify-between items-start gap-2 min-h-touch ${index === highlight ? 'bg-blue-50' : ''}`}
                                                 >
                                                     <div className="flex-1 min-w-0">
-                                                        <div className="font-medium text-gray-900 text-sm truncate">{product.name}</div>
+                                                        <div className="font-medium text-gray-900 text-sm break-words line-clamp-2">{product.name}</div>
                                                         <div className="text-xs text-gray-600">
                                                             SKU: {product.sku || 'N/A'} | ৳{Number(product.price).toFixed(2)}
                                                             <span className={`ms-2 ${stock > 0 ? 'text-gray-500' : 'text-red-600'}`}>
@@ -343,7 +399,7 @@ export default function ProductSearch({
                                                             )}
                                                         </div>
                                                     </div>
-                                                    <Plus className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                                                    <Plus className="mt-0.5 w-4 h-4 text-blue-600 flex-shrink-0" />
                                                 </div>
                                             );
                                         })}
