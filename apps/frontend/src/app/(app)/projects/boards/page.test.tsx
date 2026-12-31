@@ -22,6 +22,7 @@ jest.mock('@/lib/api', () => ({
     api: {
         getBoards: jest.fn(),
         createBoard: jest.fn(),
+        copyBoard: jest.fn(),
         deleteBoard: jest.fn(),
         getProjects: jest.fn().mockResolvedValue({ items: [] }),
         getMe: jest.fn().mockResolvedValue({ id: 'user-me' }),
@@ -45,6 +46,7 @@ describe('BoardsPage', () => {
             { id: 'b1', name: 'Release 4', description: 'Cross-team', card_count: 7 },
         ]);
         (api.createBoard as jest.Mock).mockReset().mockResolvedValue({ id: 'b2' });
+        (api.copyBoard as jest.Mock).mockReset().mockResolvedValue({ id: 'b2' });
         (api.deleteBoard as jest.Mock).mockReset().mockResolvedValue({});
     });
 
@@ -176,6 +178,22 @@ describe('BoardsPage', () => {
                 name: 'Support queue',
                 description: 'Cross-team triage',
             }),
+        );
+    });
+
+    it('opens Copy board from the row and submits the clone', async () => {
+        render(<BoardsPage />);
+        await screen.findByText('Release 4');
+
+        fireEvent.click(screen.getByRole('button', { name: /copy board/i }));
+        expect(screen.getByDisplayValue('Copy of Release 4')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /create copy/i }));
+
+        await waitFor(() =>
+            expect(api.copyBoard).toHaveBeenCalledWith(
+                'b1',
+                expect.objectContaining({ name: 'Copy of Release 4', resetStatus: true }),
+            ),
         );
     });
 });

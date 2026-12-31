@@ -1,12 +1,13 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
     AlignLeft,
     CheckSquare,
     ChevronDown,
+    Copy,
     FolderKanban,
     GitBranch,
     GripVertical,
@@ -37,6 +38,7 @@ import BoardColumnComposer from '@/components/projects/BoardColumnComposer';
 import BoardColumnHead from '@/components/projects/BoardColumnHead';
 import BoardTitleStats from '@/components/projects/BoardTitleStats';
 import BoardSettingsModal from '@/components/projects/BoardSettingsModal';
+import CopyBoardModal from '@/components/projects/CopyBoardModal';
 import RemoveCardsDialog, { type RemoveCardsMode } from '@/components/projects/RemoveCardsDialog';
 import { useBoardView } from '@/components/projects/use-board-view';
 import {
@@ -222,6 +224,7 @@ interface ColumnDragState {
 
 export default function BoardPage() {
     const params = useParams<{ id: string }>();
+    const router = useRouter();
     const boardId = params.id;
     const { t } = useI18n();
     const m = t.projects.boards;
@@ -262,6 +265,7 @@ export default function BoardPage() {
     const [columnDrag, setColumnDrag] = useState<ColumnDragState | null>(null);
     const [adding, setAdding] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const [copyOpen, setCopyOpen] = useState(false);
     /**
      * The cards the bulk bar acts on, in the order they were picked. An array
      * rather than a Set because that order is what "move these five" sends, and
@@ -1444,6 +1448,14 @@ export default function BoardPage() {
                                 <Button
                                     variant="secondary"
                                     className="max-md:min-h-touch"
+                                    onClick={() => setCopyOpen(true)}
+                                >
+                                    <Copy className="h-4 w-4" />
+                                    {m.copyBoard}
+                                </Button>
+                                <Button
+                                    variant="secondary"
+                                    className="max-md:min-h-touch"
                                     onClick={() => setSettingsOpen(true)}
                                 >
                                     <Settings className="h-4 w-4" />
@@ -1787,6 +1799,17 @@ export default function BoardPage() {
                     defaultProjectId={boardProjectId}
                     onClose={() => setAdding(false)}
                     onAdded={() => loadBoard()}
+                />
+            )}
+
+            {copyOpen && (
+                <CopyBoardModal
+                    board={board}
+                    onClose={() => setCopyOpen(false)}
+                    onCopied={(copied) => {
+                        setCopyOpen(false);
+                        if (copied.id !== boardId) router.push(routes.projects.boardDetail(copied.id));
+                    }}
                 />
             )}
 

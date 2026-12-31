@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
     ArrayNotEmpty,
     IsArray,
+    IsBoolean,
     IsDateString,
     IsEnum,
     IsIn,
@@ -61,6 +62,57 @@ export class CreateBoardDto {
     @IsString()
     @MaxLength(500)
     description?: string;
+}
+
+/**
+ * Duplicate a board: new slug, new tasks, optional new project.
+ *
+ * Cards are cloned as new `ProjectTask` rows (new keys). Story, epic,
+ * milestone and sprint links are dropped. `resetStatus` writes the destination
+ * project's default column (To Do on a stock project).
+ */
+export class CopyBoardDto {
+    @IsString()
+    @MinLength(1)
+    @MaxLength(120)
+    name!: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(500)
+    description?: string;
+
+    /** Default `all`. `open` skips DONE-category cards. */
+    @IsOptional()
+    @IsIn(['all', 'open'])
+    cards?: 'all' | 'open';
+
+    @IsOptional()
+    @IsBoolean()
+    createProject?: boolean;
+
+    @IsOptional()
+    @IsString()
+    @MinLength(1)
+    @MaxLength(200)
+    projectName?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(12)
+    projectCode?: string;
+
+    @IsOptional()
+    @IsBoolean()
+    resetStatus?: boolean;
+
+    @IsOptional()
+    @IsBoolean()
+    copyBackgroundColor?: boolean;
+
+    @IsOptional()
+    @IsBoolean()
+    copyBackgroundImage?: boolean;
 }
 
 export class UpdateBoardDto {

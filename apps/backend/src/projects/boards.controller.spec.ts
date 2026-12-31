@@ -137,6 +137,7 @@ describe('BoardsController permission-to-route mapping (access control surface)'
         // The board itself: shared furniture, so the project-management
         // permission.
         create: [StorePermission.MANAGE_PROJECTS],
+        copy: [StorePermission.MANAGE_PROJECTS],
         update: [StorePermission.MANAGE_PROJECTS],
         remove: [StorePermission.MANAGE_PROJECTS],
 
@@ -207,7 +208,7 @@ describe('BoardsController and the built-in Projects roles', () => {
         'removeTask',
         'removeCards',
     ];
-    const BOARD_ROUTES = ['create', 'update', 'remove', 'setBackgroundImage', 'clearBackground'];
+    const BOARD_ROUTES = ['create', 'copy', 'update', 'remove', 'setBackgroundImage', 'clearBackground'];
 
     const projectUser = new Set<string>(TENANT_ROLE_TEMPLATE_BY_KEY['project_user'].permissions);
     const holds = (method: string) =>
