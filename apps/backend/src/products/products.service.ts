@@ -55,6 +55,15 @@ const PRODUCT_SORTABLE: SortableMap = {
 };
 const PRODUCT_DEFAULT_ORDER = { name: 'asc' as const };
 
+const PRODUCT_SEARCH_SORTS = ['sku', 'name', 'qty_sold'] as const;
+export type ProductSearchSort = (typeof PRODUCT_SEARCH_SORTS)[number];
+
+function resolveProductSearchSort(sortBy?: string): ProductSearchSort {
+    return PRODUCT_SEARCH_SORTS.includes(sortBy as ProductSearchSort)
+        ? (sortBy as ProductSearchSort)
+        : 'qty_sold';
+}
+
 /** At or below this default-warehouse quantity a product reads as LOW rather than IN stock. */
 export const LOW_STOCK_THRESHOLD = 10;
 
@@ -736,6 +745,7 @@ export class ProductsService {
         tenantId: string,
         query: string,
         limit: number = 20,
+        sortBy?: string,
     ): Promise<any[]> {
         // Every word typed must appear in the name or SKU, in any order — so
         // "rice 5kg" finds "Miniket Rice 5KG". Matching the whole phrase as one
@@ -756,6 +766,27 @@ export class ProductsService {
               )
             : Prisma.sql`TRUE`;
 
+        const sort = resolveProductSearchSort(sortBy);
+        const bySold = sort === 'qty_sold';
+        // The SaleItem join is only needed to rank by quantity sold. SKU/name
+        // sorts skip it so a keystroke does not scan every sale line.
+        const soldJoin = bySold
+            ? Prisma.sql`
+                LEFT JOIN "SaleItem" si ON p.id = si.product_id
+                LEFT JOIN "Sale" s ON si.sale_id = s.id AND s.tenant_id = ${tenantId}
+              `
+            : Prisma.sql``;
+        const qtyExpr = bySold
+            ? Prisma.sql`COALESCE(SUM(si.quantity), 0)`
+            : Prisma.sql`0`;
+        const groupBy = bySold
+            ? Prisma.sql`GROUP BY p.id, p.name, p.sku, p.price, p.unit_type, p.brand_id, p.group_id, p.subgroup_id`
+            : Prisma.sql``;
+        const orderBy =
+            sort === 'sku' ? Prisma.sql`p.sku ASC NULLS LAST, p.name ASC`
+            : sort === 'name' ? Prisma.sql`p.name ASC, p.sku ASC NULLS LAST`
+            : Prisma.sql`qty_sold DESC, p.name ASC`;
+
         const results = await this.db.$queryRaw`
             SELECT
                 p.id,
@@ -766,15 +797,14 @@ export class ProductsService {
                 p.brand_id,
                 p.group_id,
                 p.subgroup_id,
-                COALESCE(SUM(si.quantity), 0) as qty_sold
+                ${qtyExpr} as qty_sold
             FROM "Product" p
-            LEFT JOIN "SaleItem" si ON p.id = si.product_id
-            LEFT JOIN "Sale" s ON si.sale_id = s.id AND s.tenant_id = ${tenantId}
+            ${soldJoin}
             WHERE p.tenant_id = ${tenantId}
             AND p.deleted_at IS NULL
             AND ${termFilter}
-            GROUP BY p.id, p.name, p.sku, p.price, p.unit_type, p.brand_id, p.group_id, p.subgroup_id
-            ORDER BY qty_sold DESC, p.name ASC
+            ${groupBy}
+            ORDER BY ${orderBy}
             LIMIT ${limit}
         `;
 
@@ -788,13 +818,15 @@ export class ProductsService {
         });
 
         // Add qty_sold to products. The raw SUM()/COALESCE comes back as a
-        // BigInt; coerce to a plain number so arithmetic (and the sort
-        // comparator, which must return a number) doesn't throw.
+        // BigInt; coerce to a plain number so arithmetic doesn't throw.
+        // findMany does not keep the SQL order, so walk productIds.
+        const byId = new Map(products.map((p) => [p.id, p]));
         const qtySoldMap = new Map((results as any[]).map(r => [r.id, Number(r.qty_sold ?? 0)]));
-        return products.map(p => ({
-            ...p,
-            qty_sold: qtySoldMap.get(p.id) ?? 0,
-        })).sort((a, b) => b.qty_sold - a.qty_sold);
+        return productIds.flatMap((id) => {
+            const product = byId.get(id);
+            if (!product) return [];
+            return [{ ...product, qty_sold: qtySoldMap.get(id) ?? 0 }];
+        });
     }
 
     async previewMerge(tenantId: string, sourceId: string, targetId: string) {

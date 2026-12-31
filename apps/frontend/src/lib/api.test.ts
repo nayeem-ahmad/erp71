@@ -613,6 +613,17 @@ describe('api.getProductsPaged', () => {
     });
 });
 
+describe('api.searchProductsByQuantity', () => {
+    it('sends the term, limit and sort', async () => {
+        mockOk({ data: [] });
+        await api.searchProductsByQuantity('rice', 20, 'sku');
+        expect(lastUrl()).toContain('/products/search/by-quantity?');
+        expect(lastUrl()).toContain('q=rice');
+        expect(lastUrl()).toContain('limit=20');
+        expect(lastUrl()).toContain('sortBy=sku');
+    });
+});
+
 describe('api.createProduct', () => {
     it('posts to /products with JSON body', async () => {
         mockOk({ data: { id: 'new' } });

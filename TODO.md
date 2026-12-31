@@ -170,7 +170,7 @@ Full plan with design, files, risks, rollback and verification per item: `docs/p
 - [ ] **The service worker caches error pages.** Its navigation handler stores any response, including 5xx pages, so an offline reload can show a cached error page. Cache only `response.ok`.
 - [ ] **Onboarding keeps polling after it has succeeded.** It checks every 4 s even after a sale is detected; `saleDetected ? null : 4000` in its `useVisibleInterval` call would stop it.
 - [ ] **`sync-lead-activity.ts` subqueries don't join on tenant.** Add `AND x."tenant_id" = l2."tenant_id"` to its three subqueries so they can use the `(tenant_id, lead_id, …)` indexes, and fix its comment claiming they run "over indexed foreign keys". It runs on every deploy for each lead that has never been worked.
-- [ ] **`searchByQuantitySold` joins every product to the whole `SaleItem` table on a broad search term** (`products.service.ts:635-654`). It's called on every keystroke-driven product search in New Sale/Purchase. It probably causes many of the `SaleItem` full scans and needs a query fix (restrict by tenant and a date window, or a pre-aggregated count), not an index.
+- [ ] **`searchByQuantitySold` joins every product to the whole `SaleItem` table on a broad search term** (`products.service.ts` `searchByQuantitySold`). SKU and name sorts skip the join (2026-12-31); **Most sold** still scans `SaleItem` on every keystroke. Needs a query fix (restrict by tenant and a date window, or a pre-aggregated count), not an index.
 - [ ] **Indexes waiting for `pg_stat_statements` data** (the three clear-cut ones landed with the plan):
   - `InventoryMovement(tenant_id, reference_type, reference_id)` for the purchase-cancel reversal
   - `InventoryMovement(product_id)` for product merge and the product cascade
@@ -2302,6 +2302,10 @@ at the `ProjectAccessService` choke point. See `## COMPLETED` for what shipped.
 - [ ] **Note counter: link to the cashier session.** "Should be in the drawer" is typed by hand. Opening the counter from a cashier session (or the day report) with the expected cash filled in would make the over/short check one tap.
 
 ## COMPLETED
+
+- [x] **Product search names wrap on a phone** — dropdown rows use `line-clamp-2` instead of one-line `truncate`, so a long catalog name stays readable. — done 2026-12-31
+
+- [x] **Sales/purchase product search can be sorted** — dropdown header pills: SKU (default), Name, Most sold. Choice is remembered in `localStorage`. SKU/name skip the `SaleItem` join. Shared `ProductSearch` on sale, purchase, order and quote entry. — done 2026-12-31
 
 - [x] **Task page header test reads PageHeader subtitle as a div** — CI failed because the wrapper changed from `p` to `div` so board title stats can be block HTML. The test now uses the heading's next sibling. — done 2026-12-23
 
